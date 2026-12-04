@@ -54,6 +54,7 @@ def test_csv_round_trip_keeps_units_metadata_and_independent_timestamps(tmp_path
     np.testing.assert_array_equal(restored.acceleration.timestamps_s, recording.acceleration.timestamps_s)
     np.testing.assert_array_equal(restored.angular_velocity.timestamps_s, recording.angular_velocity.timestamps_s)
     np.testing.assert_array_equal(restored.acceleration.z, recording.acceleration.z)
+    assert restored.source == recording.source
     assert restored.acceleration.unit == "m/s^2"
     assert restored.angular_velocity.unit == "deg/s"
     assert dict(restored.metadata) == {"sensor": "generic"}
@@ -168,4 +169,40 @@ def test_main_window_plots_source_timestamps_and_updates_selection_statistics(qt
     assert window.playhead.value() == 150
     assert not window.playback_timer.isActive()
 
+    window.close()
+
+
+def test_gui_open_save_and_reload_preserves_recording_data_and_metadata(qtbot, tmp_path, monkeypatch):
+    pytest.importorskip("pyqtgraph")
+    from PySide6.QtWidgets import QFileDialog
+
+    from imu_analyzer.ui import MainWindow
+
+    generated = simulate_recording(seed=23, duration_s=0.2, acceleration_rate_hz=20, angular_rate_hz=15)
+    recording = ImuRecording(
+        generated.acceleration,
+        generated.angular_velocity,
+        "sensor calibration run",
+        (("operator", "IMU bench"),),
+    )
+    source = tmp_path / "input.csv"
+    destination = tmp_path / "round-trip.csv"
+    save_csv(source, recording)
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *_args: (str(source), "CSV files (*.csv)"))
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *_args: (str(destination), "CSV files (*.csv)"))
+
+    window = MainWindow()
+    qtbot.addWidget(window)
+    window.load_button.click()
+    assert window.recording is not None
+    assert window.recording.source == recording.source
+    window.save_button.click()
+    restored = load_csv(destination)
+    assert restored.source == recording.source
+    assert dict(restored.metadata) == dict(recording.metadata)
+    for sensor_name in ("acceleration", "angular_velocity"):
+        original = getattr(recording, sensor_name)
+        actual = getattr(restored, sensor_name)
+        for field in ("timestamps_s", "x", "y", "z"):
+            np.testing.assert_array_equal(getattr(actual, field), getattr(original, field))
     window.close()

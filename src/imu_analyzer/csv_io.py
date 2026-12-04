@@ -37,10 +37,10 @@ def _decimal_rows(acceleration: SensorAxis, angular_velocity: SensorAxis):
 REQUIRED_COLUMNS = ("acc_time_s", "acc_x", "acc_y", "acc_z", "gyro_time_s", "gyro_x", "gyro_y", "gyro_z")
 
 
-def _read_metadata(path: Path) -> tuple[str, str, tuple[tuple[str, str], ...]]:
+def _read_metadata(path: Path) -> tuple[str, str, str, tuple[tuple[str, str], ...]]:
     metadata_path = path.with_suffix(path.suffix + ".json")
     if not metadata_path.exists():
-        return "m/s^2", "deg/s", ()
+        return "m/s^2", "deg/s", str(path), ()
     try:
         data = json.loads(metadata_path.read_text(encoding="utf-8"))
         if not isinstance(data, dict):
@@ -55,7 +55,12 @@ def _read_metadata(path: Path) -> tuple[str, str, tuple[tuple[str, str], ...]]:
         raise CsvFormatError("sidecar sensor units must be non-empty strings")
     if not isinstance(source, str) or not source.strip() or not isinstance(raw_metadata, dict):
         raise CsvFormatError("sidecar source and metadata are invalid")
-    return acceleration_unit, angular_unit, tuple(sorted((str(key), str(value)) for key, value in raw_metadata.items()))
+    return (
+        acceleration_unit,
+        angular_unit,
+        source,
+        tuple(sorted((str(key), str(value)) for key, value in raw_metadata.items())),
+    )
 
 
 def _sensor_axis(times: list[float], channels: list[list[float]], unit: str, name: str) -> SensorAxis:
@@ -120,13 +125,13 @@ def load_csv(source: str | Path) -> ImuRecording:
         if not acc_t:
             raise CsvFormatError("CSV contains no data rows")
 
-    acc_unit, gyro_unit, metadata = _read_metadata(path)
+    acc_unit, gyro_unit, recording_source, metadata = _read_metadata(path)
     try:
         acceleration = _sensor_axis(acc_t, acc_channels, acc_unit, "acceleration")
         angular_velocity = _sensor_axis(gyro_t, gyro_channels, gyro_unit, "angular velocity")
     except ValueError as exc:
         raise CsvFormatError(str(exc)) from exc
-    return ImuRecording(acceleration, angular_velocity, str(path), metadata)
+    return ImuRecording(acceleration, angular_velocity, recording_source, metadata)
 
 
 def _write_csv(stream: TextIO, recording: ImuRecording) -> None:
