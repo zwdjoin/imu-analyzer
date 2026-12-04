@@ -6,3 +6,8 @@ UI（波形、数据源、回放、统计、后续事件/频谱）→ Applicatio
 算法不依赖 UI；Provider 不依赖具体算法。实时和离线复用算法，原始数据不可变，结果带来源与参数。单位明确（内部规范由详细设计决定，建议 SI，显示可选 mg、g、°/s）。时间轴及通道采样率真实保留；绘图降采样不影响分析结果。长文件和高频绘制避免阻塞 UI，资源有界并可取消。数据错误可诊断。
 候选目录：src/imu_analyzer/{core,providers,processing,analysis,storage,application,ui,cli}、tests/{unit,integration,algorithms,gui,fixtures}、datasets/synthetic、docs/、.github/workflows。按需创建，不提前搭空壳。MAEF 管理目录由实际版本生成，不自造替代系统。
 详细接口、线程模型、文件契约、安装与 CI 方案由 Codex/MAEF 在 M1 内完善。重大技术路线变更需用户批准。
+
+## M1 vertical slice: sensor data and import
+`SensorAxis` stores one strictly increasing time vector, three finite raw channels, and an explicit unit. The axis copies and freezes all arrays at construction. `ImuRecording` holds acceleration and angular velocity independently so their clocks and sample counts need not match. Initial CSV v1 uses the fixed columns `acc_time_s,acc_x,acc_y,acc_z,gyro_time_s,gyro_x,gyro_y,gyro_z`; a row may omit one complete sensor group, but never part of a group. Missing channel columns are rejected rather than synthesized. The sibling `<file>.csv.json` sidecar stores source, units, and string metadata. Without a sidecar, units default to `m/s^2` and `deg/s`. The importer rejects unknown columns, malformed or non-finite values, and non-increasing timestamps.
+
+`calculate_statistics` reports raw, unfiltered per-axis Peak, RMS, sample count, and effective selected duration. Both time bounds are inclusive. Duration is last selected timestamp minus first selected timestamp, not an assumed uniform sampling interval or a resampled duration. Static acceleration and bias remain in the result. CLI commands are `simulate` and `analyze`; neither requires a GUI. GUI display, range selection, and playback consume these independent timestamp vectors in later M1 slices.

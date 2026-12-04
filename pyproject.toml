@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "imu-analyzer"
+version = "0.1.0"
+description = "Cross-platform six-axis IMU recording and analysis tools"
+requires-python = ">=3.11"
+dependencies = ["numpy>=2.0,<3", "PySide6>=6.8,<7", "pyqtgraph>=0.14,<0.15"]
+
+[project.optional-dependencies]
+test = ["pytest>=8,<10", "pytest-qt>=4,<5", "ruff>=0.14,<1"]
+
+[project.scripts]
+imu-analyzer = "imu_analyzer.cli:main"
+
+[project.gui-scripts]
+imu-analyzer-gui = "imu_analyzer.ui:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100

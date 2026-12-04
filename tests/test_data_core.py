@@ -1,0 +1,144 @@
+import csv
+import json
+
+import numpy as np
+import pytest
+
+from imu_analyzer.analysis import calculate_statistics
+from imu_analyzer.csv_io import CsvFormatError, load_csv, save_csv
+from imu_analyzer.models import ImuRecording, SensorAxis
+from imu_analyzer.simulator import Scenario, simulate_recording
+
+
+def test_sensor_axis_rejects_bad_time_axis_and_keeps_samples_immutable():
+    with pytest.raises(ValueError, match="strictly increasing"):
+        SensorAxis([0.0, 0.0], [1.0, 2.0], [0.0, 0.0], [0.0, 0.0], "m/s^2")
+
+    samples = np.array([1.0, 2.0])
+    axis = SensorAxis([0.0, 0.5], samples, samples, samples, "m/s^2")
+    samples[0] = 9.0
+    assert axis.x[0] == 1.0
+    with pytest.raises(ValueError):
+        axis.x[0] = 3.0
+
+
+def test_simulator_is_seeded_and_preserves_independent_clocks():
+    first = simulate_recording(seed=4, duration_s=1, acceleration_rate_hz=100, angular_rate_hz=80)
+    second = simulate_recording(seed=4, duration_s=1, acceleration_rate_hz=100, angular_rate_hz=80)
+    np.testing.assert_array_equal(first.acceleration.x, second.acceleration.x)
+    assert first.acceleration.sample_count == 100
+    assert first.angular_velocity.sample_count == 80
+    assert first.acceleration.timestamps_s[-1] != first.angular_velocity.timestamps_s[-1]
+    impact = simulate_recording(seed=4, duration_s=1, scenario=Scenario.IMPACT)
+    assert impact.acceleration.x.max() > first.acceleration.x.max()
+
+
+def test_statistics_use_exact_raw_samples_and_inclusive_bounds():
+    sensor = SensorAxis([0, 0.5, 1], [-2, 3, -6], [0, 4, 0], [1, 1, 1], "m/s^2")
+    result = calculate_statistics(sensor, 0.5, 1)
+    assert result["x"].peak == 6
+    assert result["x"].rms == pytest.approx(np.sqrt((9 + 36) / 2))
+    assert result["x"].sample_count == 2
+    assert result["x"].duration_s == 0.5
+    assert result["x"].component == "raw"
+    with pytest.raises(ValueError, match="no samples"):
+        calculate_statistics(sensor, 0.1, 0.2)
+
+
+def test_csv_round_trip_keeps_units_metadata_and_independent_timestamps(tmp_path):
+    recording = simulate_recording(seed=11, duration_s=0.2, acceleration_rate_hz=20, angular_rate_hz=15)
+    recording = ImuRecording(recording.acceleration, recording.angular_velocity, "test fixture", (("sensor", "generic"),))
+    path = tmp_path / "recording.csv"
+    save_csv(path, recording)
+    restored = load_csv(path)
+    np.testing.assert_array_equal(restored.acceleration.timestamps_s, recording.acceleration.timestamps_s)
+    np.testing.assert_array_equal(restored.angular_velocity.timestamps_s, recording.angular_velocity.timestamps_s)
+    np.testing.assert_array_equal(restored.acceleration.z, recording.acceleration.z)
+    assert restored.acceleration.unit == "m/s^2"
+    assert restored.angular_velocity.unit == "deg/s"
+    assert dict(restored.metadata) == {"sensor": "generic"}
+
+
+@pytest.mark.parametrize(
+    ("header", "rows", "message"),
+    [
+        ("acc_time_s,acc_x,acc_y,acc_z,gyro_time_s,gyro_x,gyro_y", "0,1,2,3,0,4,5", "missing required"),
+        ("acc_time_s,acc_x,acc_y,acc_z,gyro_time_s,gyro_x,gyro_y,gyro_z", "0,1,,3,0,4,5,6", "blank fields"),
+        ("acc_time_s,acc_x,acc_y,acc_z,gyro_time_s,gyro_x,gyro_y,gyro_z", "0,1,2,3,0,4,5,nan", "finite"),
+        ("acc_time_s,acc_x,acc_y,acc_z,gyro_time_s,gyro_x,gyro_y,gyro_z", "0,1,2,3,0,4,5,6\n0,1,2,3,1,4,5,6", "strictly increasing"),
+    ],
+)
+def test_csv_reports_invalid_inputs(tmp_path, header, rows, message):
+    path = tmp_path / "invalid.csv"
+    path.write_text(f"{header}\n{rows}\n", encoding="utf-8")
+    with pytest.raises(CsvFormatError, match=message):
+        load_csv(path)
+
+
+def test_csv_rejects_duplicate_header_and_bad_metadata_sidecar(tmp_path):
+    path = tmp_path / "duplicate.csv"
+    path.write_text("acc_time_s,acc_time_s\n", encoding="utf-8")
+    with pytest.raises(CsvFormatError, match="duplicate"):
+        load_csv(path)
+
+    path.write_text(
+        "acc_time_s,acc_x,acc_y,acc_z,gyro_time_s,gyro_x,gyro_y,gyro_z\n"
+        "0,1,2,3,0,4,5,6\n",
+        encoding="utf-8",
+    )
+    path.with_suffix(".csv.json").write_text(json.dumps({"acceleration_unit": ""}), encoding="utf-8")
+    with pytest.raises(CsvFormatError, match="invalid metadata"):
+        load_csv(path)
+
+
+def test_save_csv_rejects_non_json_metadata_and_preserves_existing_destination(tmp_path):
+    path = tmp_path / "recording.csv"
+    path.write_text("existing data\n", encoding="utf-8")
+    recording = simulate_recording(seed=5, duration_s=0.1)
+    invalid = ImuRecording(
+        recording.acceleration,
+        recording.angular_velocity,
+        "fixture",
+        (("duplicate", "first"), ("duplicate", "second")),
+    )
+    with pytest.raises(CsvFormatError, match="metadata"):
+        save_csv(path, invalid)
+    assert path.read_text(encoding="utf-8") == "existing data\n"
+
+
+def test_csv_writer_uses_header_and_explicit_empty_unmatched_clock_fields(tmp_path):
+    recording = simulate_recording(seed=2, duration_s=0.2, acceleration_rate_hz=10, angular_rate_hz=5)
+    path = tmp_path / "recording.csv"
+    save_csv(path, recording)
+    with path.open(encoding="utf-8", newline="") as stream:
+        rows = list(csv.reader(stream))
+    assert rows[0] == ["acc_time_s", "acc_x", "acc_y", "acc_z", "gyro_time_s", "gyro_x", "gyro_y", "gyro_z"]
+    assert len(rows) == 3
+    assert rows[2][4:] == ["", "", "", ""]
+    np.testing.assert_array_equal(
+        np.asarray(rows[1][:4], dtype=float),
+        [recording.acceleration.timestamps_s[0], recording.acceleration.x[0], recording.acceleration.y[0], recording.acceleration.z[0]],
+    )
+
+
+def test_main_window_plots_source_timestamps_and_updates_selection_statistics(qtbot):
+    pytest.importorskip("pyqtgraph")
+    from PySide6.QtTest import QTest
+
+    from imu_analyzer.ui import MainWindow
+
+    recording = simulate_recording(seed=5, duration_s=0.2, acceleration_rate_hz=20, angular_rate_hz=15)
+    window = MainWindow(recording)
+    qtbot.addWidget(window)
+    window.show()
+    QTest.qWait(10)
+    np.testing.assert_array_equal(window.curves[0].getData()[0], recording.acceleration.timestamps_s)
+    initial_text = window.x_statistic.text()
+
+    window.sensor_selector.setCurrentIndex(1)
+    QTest.qWait(10)
+    np.testing.assert_array_equal(window.curves[0].getData()[0], recording.angular_velocity.timestamps_s)
+    assert window.x_statistic.text() != initial_text
+    assert "deg/s" in window.status_label.text()
+
+    window.close()

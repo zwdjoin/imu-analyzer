@@ -1,0 +1,194 @@
+"""Desktop waveform viewer for importing or simulating M1 recordings."""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import pyqtgraph as pg
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import (
+    QApplication,
+    QComboBox,
+    QFileDialog,
+    QFormLayout,
+    QHBoxLayout,
+    QLabel,
+    QMainWindow,
+    QMessageBox,
+    QPushButton,
+    QSplitter,
+    QVBoxLayout,
+    QWidget,
+)
+
+from .analysis import calculate_statistics
+from .csv_io import CsvFormatError, load_csv, save_csv
+from .models import ImuRecording, SensorAxis
+from .simulator import Scenario, simulate_recording
+
+
+class MainWindow(QMainWindow):
+    """Keep plotted data and interaction ranges tied to the source timestamps."""
+
+    def __init__(self, recording: ImuRecording | None = None) -> None:
+        super().__init__()
+        self.setWindowTitle("IMU Analyzer")
+        self.resize(1100, 720)
+        self.recording: ImuRecording | None = None
+
+        central = QWidget(self)
+        layout = QVBoxLayout(central)
+        controls = QHBoxLayout()
+        self.sensor_selector = QComboBox()
+        self.sensor_selector.addItem("Acceleration", "acceleration")
+        self.sensor_selector.addItem("Angular velocity", "angular_velocity")
+        self.scenario_selector = QComboBox()
+        for scenario in Scenario:
+            self.scenario_selector.addItem(scenario.value.replace("_", " ").title(), scenario.value)
+        self.seed_label = QLabel("Seed")
+        self.seed_selector = QComboBox()
+        self.seed_selector.addItems(["0", "1", "42", "1234"])
+        self.load_button = QPushButton("Load CSV")
+        self.simulate_button = QPushButton("Generate sample")
+        self.save_button = QPushButton("Save CSV")
+        self.save_button.setEnabled(False)
+        for widget in (self.sensor_selector, self.scenario_selector, self.seed_label, self.seed_selector,
+                       self.load_button, self.simulate_button, self.save_button):
+            controls.addWidget(widget)
+        layout.addLayout(controls)
+
+        splitter = QSplitter(Qt.Orientation.Vertical)
+        self.plots: list[pg.PlotWidget] = []
+        self.curves = []
+        self.range_regions = []
+        for axis in "xyz":
+            plot = pg.PlotWidget()
+            plot.setLabel("left", axis.upper())
+            plot.showGrid(x=True, y=True, alpha=0.25)
+            plot.setMouseEnabled(x=True, y=True)
+            plot.setDownsampling(auto=True, mode="peak")
+            plot.setClipToView(True)
+            curve = plot.plot(pen=pg.mkPen("#147d92", width=1.2))
+            region = pg.LinearRegionItem(values=(0, 1), movable=True, brush=pg.mkBrush(55, 161, 174, 40))
+            region.setZValue(10)
+            plot.addItem(region)
+            region.sigRegionChanged.connect(self._update_statistics)
+            self.plots.append(plot)
+            self.curves.append(curve)
+            self.range_regions.append(region)
+            splitter.addWidget(plot)
+        layout.addWidget(splitter, stretch=1)
+
+        self.source_label = QLabel("Load a CSV file or generate a simulated recording.")
+        self.status_label = QLabel("")
+        layout.addWidget(self.source_label)
+        statistics = QFormLayout()
+        self.x_statistic = QLabel("—")
+        self.y_statistic = QLabel("—")
+        self.z_statistic = QLabel("—")
+        statistics.addRow("X · Peak / RMS", self.x_statistic)
+        statistics.addRow("Y · Peak / RMS", self.y_statistic)
+        statistics.addRow("Z · Peak / RMS", self.z_statistic)
+        layout.addLayout(statistics)
+        layout.addWidget(self.status_label)
+        self.setCentralWidget(central)
+
+        self.sensor_selector.currentIndexChanged.connect(self._refresh_view)
+        self.load_button.clicked.connect(self._load_dialog)
+        self.simulate_button.clicked.connect(self._generate)
+        self.save_button.clicked.connect(self._save_dialog)
+        if recording is not None:
+            self.set_recording(recording)
+
+    def _sensor(self) -> SensorAxis:
+        if self.recording is None:
+            raise ValueError("no recording is loaded")
+        if self.sensor_selector.currentData() == "acceleration":
+            return self.recording.acceleration
+        return self.recording.angular_velocity
+
+    def set_recording(self, recording: ImuRecording) -> None:
+        self.recording = recording
+        self.save_button.setEnabled(True)
+        self.source_label.setText(f"Source: {recording.source}")
+        self._refresh_view()
+
+    def _refresh_view(self) -> None:
+        if self.recording is None:
+            return
+        sensor = self._sensor()
+        self.setUpdatesEnabled(False)
+        try:
+            for plot, curve, region, channel in zip(
+                self.plots, self.curves, self.range_regions, (sensor.x, sensor.y, sensor.z), strict=True
+            ):
+                curve.setData(sensor.timestamps_s, channel, connect="finite")
+                plot.setLabel("left", units=sensor.unit)
+                plot.setLabel("bottom", "Time", units="s")
+                plot.setXRange(float(sensor.timestamps_s[0]), float(sensor.timestamps_s[-1]), padding=0.01)
+                region.setBounds((float(sensor.timestamps_s[0]), float(sensor.timestamps_s[-1])))
+                region.setRegion((float(sensor.timestamps_s[0]), float(sensor.timestamps_s[-1])))
+            self.status_label.setText(
+                f"{sensor.sample_count} samples · {sensor.duration_s:.6g} s · {sensor.unit} · Raw values"
+            )
+        finally:
+            self.setUpdatesEnabled(True)
+        self._update_statistics()
+
+    def _update_statistics(self, *_args: object) -> None:
+        if self.recording is None:
+            return
+        sensor = self._sensor()
+        start, end = sorted(self.range_regions[0].getRegion())
+        start = max(float(sensor.timestamps_s[0]), float(start))
+        end = min(float(sensor.timestamps_s[-1]), float(end))
+        try:
+            values = calculate_statistics(sensor, start, end)
+        except ValueError:
+            return
+        for label, axis in zip((self.x_statistic, self.y_statistic, self.z_statistic), "xyz", strict=True):
+            result = values[axis]
+            label.setText(
+                f"Peak {result.peak:.6g} {result.unit} · RMS {result.rms:.6g} {result.unit} · "
+                f"{result.sample_count} samples · {result.duration_s:.6g} s"
+            )
+
+    def _load_dialog(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(self, "Load IMU CSV", "", "CSV files (*.csv);;All files (*)")
+        if path:
+            try:
+                self.set_recording(load_csv(path))
+            except (CsvFormatError, OSError, ValueError) as exc:
+                QMessageBox.critical(self, "Unable to load recording", str(exc))
+
+    def _generate(self) -> None:
+        try:
+            recording = simulate_recording(
+                seed=int(self.seed_selector.currentText()),
+                duration_s=10.0,
+                scenario=Scenario(self.scenario_selector.currentData()),
+            )
+            self.set_recording(recording)
+        except (ValueError, RuntimeError) as exc:
+            QMessageBox.critical(self, "Unable to generate recording", str(exc))
+
+    def _save_dialog(self) -> None:
+        if self.recording is None:
+            return
+        path, _ = QFileDialog.getSaveFileName(self, "Save IMU CSV", "recording.csv", "CSV files (*.csv)")
+        if path:
+            destination = Path(path)
+            if destination.suffix.lower() != ".csv":
+                destination = destination.with_suffix(".csv")
+            try:
+                save_csv(destination, self.recording)
+                self.status_label.setText(f"Saved raw recording to {destination}")
+            except (CsvFormatError, OSError, ValueError) as exc:
+                QMessageBox.critical(self, "Unable to save recording", str(exc))
+
+
+def main() -> int:
+    app = QApplication.instance() or QApplication(sys.argv)
+    window = MainWindow()
+    window.show()
+    return app.exec()
