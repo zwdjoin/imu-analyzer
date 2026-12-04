@@ -154,4 +154,11 @@ def test_main_window_plots_source_timestamps_and_updates_selection_statistics(qt
     assert window.x_statistic.text() != initial_text
     assert "deg/s" in window.status_label.text()
 
+    window.playhead.setValue(75)
+    assert [line.value() for line in window.playhead_lines] == pytest.approx([0.075] * 3)
+    window.play_button.click()
+    assert window.playback_timer.isActive()
+    window.pause_button.click()
+    assert not window.playback_timer.isActive()
+
     window.close()

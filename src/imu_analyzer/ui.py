@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 import pyqtgraph as pg
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QMessageBox,
     QPushButton,
+    QSlider,
     QSplitter,
     QVBoxLayout,
     QWidget,
@@ -52,15 +53,25 @@ class MainWindow(QMainWindow):
         self.simulate_button = QPushButton("Generate sample")
         self.save_button = QPushButton("Save CSV")
         self.save_button.setEnabled(False)
+        self.play_button = QPushButton("Play")
+        self.play_button.setEnabled(False)
+        self.pause_button = QPushButton("Pause")
+        self.pause_button.setEnabled(False)
+        self.playhead = QSlider(Qt.Orientation.Horizontal)
+        self.playhead.setRange(0, 0)
+        self.playhead.setEnabled(False)
         for widget in (self.sensor_selector, self.scenario_selector, self.seed_label, self.seed_selector,
-                       self.load_button, self.simulate_button, self.save_button):
+                       self.load_button, self.simulate_button, self.save_button,
+                       self.play_button, self.pause_button):
             controls.addWidget(widget)
         layout.addLayout(controls)
+        layout.addWidget(self.playhead)
 
         splitter = QSplitter(Qt.Orientation.Vertical)
         self.plots: list[pg.PlotWidget] = []
         self.curves = []
         self.range_regions = []
+        self.playhead_lines = []
         for axis in "xyz":
             plot = pg.PlotWidget()
             plot.setLabel("left", axis.upper())
@@ -73,9 +84,13 @@ class MainWindow(QMainWindow):
             region.setZValue(10)
             plot.addItem(region)
             region.sigRegionChanged.connect(self._update_statistics)
+            playhead_line = pg.InfiniteLine(angle=90, movable=False, pen=pg.mkPen("#dc6b35", width=1.5))
+            playhead_line.setVisible(False)
+            plot.addItem(playhead_line)
             self.plots.append(plot)
             self.curves.append(curve)
             self.range_regions.append(region)
+            self.playhead_lines.append(playhead_line)
             splitter.addWidget(plot)
         layout.addWidget(splitter, stretch=1)
 
@@ -94,6 +109,12 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(central)
 
         self.sensor_selector.currentIndexChanged.connect(self._refresh_view)
+        self.play_button.clicked.connect(self._start_playback)
+        self.pause_button.clicked.connect(self._pause_playback)
+        self.playhead.valueChanged.connect(self._seek_playhead)
+        self.playback_timer = QTimer(self)
+        self.playback_timer.setInterval(20)
+        self.playback_timer.timeout.connect(self._advance_playback)
         self.load_button.clicked.connect(self._load_dialog)
         self.simulate_button.clicked.connect(self._generate)
         self.save_button.clicked.connect(self._save_dialog)
@@ -108,10 +129,66 @@ class MainWindow(QMainWindow):
         return self.recording.angular_velocity
 
     def set_recording(self, recording: ImuRecording) -> None:
+        self.playback_timer.stop()
+        self.pause_button.setEnabled(False)
+        self.play_button.setEnabled(True)
         self.recording = recording
         self.save_button.setEnabled(True)
+        start, end = self._recording_bounds()
+        self.playhead.setRange(round(start * 1000), round(end * 1000))
+        self.playhead.setEnabled(True)
+        self._set_playhead_time(start)
+        for line in self.playhead_lines:
+            line.setVisible(True)
         self.source_label.setText(f"Source: {recording.source}")
         self._refresh_view()
+
+    def _recording_bounds(self) -> tuple[float, float]:
+        assert self.recording is not None
+        start = min(float(self.recording.acceleration.timestamps_s[0]),
+                    float(self.recording.angular_velocity.timestamps_s[0]))
+        end = max(float(self.recording.acceleration.timestamps_s[-1]),
+                  float(self.recording.angular_velocity.timestamps_s[-1]))
+        return start, end
+
+    def _set_playhead_time(self, time_s: float) -> None:
+        value = round(time_s * 1000)
+        self.playhead.blockSignals(True)
+        self.playhead.setValue(value)
+        self.playhead.blockSignals(False)
+        for line in self.playhead_lines:
+            line.setValue(time_s)
+
+    def _seek_playhead(self, milliseconds: int) -> None:
+        time_s = milliseconds / 1000.0
+        for line in self.playhead_lines:
+            line.setValue(time_s)
+
+    def _start_playback(self) -> None:
+        if self.recording is None:
+            return
+        start, end = self._recording_bounds()
+        if self.playhead.value() >= round(end * 1000):
+            self._set_playhead_time(start)
+        self.playback_timer.start()
+        self.play_button.setEnabled(False)
+        self.pause_button.setEnabled(True)
+
+    def _pause_playback(self) -> None:
+        self.playback_timer.stop()
+        self.play_button.setEnabled(self.recording is not None)
+        self.pause_button.setEnabled(False)
+
+    def _advance_playback(self) -> None:
+        if self.recording is None:
+            self._pause_playback()
+            return
+        _, end = self._recording_bounds()
+        current = self.playhead.value() / 1000.0
+        next_time = min(end, current + self.playback_timer.interval() / 1000.0)
+        self._set_playhead_time(next_time)
+        if next_time >= end:
+            self._pause_playback()
 
     def _refresh_view(self) -> None:
         if self.recording is None:

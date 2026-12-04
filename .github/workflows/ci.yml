@@ -31,15 +31,20 @@ jobs:
         if: always()
         run: |
           set +e
-          xvfb-run -a env -u QT_QPA_PLATFORM uv run pytest -q tests/test_data_core.py -k main_window --junitxml=pytest-report.xml
+          xvfb-run -a env -u QT_QPA_PLATFORM uv run pytest -vv -s tests/test_data_core.py -k main_window --junitxml=pytest-report.xml > pytest.log 2>&1
           test_status=$?
+          cat pytest.log
           if [ -f pytest-report.xml ]; then
             cat pytest-report.xml >> "$GITHUB_STEP_SUMMARY"
             cat pytest-report.xml
           else
             printf 'pytest did not create a JUnit report. Exit code %s\n' "$test_status" >> "$GITHUB_STEP_SUMMARY"
           fi
-          if [ "$test_status" -ne 0 ]; then exit "$test_status"; fi
+          if [ "$test_status" -ne 0 ]; then
+            diagnostic=$(tail -n 25 pytest.log | tr '\n' ' ' | cut -c 1-4000)
+            echo "::error file=.github/workflows/ci.yml,line=1::$diagnostic"
+            exit "$test_status"
+          fi
       - name: Upload test report
         if: always()
         uses: actions/upload-artifact@v4
