@@ -12,6 +12,6 @@
 ## M1-SIGNAL-CORE
 实现六轴独立时基不可变模型、六类固定种子模拟信号、严格 CSV/JSON 元数据读写、原始区间 Peak/RMS 与 JSON CLI。`tests/test_data_core.py` 当前 10 项通过，Ruff 检查通过。CLI 生成 10 个 ACC 与 8 个 GYRO 样本、解析统计 JSON成功，缺文件返回退出码 2。逐项结果绑定实际 Git commit，并在之后每轮更新。
 
-当前 16 项测试和 Ruff 均在云工作区本地通过。CI 分组后，远端 lint 与核心测试通过，GUI 步骤退出码 3；加装 `xauth` 后仍失败，根因未知。日志下载被环境代理拒绝，因此暂不能判定为 CI 环境或产品缺陷；下一次 CI 将把 GUI 进程末尾诊断附到可读的检查注释。PR #1 仍开放，无审查结论；未合并。
+当前 16 项测试和 Ruff 均在云工作区本地通过。CI 的 lint、核心测试通过；GitHub 检查注释提供 GUI 初始化 traceback：`pytest-qt` 导入 PySide6 时缺少 `libEGL.so.1`，因此 pytest 返回内部错误码 3。归类为 CI Ubuntu runtime 依赖缺陷，非产品测试失败。workflow 已加入 `libegl1`，待新 CI 复验。PR #1 仍开放，无审查结论；未合并。
 
 自动评审、平台 CI、合并和桌面运行数据随后续实际观察填写，不以本地检查推断远端 CI 或跨平台 GUI 通过。M1 仍须完成桌面波形 UI 与交互、保存回放、GUI 无头集成测试及 Windows/macOS 实机验收。M2 及后续不在本次授权范围。

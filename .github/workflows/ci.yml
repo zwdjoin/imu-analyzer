@@ -26,7 +26,7 @@ jobs:
         continue-on-error: true
         run: uv run pytest -q tests/test_data_core.py -k 'not main_window'
       - name: Install virtual display
-        run: sudo apt-get update && sudo apt-get install -y xvfb xauth libxcb-cursor0 libxkbcommon-x11-0
+        run: sudo apt-get update && sudo apt-get install -y xvfb xauth libegl1 libxcb-cursor0 libxkbcommon-x11-0
       - name: Test desktop GUI
         if: always()
         run: |
