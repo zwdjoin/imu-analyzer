@@ -91,6 +91,19 @@ def test_csv_rejects_duplicate_header_and_bad_metadata_sidecar(tmp_path):
         load_csv(path)
 
 
+@pytest.mark.parametrize("sidecar", ["[]", "null", "{}", "{\"acceleration_unit\": 12}"])
+def test_csv_rejects_non_object_metadata_sidecars(tmp_path, sidecar):
+    path = tmp_path / "recording.csv"
+    path.write_text(
+        "acc_time_s,acc_x,acc_y,acc_z,gyro_time_s,gyro_x,gyro_y,gyro_z\n"
+        "0,1,2,3,0,4,5,6\n",
+        encoding="utf-8",
+    )
+    path.with_suffix(".csv.json").write_text(sidecar, encoding="utf-8")
+    with pytest.raises(CsvFormatError, match="invalid metadata|units must"):
+        load_csv(path)
+
+
 def test_save_csv_rejects_non_json_metadata_and_preserves_existing_destination(tmp_path):
     path = tmp_path / "recording.csv"
     path.write_text("existing data\n", encoding="utf-8")

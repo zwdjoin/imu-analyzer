@@ -43,6 +43,8 @@ def _read_metadata(path: Path) -> tuple[str, str, tuple[tuple[str, str], ...]]:
         return "m/s^2", "deg/s", ()
     try:
         data = json.loads(metadata_path.read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            raise TypeError("metadata root must be a JSON object")
         acceleration_unit = data["acceleration_unit"]
         angular_unit = data["angular_velocity_unit"]
         source = data.get("source", str(path))
