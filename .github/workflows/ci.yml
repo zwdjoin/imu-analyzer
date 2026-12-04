@@ -9,6 +9,8 @@ on:
 jobs:
   checks:
     runs-on: ubuntu-latest
+    env:
+      QT_QPA_PLATFORM: offscreen
     strategy:
       matrix:
         python-version: ["3.11", "3.12"]
@@ -23,6 +25,4 @@ jobs:
       - name: Lint
         run: uv run ruff check src tests
       - name: Test
-        env:
-          QT_QPA_PLATFORM: offscreen
         run: uv run pytest -q
