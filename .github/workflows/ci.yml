@@ -31,7 +31,12 @@ jobs:
           set +e
           xvfb-run -a uv run pytest -q --junitxml=pytest-report.xml
           test_status=$?
-          if [ -f pytest-report.xml ]; then cat pytest-report.xml; fi
+          if [ -f pytest-report.xml ]; then
+            cat pytest-report.xml >> "$GITHUB_STEP_SUMMARY"
+            cat pytest-report.xml
+          else
+            printf 'pytest did not create a JUnit report. Exit code %s\n' "$test_status" >> "$GITHUB_STEP_SUMMARY"
+          fi
           if [ "$test_status" -ne 0 ]; then exit "$test_status"; fi
       - name: Upload test report
         if: always()
