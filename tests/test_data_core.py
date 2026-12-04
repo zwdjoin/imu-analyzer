@@ -160,5 +160,10 @@ def test_main_window_plots_source_timestamps_and_updates_selection_statistics(qt
     assert window.playback_timer.isActive()
     window.pause_button.click()
     assert not window.playback_timer.isActive()
+    window._playback_started_at = 0.0
+    window.playback_timer.start()
+    window._advance_playback()
+    assert window.playhead.value() == 150
+    assert not window.playback_timer.isActive()
 
     window.close()

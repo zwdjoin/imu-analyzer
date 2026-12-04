@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import sys
+import time
 from pathlib import Path
 
 import pyqtgraph as pg
@@ -115,6 +116,8 @@ class MainWindow(QMainWindow):
         self.playback_timer = QTimer(self)
         self.playback_timer.setInterval(20)
         self.playback_timer.timeout.connect(self._advance_playback)
+        self._playback_started_at = 0.0
+        self._playback_start_time_s = 0.0
         self.load_button.clicked.connect(self._load_dialog)
         self.simulate_button.clicked.connect(self._generate)
         self.save_button.clicked.connect(self._save_dialog)
@@ -170,6 +173,8 @@ class MainWindow(QMainWindow):
         start, end = self._recording_bounds()
         if self.playhead.value() >= round(end * 1000):
             self._set_playhead_time(start)
+        self._playback_start_time_s = self.playhead.value() / 1000.0
+        self._playback_started_at = time.monotonic()
         self.playback_timer.start()
         self.play_button.setEnabled(False)
         self.pause_button.setEnabled(True)
@@ -184,8 +189,7 @@ class MainWindow(QMainWindow):
             self._pause_playback()
             return
         _, end = self._recording_bounds()
-        current = self.playhead.value() / 1000.0
-        next_time = min(end, current + self.playback_timer.interval() / 1000.0)
+        next_time = min(end, self._playback_start_time_s + time.monotonic() - self._playback_started_at)
         self._set_playhead_time(next_time)
         if next_time >= end:
             self._pause_playback()
