@@ -12,4 +12,6 @@
 ## M1-SIGNAL-CORE
 实现六轴独立时基不可变模型、六类固定种子模拟信号、严格 CSV/JSON 元数据读写、原始区间 Peak/RMS 与 JSON CLI。`tests/test_data_core.py` 当前 10 项通过，Ruff 检查通过。CLI 生成 10 个 ACC 与 8 个 GYRO 样本、解析统计 JSON成功，缺文件返回退出码 2。逐项结果绑定实际 Git commit，并在之后每轮更新。
 
+当前 16 项测试和 Ruff 均在云工作区本地通过。远端 CI 的 lint 步骤通过；原先整体 pytest 步骤在 Ubuntu/Python 3.11、3.12 均返回退出码 3。Actions 检查注释未提供 pytest 详情，日志下载被环境代理拒绝（`results-receiver.actions.githubusercontent.com` 返回 HTTP 403）；因此尚不能断定这是 Qt/XCB 系统依赖、测试收集错误或产品回归。CI 已拆分非 GUI 和 GUI 测试，并补装 Xvfb/XCB 运行依赖用于定位；待远端复验。PR #1 仍开放，尚无审查结论；未合并。
+
 自动评审、平台 CI、合并和桌面运行数据随后续实际观察填写，不以本地检查推断远端 CI 或跨平台 GUI 通过。M1 仍须完成桌面波形 UI 与交互、保存回放、GUI 无头集成测试及 Windows/macOS 实机验收。M2 及后续不在本次授权范围。
