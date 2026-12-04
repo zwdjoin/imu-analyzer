@@ -32,7 +32,7 @@ ruff check src tests
 
 Open the graphical workflow with `imu-analyzer gui` or the `imu-analyzer-gui` entry point. The window can load a CSV, generate a repeatable sample, switch between three acceleration and angular velocity axes, zoom and pan the source time axis, select an inclusive interval, inspect raw Peak/RMS and save the unchanged recording. Plot downsampling is enabled for display, while statistics use full-resolution samples.
 
-M1 recording playback is implemented with a shared time cursor, Play/Pause controls, and seeking across the recording time range. Automated offscreen GUI tests cover source timestamps, sensor switching, seek, playback, and pause. Real Windows/macOS desktop acceptance and full GUI file-dialog acceptance remain pending. See [product requirements](docs/PRODUCT_REQUIREMENTS.md), [acceptance criteria](docs/MVP_ACCEPTANCE.md), and [handover](HANDOVER.md).
+M1 recording playback is implemented with a shared time cursor, Play/Pause controls, and seeking across the recording time range. Automated offscreen GUI tests cover source timestamps, sensor switching, seek, playback, pause, and opening/saving/reloading a CSV with unchanged samples and metadata. Real Windows/macOS desktop acceptance and native file-dialog behavior remain pending. See [product requirements](docs/PRODUCT_REQUIREMENTS.md), [acceptance criteria](docs/MVP_ACCEPTANCE.md), and [handover](HANDOVER.md).
 
 ## R&D references
 - [Architecture](docs/ARCHITECTURE.md)
