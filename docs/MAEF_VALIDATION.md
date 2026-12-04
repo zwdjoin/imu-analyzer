@@ -12,6 +12,6 @@
 ## M1-SIGNAL-CORE
 实现六轴独立时基不可变模型、六类固定种子模拟信号、严格 CSV/JSON 元数据读写、原始区间 Peak/RMS 与 JSON CLI。`tests/test_data_core.py` 当前 10 项通过，Ruff 检查通过。CLI 生成 10 个 ACC 与 8 个 GYRO 样本、解析统计 JSON成功，缺文件返回退出码 2。逐项结果绑定实际 Git commit，并在之后每轮更新。
 
-当前 16 项测试和 Ruff 均在云工作区本地通过。CI 的 lint、核心测试通过。加入 `libegl1` 后，Python 3.12 GUI 测试进程在 Qt 扩展加载后以 134 中止，Python 3.11 matrix 被取消；目前注释未显示触发原生中止的组件，因此 GUI 端仍为未通过/根因未知。workflow 已补齐常见 XCB runtime 并让下一次注释导出 Qt/fatal 诊断。不能把当前失败归因于 MAEF 或产品逻辑。PR #1 仍开放，无审查结论；未合并。
+当前 16 项测试和 Ruff 均在云工作区本地通过。CI 的 lint、核心测试通过。加入 `libegl1` 后，XCB 下 Python 3.12 GUI 测试进程以 134 中止，Python 3.11 job 被 matrix 取消，且没有得到可用的原生错误文本。因云工作区已在 Qt offscreen 模式通过同一 GUI 测试，CI 改用 offscreen 与本地环境一致地复验。尚无证据将其归因于 MAEF 或产品逻辑。PR #1 仍开放，无审查结论；未合并。
 
 自动评审、平台 CI、合并和桌面运行数据随后续实际观察填写，不以本地检查推断远端 CI 或跨平台 GUI 通过。M1 仍须完成桌面波形 UI 与交互、保存回放、GUI 无头集成测试及 Windows/macOS 实机验收。M2 及后续不在本次授权范围。

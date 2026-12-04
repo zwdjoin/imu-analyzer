@@ -164,6 +164,9 @@ class MainWindow(QMainWindow):
 
     def _seek_playhead(self, milliseconds: int) -> None:
         time_s = milliseconds / 1000.0
+        if self.playback_timer.isActive():
+            self._playback_start_time_s = time_s
+            self._playback_started_at = time.monotonic()
         for line in self.playhead_lines:
             line.setValue(time_s)
 

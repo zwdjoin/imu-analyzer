@@ -158,6 +158,8 @@ def test_main_window_plots_source_timestamps_and_updates_selection_statistics(qt
     assert [line.value() for line in window.playhead_lines] == pytest.approx([0.075] * 3)
     window.play_button.click()
     assert window.playback_timer.isActive()
+    window.playhead.setValue(110)
+    assert window._playback_start_time_s == pytest.approx(0.11)
     window.pause_button.click()
     assert not window.playback_timer.isActive()
     window._playback_started_at = 0.0

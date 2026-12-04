@@ -25,13 +25,13 @@ jobs:
       - name: Test core data and CLI
         continue-on-error: true
         run: uv run pytest -q tests/test_data_core.py -k 'not main_window'
-      - name: Install virtual display
-        run: sudo apt-get update && sudo apt-get install -y xvfb xauth libegl1 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-xinerama0 libxcb-xkb1 libxkbcommon-x11-0
+      - name: Install Qt runtime
+        run: sudo apt-get update && sudo apt-get install -y libegl1
       - name: Test desktop GUI
         if: always()
         run: |
           set +e
-          xvfb-run -a env -u QT_QPA_PLATFORM uv run pytest -vv -s tests/test_data_core.py -k main_window --junitxml=pytest-report.xml > pytest.log 2>&1
+          QT_QPA_PLATFORM=offscreen uv run pytest -vv -s tests/test_data_core.py -k main_window --junitxml=pytest-report.xml > pytest.log 2>&1
           test_status=$?
           cat pytest.log
           if [ -f pytest-report.xml ]; then
@@ -41,7 +41,8 @@ jobs:
             printf 'pytest did not create a JUnit report. Exit code %s\n' "$test_status" >> "$GITHUB_STEP_SUMMARY"
           fi
           if [ "$test_status" -ne 0 ]; then
-            diagnostic=$(rg -i 'error|failed|abort|xcb|qt plugin|cannot|segmentation|fatal' pytest.log | tail -n 20 | tr '\n' ' ' | cut -c 1-4000)
+            diagnostic=$(tail -n 25 pytest.log | tr '\n' ' ' | cut -c 1-4000)
+            if [ -z "$diagnostic" ]; then diagnostic="GUI test process produced no log output (exit code $test_status)"; fi
             echo "::error file=.github/workflows/ci.yml,line=1::$diagnostic"
             exit "$test_status"
           fi
