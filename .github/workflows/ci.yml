@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - uses: astral-sh/setup-uv@v5
+      - name: Install dependencies
+        run: uv sync --extra test
+      - name: Lint
+        run: uv run ruff check src tests
+      - name: Test core data and CLI
+        continue-on-error: true
+        run: uv run pytest -q tests/test_data_core.py -k 'not main_window'
+      - name: Install Qt runtime
+        run: sudo apt-get update && sudo apt-get install -y libegl1
+      - name: Test desktop GUI
+        if: always()
+        run: |
+          set +e
+          QT_QPA_PLATFORM=offscreen uv run pytest -vv -s tests/test_data_core.py -k main_window --junitxml=pytest-report.xml > pytest.log 2>&1
+          test_status=$?
+          cat pytest.log
+          if [ -f pytest-report.xml ]; then
+            cat pytest-report.xml >> "$GITHUB_STEP_SUMMARY"
+            cat pytest-report.xml
+          else
+            printf 'pytest did not create a JUnit report. Exit code %s\n' "$test_status" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ "$test_status" -ne 0 ]; then
+            diagnostic=$(tail -n 25 pytest.log | tr '\n' ' ' | cut -c 1-4000)
+            if [ -z "$diagnostic" ]; then diagnostic="GUI test process produced no log output (exit code $test_status)"; fi
+            echo "::error file=.github/workflows/ci.yml,line=1::$diagnostic"
+            exit "$test_status"
+          fi
+      - name: Upload test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pytest-report-${{ matrix.python-version }}
+          path: pytest-report.xml
+          if-no-files-found: ignore

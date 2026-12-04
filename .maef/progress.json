@@ -1,0 +1,1366 @@
+{
+  "schema_version": 1,
+  "project_id": "imu-analyzer",
+  "revision": 7,
+  "history": [
+    {
+      "revision": 1,
+      "note": "记录 M1 core 实现、16 项本地回归与 Ruff 实际证据；保留 CI、PR 审查及跨平台验收阻塞。",
+      "snapshot": {
+        "changes": {
+          "CHG-M1-AUTO": {
+            "title": "用户授权的 M1 自动持续研发",
+            "source_ref": "用户消息：2026-12-04 关于 IMU Analyzer M1 自动持续研发及普通 PR 门禁授权",
+            "status": "AUTHORIZED"
+          }
+        },
+        "tasks": {
+          "M1-SIGNAL-CORE": {
+            "title": "六轴数据模型、确定性模拟、CSV 导入与区间统计",
+            "change_ids": [
+              "CHG-M1-AUTO"
+            ],
+            "dependencies": [],
+            "allowed_paths": [
+              "src/imu_analyzer/**",
+              "tests/**",
+              "README.md",
+              "docs/**"
+            ],
+            "owner": "codex-cloud",
+            "run_id": "imu-analyzer-2026-12-04-r1",
+            "stage": "VERIFYING",
+            "implementation_commit": "781b3c56522c6dfd936342e308cdf519e5cba3f0",
+            "required_tests": [
+              "TEST-M1-FULL-781B",
+              "TEST-M1-RUFF-781B"
+            ]
+          }
+        },
+        "tests": {
+          "TEST-M1-FULL-781B": {
+            "task_ids": [
+              "M1-SIGNAL-CORE"
+            ],
+            "commit": "781b3c56522c6dfd936342e308cdf519e5cba3f0",
+            "command": [
+              "env -u DISPLAY -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": ".maef/evidence/m1-playback-tests-781b3c5.txt",
+              "sha256": "ff169c35cd854c7d79af0ac737af62e2557b290d50f2ea2bbcad9cccfa86c88a"
+            }
+          },
+          "TEST-M1-RUFF-781B": {
+            "task_ids": [
+              "M1-SIGNAL-CORE"
+            ],
+            "commit": "781b3c56522c6dfd936342e308cdf519e5cba3f0",
+            "command": [
+              ".venv/bin/ruff check src tests"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": ".maef/evidence/m1-playback-ruff-781b3c5.txt",
+              "sha256": "f08bdda4e29585b184a7de565669337094d783aee0e7c6c64433c32ccf809250"
+            }
+          }
+        },
+        "checkpoint": {
+          "coordinator": "codex-cloud",
+          "run_id": "imu-analyzer-2026-12-04-r1",
+          "head_commit": "781b3c56522c6dfd936342e308cdf519e5cba3f0",
+          "current_task": "M1-SIGNAL-CORE",
+          "next_action": "核对最新 offscreen GitHub Actions CI，修复失败并继续 M1 回放交付。",
+          "blockers": [
+            "PR #1 尚无 review 结论，普通功能合并门禁未满足。",
+            "最新 head 的 offscreen GitHub Actions 仍待完成。",
+            "Windows/macOS 实机 GUI 验收未执行。"
+          ]
+        }
+      }
+    },
+    {
+      "revision": 2,
+      "note": "归档最新 head 同 SHA 本地回归与双版本 CI；为回放记录验收证据并如实保留 core 租约失效状态。",
+      "snapshot": {
+        "changes": {
+          "CHG-M1-AUTO": {
+            "title": "用户授权的 M1 自动持续研发",
+            "source_ref": "用户消息：2026-12-04 关于 IMU Analyzer M1 自动持续研发及普通 PR 门禁授权",
+            "status": "AUTHORIZED"
+          }
+        },
+        "tasks": {
+          "M1-SIGNAL-CORE": {
+            "title": "六轴数据模型、确定性模拟、CSV 导入与区间统计",
+            "change_ids": [
+              "CHG-M1-AUTO"
+            ],
+            "dependencies": [],
+            "allowed_paths": [
+              "src/imu_analyzer/**",
+              "tests/**",
+              "README.md",
+              "docs/**"
+            ],
+            "owner": "codex-cloud",
+            "run_id": "imu-analyzer-2026-12-04-r1",
+            "stage": "VERIFYING",
+            "implementation_commit": "781b3c56522c6dfd936342e308cdf519e5cba3f0",
+            "required_tests": [
+              "TEST-M1-FULL-781B",
+              "TEST-M1-RUFF-781B"
+            ]
+          },
+          "M1-RECORDING-PLAYBACK": {
+            "title": "记录播放、暂停、定位与异步时间轴保存往返",
+            "change_ids": [
+              "CHG-M1-AUTO"
+            ],
+            "dependencies": [],
+            "allowed_paths": [
+              "src/imu_analyzer/ui.py",
+              "tests/test_data_core.py"
+            ],
+            "owner": "codex-cloud",
+            "run_id": "imu-analyzer-2026-12-04-r1",
+            "stage": "VERIFYING",
+            "implementation_commit": "781b3c56522c6dfd936342e308cdf519e5cba3f0",
+            "required_tests": [
+              "TEST-M1-PLAYBACK-FULL-781B",
+              "TEST-M1-PLAYBACK-RUFF-781B",
+              "TEST-M1-PLAYBACK-CI-781B"
+            ]
+          }
+        },
+        "tests": {
+          "TEST-M1-FULL-781B": {
+            "task_ids": [
+              "M1-SIGNAL-CORE"
+            ],
+            "commit": "781b3c56522c6dfd936342e308cdf519e5cba3f0",
+            "command": [
+              "env -u DISPLAY -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": ".maef/evidence/m1-playback-tests-781b3c5.txt",
+              "sha256": "ff169c35cd854c7d79af0ac737af62e2557b290d50f2ea2bbcad9cccfa86c88a"
+            }
+          },
+          "TEST-M1-RUFF-781B": {
+            "task_ids": [
+              "M1-SIGNAL-CORE"
+            ],
+            "commit": "781b3c56522c6dfd936342e308cdf519e5cba3f0",
+            "command": [
+              ".venv/bin/ruff check src tests"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": ".maef/evidence/m1-playback-ruff-781b3c5.txt",
+              "sha256": "f08bdda4e29585b184a7de565669337094d783aee0e7c6c64433c32ccf809250"
+            }
+          },
+          "TEST-M1-PLAYBACK-FULL-781B": {
+            "task_ids": [
+              "M1-RECORDING-PLAYBACK"
+            ],
+            "commit": "781b3c56522c6dfd936342e308cdf519e5cba3f0",
+            "command": [
+              "env -u DISPLAY -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-playback-tests-781b3c5.txt",
+              "sha256": "ff169c35cd854c7d79af0ac737af62e2557b290d50f2ea2bbcad9cccfa86c88a"
+            }
+          },
+          "TEST-M1-PLAYBACK-RUFF-781B": {
+            "task_ids": [
+              "M1-RECORDING-PLAYBACK"
+            ],
+            "commit": "781b3c56522c6dfd936342e308cdf519e5cba3f0",
+            "command": [
+              ".venv/bin/ruff check src tests"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-playback-ruff-781b3c5.txt",
+              "sha256": "f08bdda4e29585b184a7de565669337094d783aee0e7c6c64433c32ccf809250"
+            }
+          },
+          "TEST-M1-PLAYBACK-CI-781B": {
+            "task_ids": [
+              "M1-RECORDING-PLAYBACK"
+            ],
+            "commit": "781b3c56522c6dfd936342e308cdf519e5cba3f0",
+            "command": [
+              "gh api repos/zwdjoin/imu-analyzer/actions/runs/47309632285/jobs"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-core-ci-781b3c5.json",
+              "sha256": "c72daae8cc65cd9f0e690c386084b124ba1deac3de331bafcf7af879ad908d0b"
+            }
+          }
+        },
+        "checkpoint": {
+          "coordinator": "codex-cloud",
+          "run_id": "imu-analyzer-2026-12-04-r1",
+          "head_commit": "781b3c56522c6dfd936342e308cdf519e5cba3f0",
+          "current_task": "M1-RECORDING-PLAYBACK",
+          "next_action": "继续核对当前 PR review、完成 M1 GUI 验收并集成回放功能。",
+          "blockers": [
+            "PR #1 尚无 review 结论，普通功能合并门禁未满足。",
+            "Windows/macOS 实机 GUI 验收未执行。",
+            "M1-SIGNAL-CORE 任务租约已失效；MAEF CLI 无法在 VERIFYING 状态重新领取，保留为 VERIFYING。"
+          ]
+        }
+      }
+    },
+    {
+      "revision": 3,
+      "note": "回放任务按同 SHA 本地与远端证据转 DONE；core 租约过期和 PR/平台门禁保留为阻塞。",
+      "snapshot": {
+        "changes": {
+          "CHG-M1-AUTO": {
+            "title": "用户授权的 M1 自动持续研发",
+            "source_ref": "用户消息：2026-12-04 关于 IMU Analyzer M1 自动持续研发及普通 PR 门禁授权",
+            "status": "AUTHORIZED"
+          }
+        },
+        "tasks": {
+          "M1-SIGNAL-CORE": {
+            "title": "六轴数据模型、确定性模拟、CSV 导入与区间统计",
+            "change_ids": [
+              "CHG-M1-AUTO"
+            ],
+            "dependencies": [],
+            "allowed_paths": [
+              "src/imu_analyzer/**",
+              "tests/**",
+              "README.md",
+              "docs/**"
+            ],
+            "owner": "codex-cloud",
+            "run_id": "imu-analyzer-2026-12-04-r1",
+            "stage": "VERIFYING",
+            "implementation_commit": "781b3c56522c6dfd936342e308cdf519e5cba3f0",
+            "required_tests": [
+              "TEST-M1-FULL-781B",
+              "TEST-M1-RUFF-781B"
+            ]
+          },
+          "M1-RECORDING-PLAYBACK": {
+            "title": "记录播放、暂停、定位与异步时间轴保存往返",
+            "change_ids": [
+              "CHG-M1-AUTO"
+            ],
+            "dependencies": [],
+            "allowed_paths": [
+              "src/imu_analyzer/ui.py",
+              "tests/test_data_core.py"
+            ],
+            "owner": "codex-cloud",
+            "run_id": "imu-analyzer-2026-12-04-r1",
+            "stage": "DONE",
+            "implementation_commit": "781b3c56522c6dfd936342e308cdf519e5cba3f0",
+            "required_tests": [
+              "TEST-M1-PLAYBACK-FULL-781B",
+              "TEST-M1-PLAYBACK-RUFF-781B",
+              "TEST-M1-PLAYBACK-CI-781B"
+            ]
+          }
+        },
+        "tests": {
+          "TEST-M1-FULL-781B": {
+            "task_ids": [
+              "M1-SIGNAL-CORE"
+            ],
+            "commit": "781b3c56522c6dfd936342e308cdf519e5cba3f0",
+            "command": [
+              "env -u DISPLAY -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": ".maef/evidence/m1-playback-tests-781b3c5.txt",
+              "sha256": "ff169c35cd854c7d79af0ac737af62e2557b290d50f2ea2bbcad9cccfa86c88a"
+            }
+          },
+          "TEST-M1-RUFF-781B": {
+            "task_ids": [
+              "M1-SIGNAL-CORE"
+            ],
+            "commit": "781b3c56522c6dfd936342e308cdf519e5cba3f0",
+            "command": [
+              ".venv/bin/ruff check src tests"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": ".maef/evidence/m1-playback-ruff-781b3c5.txt",
+              "sha256": "f08bdda4e29585b184a7de565669337094d783aee0e7c6c64433c32ccf809250"
+            }
+          },
+          "TEST-M1-PLAYBACK-FULL-781B": {
+            "task_ids": [
+              "M1-RECORDING-PLAYBACK"
+            ],
+            "commit": "781b3c56522c6dfd936342e308cdf519e5cba3f0",
+            "command": [
+              "env -u DISPLAY -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-playback-tests-781b3c5.txt",
+              "sha256": "ff169c35cd854c7d79af0ac737af62e2557b290d50f2ea2bbcad9cccfa86c88a"
+            }
+          },
+          "TEST-M1-PLAYBACK-RUFF-781B": {
+            "task_ids": [
+              "M1-RECORDING-PLAYBACK"
+            ],
+            "commit": "781b3c56522c6dfd936342e308cdf519e5cba3f0",
+            "command": [
+              ".venv/bin/ruff check src tests"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-playback-ruff-781b3c5.txt",
+              "sha256": "f08bdda4e29585b184a7de565669337094d783aee0e7c6c64433c32ccf809250"
+            }
+          },
+          "TEST-M1-PLAYBACK-CI-781B": {
+            "task_ids": [
+              "M1-RECORDING-PLAYBACK"
+            ],
+            "commit": "781b3c56522c6dfd936342e308cdf519e5cba3f0",
+            "command": [
+              "gh api repos/zwdjoin/imu-analyzer/actions/runs/47309632285/jobs"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-core-ci-781b3c5.json",
+              "sha256": "c72daae8cc65cd9f0e690c386084b124ba1deac3de331bafcf7af879ad908d0b"
+            }
+          }
+        },
+        "checkpoint": {
+          "coordinator": "codex-cloud",
+          "run_id": "imu-analyzer-2026-12-04-r1",
+          "head_commit": "781b3c56522c6dfd936342e308cdf519e5cba3f0",
+          "current_task": "M1-SIGNAL-CORE",
+          "next_action": "继续 M1 剩余 GUI 与跨平台验收；解决 PR review 门禁，并如实恢复或保留 core 任务 lease 状态。",
+          "blockers": [
+            "PR #1 尚无 review 结论；尽管对应 head CI 全通过，不能据此合并。",
+            "Windows/macOS 实机 GUI 验收及 GUI 文件对话框端到端测试未执行。",
+            "M1-SIGNAL-CORE lease 已过期；MAEF 0.1.0 对 VERIFYING 任务无重新领取路径。"
+          ]
+        }
+      }
+    },
+    {
+      "revision": 4,
+      "note": "对恢复指出的 stale core 测试在当前 6bb6f8e 实现 head 重跑，并归档相同 head 双版本 CI 全通过结果。",
+      "snapshot": {
+        "changes": {
+          "CHG-M1-AUTO": {
+            "title": "用户授权的 M1 自动持续研发",
+            "source_ref": "用户消息：2026-12-04 关于 IMU Analyzer M1 自动持续研发及普通 PR 门禁授权",
+            "status": "AUTHORIZED"
+          }
+        },
+        "tasks": {
+          "M1-SIGNAL-CORE": {
+            "title": "六轴数据模型、确定性模拟、CSV 导入与区间统计",
+            "change_ids": [
+              "CHG-M1-AUTO"
+            ],
+            "dependencies": [],
+            "allowed_paths": [
+              "src/imu_analyzer/**",
+              "tests/**",
+              "README.md",
+              "docs/**"
+            ],
+            "owner": "codex-cloud",
+            "run_id": "imu-analyzer-2026-12-04-r1",
+            "stage": "VERIFYING",
+            "implementation_commit": "6bb6f8e3bda062815b6fa2e4cbde85782a4922f3",
+            "required_tests": [
+              "TEST-M1-CORE-FULL-6BB",
+              "TEST-M1-CORE-RUFF-6BB",
+              "TEST-M1-CORE-CI-6BB"
+            ]
+          },
+          "M1-RECORDING-PLAYBACK": {
+            "title": "记录播放、暂停、定位与异步时间轴保存往返",
+            "change_ids": [
+              "CHG-M1-AUTO"
+            ],
+            "dependencies": [],
+            "allowed_paths": [
+              "src/imu_analyzer/ui.py",
+              "tests/test_data_core.py"
+            ],
+            "owner": "codex-cloud",
+            "run_id": "imu-analyzer-2026-12-04-r1",
+            "stage": "DONE",
+            "implementation_commit": "781b3c56522c6dfd936342e308cdf519e5cba3f0",
+            "required_tests": [
+              "TEST-M1-PLAYBACK-FULL-781B",
+              "TEST-M1-PLAYBACK-RUFF-781B",
+              "TEST-M1-PLAYBACK-CI-781B"
+            ]
+          }
+        },
+        "tests": {
+          "TEST-M1-FULL-781B": {
+            "task_ids": [
+              "M1-SIGNAL-CORE"
+            ],
+            "commit": "781b3c56522c6dfd936342e308cdf519e5cba3f0",
+            "command": [
+              "env -u DISPLAY -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": ".maef/evidence/m1-playback-tests-781b3c5.txt",
+              "sha256": "ff169c35cd854c7d79af0ac737af62e2557b290d50f2ea2bbcad9cccfa86c88a"
+            }
+          },
+          "TEST-M1-RUFF-781B": {
+            "task_ids": [
+              "M1-SIGNAL-CORE"
+            ],
+            "commit": "781b3c56522c6dfd936342e308cdf519e5cba3f0",
+            "command": [
+              ".venv/bin/ruff check src tests"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": ".maef/evidence/m1-playback-ruff-781b3c5.txt",
+              "sha256": "f08bdda4e29585b184a7de565669337094d783aee0e7c6c64433c32ccf809250"
+            }
+          },
+          "TEST-M1-PLAYBACK-FULL-781B": {
+            "task_ids": [
+              "M1-RECORDING-PLAYBACK"
+            ],
+            "commit": "781b3c56522c6dfd936342e308cdf519e5cba3f0",
+            "command": [
+              "env -u DISPLAY -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-playback-tests-781b3c5.txt",
+              "sha256": "ff169c35cd854c7d79af0ac737af62e2557b290d50f2ea2bbcad9cccfa86c88a"
+            }
+          },
+          "TEST-M1-PLAYBACK-RUFF-781B": {
+            "task_ids": [
+              "M1-RECORDING-PLAYBACK"
+            ],
+            "commit": "781b3c56522c6dfd936342e308cdf519e5cba3f0",
+            "command": [
+              ".venv/bin/ruff check src tests"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-playback-ruff-781b3c5.txt",
+              "sha256": "f08bdda4e29585b184a7de565669337094d783aee0e7c6c64433c32ccf809250"
+            }
+          },
+          "TEST-M1-PLAYBACK-CI-781B": {
+            "task_ids": [
+              "M1-RECORDING-PLAYBACK"
+            ],
+            "commit": "781b3c56522c6dfd936342e308cdf519e5cba3f0",
+            "command": [
+              "gh api repos/zwdjoin/imu-analyzer/actions/runs/47309632285/jobs"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-core-ci-781b3c5.json",
+              "sha256": "c72daae8cc65cd9f0e690c386084b124ba1deac3de331bafcf7af879ad908d0b"
+            }
+          },
+          "TEST-M1-CORE-FULL-6BB": {
+            "task_ids": [
+              "M1-SIGNAL-CORE"
+            ],
+            "commit": "6bb6f8e3bda062815b6fa2e4cbde85782a4922f3",
+            "command": [
+              "env -u DISPLAY -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-core-tests-6bb6f8e.txt",
+              "sha256": "11c04379913662c520ee3c983834170afdac4043760b62c9f44862b1cd309377"
+            }
+          },
+          "TEST-M1-CORE-RUFF-6BB": {
+            "task_ids": [
+              "M1-SIGNAL-CORE"
+            ],
+            "commit": "6bb6f8e3bda062815b6fa2e4cbde85782a4922f3",
+            "command": [
+              ".venv/bin/ruff check src tests"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-core-ruff-6bb6f8e.txt",
+              "sha256": "f08bdda4e29585b184a7de565669337094d783aee0e7c6c64433c32ccf809250"
+            }
+          },
+          "TEST-M1-CORE-CI-6BB": {
+            "task_ids": [
+              "M1-SIGNAL-CORE"
+            ],
+            "commit": "6bb6f8e3bda062815b6fa2e4cbde85782a4922f3",
+            "command": [
+              "gh api repos/zwdjoin/imu-analyzer/actions/runs/47310597816/jobs"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-core-ci-6bb6f8e.json",
+              "sha256": "95389ff703533cde7578387ea2e605fe5f6e0e1948e068d24fb7e3f48aee1557"
+            }
+          }
+        },
+        "checkpoint": {
+          "coordinator": "codex-cloud",
+          "run_id": "imu-analyzer-2026-12-04-r1",
+          "head_commit": "6bb6f8e3bda062815b6fa2e4cbde85782a4922f3",
+          "current_task": "M1-SIGNAL-CORE",
+          "next_action": "在当前 6bb6f8e head 检查恢复状态与 PR CI；若门禁通过，继续处理 core 任务过期 fencing 状态、PR review 和 M1 桌面验收。",
+          "blockers": [
+            "PR #1 尚无 review 结论；尽管对应 head CI 全通过，不能据此合并。",
+            "Windows/macOS 实机 GUI 验收及 GUI 文件对话框端到端测试未执行。",
+            "M1-SIGNAL-CORE lease 已过期；MAEF 0.1.0 对 VERIFYING 任务无重新领取路径。"
+          ]
+        }
+      }
+    },
+    {
+      "revision": 5,
+      "note": "启动 GUI 文件流程验收；修复 CSV source sidecar 丢失并扩展打开/保存/重载测试，旧证据保留为历史。",
+      "snapshot": {
+        "changes": {
+          "CHG-M1-AUTO": {
+            "title": "用户授权的 M1 自动持续研发",
+            "source_ref": "用户消息：2026-12-04 关于 IMU Analyzer M1 自动持续研发及普通 PR 门禁授权",
+            "status": "AUTHORIZED"
+          }
+        },
+        "tasks": {
+          "M1-SIGNAL-CORE": {
+            "title": "六轴数据模型、确定性模拟、CSV 导入与区间统计",
+            "change_ids": [
+              "CHG-M1-AUTO"
+            ],
+            "dependencies": [],
+            "allowed_paths": [
+              "src/imu_analyzer/**",
+              "tests/**",
+              "README.md",
+              "docs/**"
+            ],
+            "owner": "codex-cloud",
+            "run_id": "imu-analyzer-2026-12-04-r1",
+            "stage": "VERIFYING",
+            "implementation_commit": null,
+            "required_tests": []
+          },
+          "M1-RECORDING-PLAYBACK": {
+            "title": "记录播放、暂停、定位与异步时间轴保存往返",
+            "change_ids": [
+              "CHG-M1-AUTO"
+            ],
+            "dependencies": [],
+            "allowed_paths": [
+              "src/imu_analyzer/ui.py"
+            ],
+            "owner": "codex-cloud",
+            "run_id": "imu-analyzer-2026-12-04-r1",
+            "stage": "DONE",
+            "implementation_commit": "781b3c56522c6dfd936342e308cdf519e5cba3f0",
+            "required_tests": [
+              "TEST-M1-PLAYBACK-FULL-781B",
+              "TEST-M1-PLAYBACK-RUFF-781B",
+              "TEST-M1-PLAYBACK-CI-781B"
+            ]
+          },
+          "M1-GUI-FILE-FLOW": {
+            "title": "GUI 文件打开、保存与元数据往返集成验证",
+            "change_ids": [
+              "CHG-M1-AUTO"
+            ],
+            "dependencies": [],
+            "allowed_paths": [
+              "src/imu_analyzer/csv_io.py",
+              "tests/test_data_core.py"
+            ],
+            "owner": "codex-cloud",
+            "run_id": "imu-analyzer-2026-12-04-r1",
+            "stage": "IN_PROGRESS",
+            "implementation_commit": null,
+            "required_tests": []
+          }
+        },
+        "tests": {
+          "TEST-M1-FULL-781B": {
+            "task_ids": [
+              "M1-SIGNAL-CORE"
+            ],
+            "commit": "781b3c56522c6dfd936342e308cdf519e5cba3f0",
+            "command": [
+              "env -u DISPLAY -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": ".maef/evidence/m1-playback-tests-781b3c5.txt",
+              "sha256": "ff169c35cd854c7d79af0ac737af62e2557b290d50f2ea2bbcad9cccfa86c88a"
+            }
+          },
+          "TEST-M1-RUFF-781B": {
+            "task_ids": [
+              "M1-SIGNAL-CORE"
+            ],
+            "commit": "781b3c56522c6dfd936342e308cdf519e5cba3f0",
+            "command": [
+              ".venv/bin/ruff check src tests"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": ".maef/evidence/m1-playback-ruff-781b3c5.txt",
+              "sha256": "f08bdda4e29585b184a7de565669337094d783aee0e7c6c64433c32ccf809250"
+            }
+          },
+          "TEST-M1-PLAYBACK-FULL-781B": {
+            "task_ids": [
+              "M1-RECORDING-PLAYBACK"
+            ],
+            "commit": "781b3c56522c6dfd936342e308cdf519e5cba3f0",
+            "command": [
+              "env -u DISPLAY -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-playback-tests-781b3c5.txt",
+              "sha256": "ff169c35cd854c7d79af0ac737af62e2557b290d50f2ea2bbcad9cccfa86c88a"
+            }
+          },
+          "TEST-M1-PLAYBACK-RUFF-781B": {
+            "task_ids": [
+              "M1-RECORDING-PLAYBACK"
+            ],
+            "commit": "781b3c56522c6dfd936342e308cdf519e5cba3f0",
+            "command": [
+              ".venv/bin/ruff check src tests"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-playback-ruff-781b3c5.txt",
+              "sha256": "f08bdda4e29585b184a7de565669337094d783aee0e7c6c64433c32ccf809250"
+            }
+          },
+          "TEST-M1-PLAYBACK-CI-781B": {
+            "task_ids": [
+              "M1-RECORDING-PLAYBACK"
+            ],
+            "commit": "781b3c56522c6dfd936342e308cdf519e5cba3f0",
+            "command": [
+              "gh api repos/zwdjoin/imu-analyzer/actions/runs/47309632285/jobs"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-core-ci-781b3c5.json",
+              "sha256": "c72daae8cc65cd9f0e690c386084b124ba1deac3de331bafcf7af879ad908d0b"
+            }
+          },
+          "TEST-M1-CORE-FULL-6BB": {
+            "task_ids": [
+              "M1-SIGNAL-CORE"
+            ],
+            "commit": "6bb6f8e3bda062815b6fa2e4cbde85782a4922f3",
+            "command": [
+              "env -u DISPLAY -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-core-tests-6bb6f8e.txt",
+              "sha256": "11c04379913662c520ee3c983834170afdac4043760b62c9f44862b1cd309377"
+            }
+          },
+          "TEST-M1-CORE-RUFF-6BB": {
+            "task_ids": [
+              "M1-SIGNAL-CORE"
+            ],
+            "commit": "6bb6f8e3bda062815b6fa2e4cbde85782a4922f3",
+            "command": [
+              ".venv/bin/ruff check src tests"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-core-ruff-6bb6f8e.txt",
+              "sha256": "f08bdda4e29585b184a7de565669337094d783aee0e7c6c64433c32ccf809250"
+            }
+          },
+          "TEST-M1-CORE-CI-6BB": {
+            "task_ids": [
+              "M1-SIGNAL-CORE"
+            ],
+            "commit": "6bb6f8e3bda062815b6fa2e4cbde85782a4922f3",
+            "command": [
+              "gh api repos/zwdjoin/imu-analyzer/actions/runs/47310597816/jobs"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-core-ci-6bb6f8e.json",
+              "sha256": "95389ff703533cde7578387ea2e605fe5f6e0e1948e068d24fb7e3f48aee1557"
+            }
+          }
+        },
+        "checkpoint": {
+          "coordinator": "codex-cloud",
+          "run_id": "imu-analyzer-2026-12-04-r1",
+          "head_commit": "6bb6f8e3bda062815b6fa2e4cbde85782a4922f3",
+          "current_task": "M1-GUI-FILE-FLOW",
+          "next_action": "提交 source metadata 往返修复与 GUI 文件打开/保存/重载集成测试，绑定本地和 CI 证据。",
+          "blockers": [
+            "PR #1 尚无 review 结论。",
+            "Windows/macOS 实机 GUI 验收未执行。",
+            "M1-SIGNAL-CORE lease 已过期，MAEF 0.1.0 无法重新领取 VERIFYING 任务。"
+          ]
+        }
+      }
+    },
+    {
+      "revision": 6,
+      "note": "source sidecar 修复及 GUI 文件往返测试在 070a6e2 的本地 17 项回归、Ruff、双版本 CI 全通过。",
+      "snapshot": {
+        "changes": {
+          "CHG-M1-AUTO": {
+            "title": "用户授权的 M1 自动持续研发",
+            "source_ref": "用户消息：2026-12-04 关于 IMU Analyzer M1 自动持续研发及普通 PR 门禁授权",
+            "status": "AUTHORIZED"
+          }
+        },
+        "tasks": {
+          "M1-SIGNAL-CORE": {
+            "title": "六轴数据模型、确定性模拟、CSV 导入与区间统计",
+            "change_ids": [
+              "CHG-M1-AUTO"
+            ],
+            "dependencies": [],
+            "allowed_paths": [
+              "src/imu_analyzer/**",
+              "tests/**"
+            ],
+            "owner": "codex-cloud",
+            "run_id": "imu-analyzer-2026-12-04-r1",
+            "stage": "VERIFYING",
+            "implementation_commit": "070a6e2a71056eea0b4f261c5bd470f4cac65a7a",
+            "required_tests": [
+              "TEST-M1-CORE-FULL-070",
+              "TEST-M1-CORE-RUFF-070",
+              "TEST-M1-CORE-CI-070"
+            ]
+          },
+          "M1-RECORDING-PLAYBACK": {
+            "title": "记录播放、暂停、定位与异步时间轴保存往返",
+            "change_ids": [
+              "CHG-M1-AUTO"
+            ],
+            "dependencies": [],
+            "allowed_paths": [
+              "src/imu_analyzer/ui.py"
+            ],
+            "owner": "codex-cloud",
+            "run_id": "imu-analyzer-2026-12-04-r1",
+            "stage": "DONE",
+            "implementation_commit": "781b3c56522c6dfd936342e308cdf519e5cba3f0",
+            "required_tests": [
+              "TEST-M1-PLAYBACK-FULL-781B",
+              "TEST-M1-PLAYBACK-RUFF-781B",
+              "TEST-M1-PLAYBACK-CI-781B"
+            ]
+          },
+          "M1-GUI-FILE-FLOW": {
+            "title": "GUI 文件打开、保存与元数据往返集成验证",
+            "change_ids": [
+              "CHG-M1-AUTO"
+            ],
+            "dependencies": [],
+            "allowed_paths": [
+              "src/imu_analyzer/csv_io.py",
+              "tests/test_data_core.py"
+            ],
+            "owner": "codex-cloud",
+            "run_id": "imu-analyzer-2026-12-04-r1",
+            "stage": "VERIFYING",
+            "implementation_commit": "070a6e2a71056eea0b4f261c5bd470f4cac65a7a",
+            "required_tests": [
+              "TEST-M1-GUI-FLOW-FULL-070",
+              "TEST-M1-GUI-FLOW-RUFF-070",
+              "TEST-M1-GUI-FLOW-CI-070"
+            ]
+          }
+        },
+        "tests": {
+          "TEST-M1-FULL-781B": {
+            "task_ids": [
+              "M1-SIGNAL-CORE"
+            ],
+            "commit": "781b3c56522c6dfd936342e308cdf519e5cba3f0",
+            "command": [
+              "env -u DISPLAY -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": ".maef/evidence/m1-playback-tests-781b3c5.txt",
+              "sha256": "ff169c35cd854c7d79af0ac737af62e2557b290d50f2ea2bbcad9cccfa86c88a"
+            }
+          },
+          "TEST-M1-RUFF-781B": {
+            "task_ids": [
+              "M1-SIGNAL-CORE"
+            ],
+            "commit": "781b3c56522c6dfd936342e308cdf519e5cba3f0",
+            "command": [
+              ".venv/bin/ruff check src tests"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": ".maef/evidence/m1-playback-ruff-781b3c5.txt",
+              "sha256": "f08bdda4e29585b184a7de565669337094d783aee0e7c6c64433c32ccf809250"
+            }
+          },
+          "TEST-M1-PLAYBACK-FULL-781B": {
+            "task_ids": [
+              "M1-RECORDING-PLAYBACK"
+            ],
+            "commit": "781b3c56522c6dfd936342e308cdf519e5cba3f0",
+            "command": [
+              "env -u DISPLAY -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-playback-tests-781b3c5.txt",
+              "sha256": "ff169c35cd854c7d79af0ac737af62e2557b290d50f2ea2bbcad9cccfa86c88a"
+            }
+          },
+          "TEST-M1-PLAYBACK-RUFF-781B": {
+            "task_ids": [
+              "M1-RECORDING-PLAYBACK"
+            ],
+            "commit": "781b3c56522c6dfd936342e308cdf519e5cba3f0",
+            "command": [
+              ".venv/bin/ruff check src tests"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-playback-ruff-781b3c5.txt",
+              "sha256": "f08bdda4e29585b184a7de565669337094d783aee0e7c6c64433c32ccf809250"
+            }
+          },
+          "TEST-M1-PLAYBACK-CI-781B": {
+            "task_ids": [
+              "M1-RECORDING-PLAYBACK"
+            ],
+            "commit": "781b3c56522c6dfd936342e308cdf519e5cba3f0",
+            "command": [
+              "gh api repos/zwdjoin/imu-analyzer/actions/runs/47309632285/jobs"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-core-ci-781b3c5.json",
+              "sha256": "c72daae8cc65cd9f0e690c386084b124ba1deac3de331bafcf7af879ad908d0b"
+            }
+          },
+          "TEST-M1-CORE-FULL-6BB": {
+            "task_ids": [
+              "M1-SIGNAL-CORE"
+            ],
+            "commit": "6bb6f8e3bda062815b6fa2e4cbde85782a4922f3",
+            "command": [
+              "env -u DISPLAY -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-core-tests-6bb6f8e.txt",
+              "sha256": "11c04379913662c520ee3c983834170afdac4043760b62c9f44862b1cd309377"
+            }
+          },
+          "TEST-M1-CORE-RUFF-6BB": {
+            "task_ids": [
+              "M1-SIGNAL-CORE"
+            ],
+            "commit": "6bb6f8e3bda062815b6fa2e4cbde85782a4922f3",
+            "command": [
+              ".venv/bin/ruff check src tests"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-core-ruff-6bb6f8e.txt",
+              "sha256": "f08bdda4e29585b184a7de565669337094d783aee0e7c6c64433c32ccf809250"
+            }
+          },
+          "TEST-M1-CORE-CI-6BB": {
+            "task_ids": [
+              "M1-SIGNAL-CORE"
+            ],
+            "commit": "6bb6f8e3bda062815b6fa2e4cbde85782a4922f3",
+            "command": [
+              "gh api repos/zwdjoin/imu-analyzer/actions/runs/47310597816/jobs"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-core-ci-6bb6f8e.json",
+              "sha256": "95389ff703533cde7578387ea2e605fe5f6e0e1948e068d24fb7e3f48aee1557"
+            }
+          },
+          "TEST-M1-CORE-FULL-070": {
+            "task_ids": [
+              "M1-SIGNAL-CORE"
+            ],
+            "commit": "070a6e2a71056eea0b4f261c5bd470f4cac65a7a",
+            "command": [
+              "env -u DISPLAY -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-gui-flow-tests-070a6e2.txt",
+              "sha256": "ec17fac9b38d59dfe014b249ae61400edfa7d387ee6b373afe9d4793782ddcf7"
+            }
+          },
+          "TEST-M1-CORE-RUFF-070": {
+            "task_ids": [
+              "M1-SIGNAL-CORE"
+            ],
+            "commit": "070a6e2a71056eea0b4f261c5bd470f4cac65a7a",
+            "command": [
+              ".venv/bin/ruff check src tests"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-gui-flow-ruff-070a6e2.txt",
+              "sha256": "f08bdda4e29585b184a7de565669337094d783aee0e7c6c64433c32ccf809250"
+            }
+          },
+          "TEST-M1-CORE-CI-070": {
+            "task_ids": [
+              "M1-SIGNAL-CORE"
+            ],
+            "commit": "070a6e2a71056eea0b4f261c5bd470f4cac65a7a",
+            "command": [
+              "gh api repos/zwdjoin/imu-analyzer/actions/runs/47311172454/jobs"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-gui-flow-ci-070a6e2.json",
+              "sha256": "e75bb377cf2d7ee7d3b8a4aece11e5694e58371f9c7c0b285feb32e6f548135b"
+            }
+          },
+          "TEST-M1-GUI-FLOW-FULL-070": {
+            "task_ids": [
+              "M1-GUI-FILE-FLOW"
+            ],
+            "commit": "070a6e2a71056eea0b4f261c5bd470f4cac65a7a",
+            "command": [
+              "env -u DISPLAY -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-gui-flow-tests-070a6e2.txt",
+              "sha256": "ec17fac9b38d59dfe014b249ae61400edfa7d387ee6b373afe9d4793782ddcf7"
+            }
+          },
+          "TEST-M1-GUI-FLOW-RUFF-070": {
+            "task_ids": [
+              "M1-GUI-FILE-FLOW"
+            ],
+            "commit": "070a6e2a71056eea0b4f261c5bd470f4cac65a7a",
+            "command": [
+              ".venv/bin/ruff check src tests"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-gui-flow-ruff-070a6e2.txt",
+              "sha256": "f08bdda4e29585b184a7de565669337094d783aee0e7c6c64433c32ccf809250"
+            }
+          },
+          "TEST-M1-GUI-FLOW-CI-070": {
+            "task_ids": [
+              "M1-GUI-FILE-FLOW"
+            ],
+            "commit": "070a6e2a71056eea0b4f261c5bd470f4cac65a7a",
+            "command": [
+              "gh api repos/zwdjoin/imu-analyzer/actions/runs/47311172454/jobs"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-gui-flow-ci-070a6e2.json",
+              "sha256": "e75bb377cf2d7ee7d3b8a4aece11e5694e58371f9c7c0b285feb32e6f548135b"
+            }
+          }
+        },
+        "checkpoint": {
+          "coordinator": "codex-cloud",
+          "run_id": "imu-analyzer-2026-12-04-r1",
+          "head_commit": "070a6e2a71056eea0b4f261c5bd470f4cac65a7a",
+          "current_task": "M1-GUI-FILE-FLOW",
+          "next_action": "按 MAEF 状态机完成 GUI 文件流程任务并提交实现/测试/CI证据，随后继续 M1 遗留验收。",
+          "blockers": [
+            "PR #1 无 review decision。",
+            "Windows/macOS 实机 GUI 验收未执行。",
+            "M1-SIGNAL-CORE 原 lease 过期；任务不能用旧 fencing token 完成。"
+          ]
+        }
+      }
+    },
+    {
+      "revision": 7,
+      "note": "GUI 文件打开/保存/重载任务通过本地与双版本 CI，MAEF 状态标记 DONE。",
+      "snapshot": {
+        "changes": {
+          "CHG-M1-AUTO": {
+            "title": "用户授权的 M1 自动持续研发",
+            "source_ref": "用户消息：2026-12-04 关于 IMU Analyzer M1 自动持续研发及普通 PR 门禁授权",
+            "status": "AUTHORIZED"
+          }
+        },
+        "tasks": {
+          "M1-SIGNAL-CORE": {
+            "title": "六轴数据模型、确定性模拟、CSV 导入与区间统计",
+            "change_ids": [
+              "CHG-M1-AUTO"
+            ],
+            "dependencies": [],
+            "allowed_paths": [
+              "src/imu_analyzer/**",
+              "tests/**"
+            ],
+            "owner": "codex-cloud",
+            "run_id": "imu-analyzer-2026-12-04-r1",
+            "stage": "VERIFYING",
+            "implementation_commit": "070a6e2a71056eea0b4f261c5bd470f4cac65a7a",
+            "required_tests": [
+              "TEST-M1-CORE-FULL-070",
+              "TEST-M1-CORE-RUFF-070",
+              "TEST-M1-CORE-CI-070"
+            ]
+          },
+          "M1-RECORDING-PLAYBACK": {
+            "title": "记录播放、暂停、定位与异步时间轴保存往返",
+            "change_ids": [
+              "CHG-M1-AUTO"
+            ],
+            "dependencies": [],
+            "allowed_paths": [
+              "src/imu_analyzer/ui.py"
+            ],
+            "owner": "codex-cloud",
+            "run_id": "imu-analyzer-2026-12-04-r1",
+            "stage": "DONE",
+            "implementation_commit": "781b3c56522c6dfd936342e308cdf519e5cba3f0",
+            "required_tests": [
+              "TEST-M1-PLAYBACK-FULL-781B",
+              "TEST-M1-PLAYBACK-RUFF-781B",
+              "TEST-M1-PLAYBACK-CI-781B"
+            ]
+          },
+          "M1-GUI-FILE-FLOW": {
+            "title": "GUI 文件打开、保存与元数据往返集成验证",
+            "change_ids": [
+              "CHG-M1-AUTO"
+            ],
+            "dependencies": [],
+            "allowed_paths": [
+              "src/imu_analyzer/csv_io.py",
+              "tests/test_data_core.py"
+            ],
+            "owner": "codex-cloud",
+            "run_id": "imu-analyzer-2026-12-04-r1",
+            "stage": "DONE",
+            "implementation_commit": "070a6e2a71056eea0b4f261c5bd470f4cac65a7a",
+            "required_tests": [
+              "TEST-M1-GUI-FLOW-FULL-070",
+              "TEST-M1-GUI-FLOW-RUFF-070",
+              "TEST-M1-GUI-FLOW-CI-070"
+            ]
+          }
+        },
+        "tests": {
+          "TEST-M1-FULL-781B": {
+            "task_ids": [
+              "M1-SIGNAL-CORE"
+            ],
+            "commit": "781b3c56522c6dfd936342e308cdf519e5cba3f0",
+            "command": [
+              "env -u DISPLAY -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": ".maef/evidence/m1-playback-tests-781b3c5.txt",
+              "sha256": "ff169c35cd854c7d79af0ac737af62e2557b290d50f2ea2bbcad9cccfa86c88a"
+            }
+          },
+          "TEST-M1-RUFF-781B": {
+            "task_ids": [
+              "M1-SIGNAL-CORE"
+            ],
+            "commit": "781b3c56522c6dfd936342e308cdf519e5cba3f0",
+            "command": [
+              ".venv/bin/ruff check src tests"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": ".maef/evidence/m1-playback-ruff-781b3c5.txt",
+              "sha256": "f08bdda4e29585b184a7de565669337094d783aee0e7c6c64433c32ccf809250"
+            }
+          },
+          "TEST-M1-PLAYBACK-FULL-781B": {
+            "task_ids": [
+              "M1-RECORDING-PLAYBACK"
+            ],
+            "commit": "781b3c56522c6dfd936342e308cdf519e5cba3f0",
+            "command": [
+              "env -u DISPLAY -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-playback-tests-781b3c5.txt",
+              "sha256": "ff169c35cd854c7d79af0ac737af62e2557b290d50f2ea2bbcad9cccfa86c88a"
+            }
+          },
+          "TEST-M1-PLAYBACK-RUFF-781B": {
+            "task_ids": [
+              "M1-RECORDING-PLAYBACK"
+            ],
+            "commit": "781b3c56522c6dfd936342e308cdf519e5cba3f0",
+            "command": [
+              ".venv/bin/ruff check src tests"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-playback-ruff-781b3c5.txt",
+              "sha256": "f08bdda4e29585b184a7de565669337094d783aee0e7c6c64433c32ccf809250"
+            }
+          },
+          "TEST-M1-PLAYBACK-CI-781B": {
+            "task_ids": [
+              "M1-RECORDING-PLAYBACK"
+            ],
+            "commit": "781b3c56522c6dfd936342e308cdf519e5cba3f0",
+            "command": [
+              "gh api repos/zwdjoin/imu-analyzer/actions/runs/47309632285/jobs"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-core-ci-781b3c5.json",
+              "sha256": "c72daae8cc65cd9f0e690c386084b124ba1deac3de331bafcf7af879ad908d0b"
+            }
+          },
+          "TEST-M1-CORE-FULL-6BB": {
+            "task_ids": [
+              "M1-SIGNAL-CORE"
+            ],
+            "commit": "6bb6f8e3bda062815b6fa2e4cbde85782a4922f3",
+            "command": [
+              "env -u DISPLAY -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-core-tests-6bb6f8e.txt",
+              "sha256": "11c04379913662c520ee3c983834170afdac4043760b62c9f44862b1cd309377"
+            }
+          },
+          "TEST-M1-CORE-RUFF-6BB": {
+            "task_ids": [
+              "M1-SIGNAL-CORE"
+            ],
+            "commit": "6bb6f8e3bda062815b6fa2e4cbde85782a4922f3",
+            "command": [
+              ".venv/bin/ruff check src tests"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-core-ruff-6bb6f8e.txt",
+              "sha256": "f08bdda4e29585b184a7de565669337094d783aee0e7c6c64433c32ccf809250"
+            }
+          },
+          "TEST-M1-CORE-CI-6BB": {
+            "task_ids": [
+              "M1-SIGNAL-CORE"
+            ],
+            "commit": "6bb6f8e3bda062815b6fa2e4cbde85782a4922f3",
+            "command": [
+              "gh api repos/zwdjoin/imu-analyzer/actions/runs/47310597816/jobs"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-core-ci-6bb6f8e.json",
+              "sha256": "95389ff703533cde7578387ea2e605fe5f6e0e1948e068d24fb7e3f48aee1557"
+            }
+          },
+          "TEST-M1-CORE-FULL-070": {
+            "task_ids": [
+              "M1-SIGNAL-CORE"
+            ],
+            "commit": "070a6e2a71056eea0b4f261c5bd470f4cac65a7a",
+            "command": [
+              "env -u DISPLAY -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-gui-flow-tests-070a6e2.txt",
+              "sha256": "ec17fac9b38d59dfe014b249ae61400edfa7d387ee6b373afe9d4793782ddcf7"
+            }
+          },
+          "TEST-M1-CORE-RUFF-070": {
+            "task_ids": [
+              "M1-SIGNAL-CORE"
+            ],
+            "commit": "070a6e2a71056eea0b4f261c5bd470f4cac65a7a",
+            "command": [
+              ".venv/bin/ruff check src tests"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-gui-flow-ruff-070a6e2.txt",
+              "sha256": "f08bdda4e29585b184a7de565669337094d783aee0e7c6c64433c32ccf809250"
+            }
+          },
+          "TEST-M1-CORE-CI-070": {
+            "task_ids": [
+              "M1-SIGNAL-CORE"
+            ],
+            "commit": "070a6e2a71056eea0b4f261c5bd470f4cac65a7a",
+            "command": [
+              "gh api repos/zwdjoin/imu-analyzer/actions/runs/47311172454/jobs"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-gui-flow-ci-070a6e2.json",
+              "sha256": "e75bb377cf2d7ee7d3b8a4aece11e5694e58371f9c7c0b285feb32e6f548135b"
+            }
+          },
+          "TEST-M1-GUI-FLOW-FULL-070": {
+            "task_ids": [
+              "M1-GUI-FILE-FLOW"
+            ],
+            "commit": "070a6e2a71056eea0b4f261c5bd470f4cac65a7a",
+            "command": [
+              "env -u DISPLAY -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-gui-flow-tests-070a6e2.txt",
+              "sha256": "ec17fac9b38d59dfe014b249ae61400edfa7d387ee6b373afe9d4793782ddcf7"
+            }
+          },
+          "TEST-M1-GUI-FLOW-RUFF-070": {
+            "task_ids": [
+              "M1-GUI-FILE-FLOW"
+            ],
+            "commit": "070a6e2a71056eea0b4f261c5bd470f4cac65a7a",
+            "command": [
+              ".venv/bin/ruff check src tests"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-gui-flow-ruff-070a6e2.txt",
+              "sha256": "f08bdda4e29585b184a7de565669337094d783aee0e7c6c64433c32ccf809250"
+            }
+          },
+          "TEST-M1-GUI-FLOW-CI-070": {
+            "task_ids": [
+              "M1-GUI-FILE-FLOW"
+            ],
+            "commit": "070a6e2a71056eea0b4f261c5bd470f4cac65a7a",
+            "command": [
+              "gh api repos/zwdjoin/imu-analyzer/actions/runs/47311172454/jobs"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-gui-flow-ci-070a6e2.json",
+              "sha256": "e75bb377cf2d7ee7d3b8a4aece11e5694e58371f9c7c0b285feb32e6f548135b"
+            }
+          }
+        },
+        "checkpoint": {
+          "coordinator": "codex-cloud",
+          "run_id": "imu-analyzer-2026-12-04-r1",
+          "head_commit": "070a6e2a71056eea0b4f261c5bd470f4cac65a7a",
+          "current_task": "M1-SIGNAL-CORE",
+          "next_action": "继续 M1 剩余实机平台验收并处理 core fencing token 过期；不绕过 PR review 和仓库门禁。",
+          "blockers": [
+            "PR #1 reviewDecision 为空，不能合并。",
+            "Windows/macOS 真实桌面验收未执行。",
+            "M1-SIGNAL-CORE task lease/fencing 已过期，官方 CLI 无法从 VERIFYING 恢复。"
+          ]
+        }
+      }
+    }
+  ]
+}
