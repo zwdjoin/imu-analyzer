@@ -9,8 +9,6 @@ on:
 jobs:
   checks:
     runs-on: ubuntu-latest
-    env:
-      QT_QPA_PLATFORM: offscreen
     strategy:
       matrix:
         python-version: ["3.11", "3.12"]
@@ -29,7 +27,7 @@ jobs:
       - name: Test
         run: |
           set +e
-          xvfb-run -a uv run pytest -q --junitxml=pytest-report.xml
+          xvfb-run -a env -u QT_QPA_PLATFORM uv run pytest -q --junitxml=pytest-report.xml
           test_status=$?
           if [ -f pytest-report.xml ]; then
             cat pytest-report.xml >> "$GITHUB_STEP_SUMMARY"
