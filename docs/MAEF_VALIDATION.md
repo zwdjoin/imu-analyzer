@@ -22,4 +22,6 @@ MAEF 回放与 GUI 文件流程任务已 DONE。core 任务的 fencing token 过
 - 恢复确认 main 为 PR #1 与 #2 合并后的 `f78dfccd5df9f410ac6946e021374a6e2fda25a6`；无 open PR，旧回放及 GUI 文件流任务已 DONE，`M1-SIGNAL-CORE` 仍如实保留 VERIFYING（旧 fencing token 过期）。本轮仅从评审发现派生新 M1 任务 `M1-REVIEW-FIXES`，用最新 CLI 创建、READY、租约及 RUNNING，不重建已完成功能。
 - 独立评审在既有 M1 树发现：非第一张轴图拖选不会联动统计；短正时长可令 ACC 样本数为零，IMPACT 路径抛出 IndexError。证据见 `.maef/evidence/m1-review-findings.md`。修复后目标回归 3 项通过，全套 19 项通过，Ruff 通过。评审者将在新 PR 精确 head 与 CI 完成后复核。
 - 本次当前会话可见时长记录：从首个该修复会话时间戳 2026-12-05 03:28 UTC 至当前记录约 10 分钟；这是工具事件窗口，不等于净主动编码时间。此前会话的净耗时无遥测可回溯。token 用量不可获取。
-- PR、最终评审、CI、是否人工干预及合并状态将在提交新 PR 后追加；未完成 Windows/macOS 桌面和原生对话框验收，不宣布 M1 整体验收完成。M2+ 未启动。
+- PR #3：`https://github.com/zwdjoin/imu-analyzer/pull/3`，head `a09817d211c4ffee9b2f485d125624d4a8b3f070`。CI run `47474637587` 在 Python 3.11/3.12 均通过。独立 Reviewer `/root/m1_acceptance_review` 对同一 SHA 只读复核，无阻塞项；结论已写入 PR 评论。无人类介入修复或评审；自动化工具/agent 协作均有记录。普通 squash merge 门禁已满足，合并后仍须核实主线状态。
+- Cloud Linux 桌面端实际启动窗口并生成模拟样本；可见三轴图、source、样本与 Peak/RMS 统计。此为 Linux 原生窗口冒烟，不代表 macOS/Windows 或系统原生文件对话框已验收。
+- MAEF 通用生命周期缺陷的最小复现已保存至 `quality/evidence/maef-verify-expiry-reproduction.txt`，已反馈上游 issue #46：`https://github.com/zwdjoin/maef/issues/46`；没有更改框架源码。未发现 token 用量遥测。当前会话事件窗口约 15 分钟（03:28–03:43 UTC）；这不是净主动工时。未完成 Windows/macOS 桌面和原生对话框验收，不宣布 M1 整体验收完成。M2+ 未启动。
