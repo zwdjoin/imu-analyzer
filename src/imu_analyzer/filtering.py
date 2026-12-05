@@ -48,20 +48,6 @@ class FilteredSensor:
     edge_samples_affected: int
 
 
-def _biquad(kind: FilterKind, rate_hz: float, cutoff: float, q: float) -> tuple[float, ...]:
-    omega = 2 * np.pi * cutoff / rate_hz
-    cosine = np.cos(omega)
-    alpha = np.sin(omega) / (2 * q)
-    if kind == "lowpass":
-        b0, b1, b2 = (1 - cosine) / 2, 1 - cosine, (1 - cosine) / 2
-    elif kind == "highpass":
-        b0, b1, b2 = (1 + cosine) / 2, -(1 + cosine), (1 + cosine) / 2
-    else:
-        b0, b1, b2 = alpha, 0.0, -alpha
-    a0, a1, a2 = 1 + alpha, -2 * cosine, 1 - alpha
-    return b0 / a0, b1 / a0, b2 / a0, a1 / a0, a2 / a0
-
-
 def _filter_channel(values: np.ndarray, config: FilterConfig) -> tuple[np.ndarray, int]:
     frequencies = (
         config.cutoff_hz
@@ -69,16 +55,12 @@ def _filter_channel(values: np.ndarray, config: FilterConfig) -> tuple[np.ndarra
         else (float(config.cutoff_hz),)
     )
     sections: list[tuple[float, ...]] = []
-    cutoff_values = (
-        frequencies
-        if config.kind == "bandpass"
-        else (0.0, frequencies[0]) if config.kind == "lowpass" else (frequencies[0], config.sample_rate_hz / 2)
-    )
+    cutoff = frequencies if config.kind == "bandpass" else frequencies[0]
     from scipy.signal import butter
 
     sos = butter(
         config.order,
-        cutoff_values if config.kind == "bandpass" else frequencies[0],
+        cutoff,
         btype=config.kind,
         fs=config.sample_rate_hz,
         output="sos",
