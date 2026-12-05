@@ -22,7 +22,7 @@
 
 ## M2 接管下一步
 
-从实际 GitHub 主线及本授权变更 PR 恢复，运行需求校验及必要的 progress recover；核查旧任务 NEEDS_REVALIDATION 的影响，优先复用同代码版本有效证据，仅补必要回归。不修改过期 token 或强制 DONE。按 REQ-IMU-013 至 018 的依赖选择最小完整切片，优先处理采样/数据契约，再逐步交付标定、滤波、特征、频谱及时频和 GUI/CLI 工作流。每批更新原需求与实际实现、测试、集成证据；正式验收需真实依据。普通任务完成后继续下一项，M2 完成后提出 M3 计划而不擅自实施。
+最新恢复点为 MAEF progress revision 30，主线 `dc86960e43195a6f090b910e95952c955300ed87`。M2 软件需求级独立核对和逐项建议见 `docs/M2_SOFTWARE_ACCEPTANCE.md`：REQ-014–018 等待项目验收主体确认，确认前原状态为 IMPLEMENTED；REQ-013 保留真实设备标定、温度轨迹和实测误差缺口，并提供采集/验收方案。MAEF `progress recover --remote --pr 22` 当前实际为 NEEDS_REVALIDATION/exit 1，53 个测试记录与 17 个任务记录需复核；MAEF Issue #64 OPEN，禁止删除历史/绕过状态机/修改框架源码。Windows/macOS 验收延期；M3–M6 未授权。下一步由验收主体逐项确认 014–018；REQ-013 待实测数据。
 
 ## 历史交接快照（PR #1）
 
