@@ -1231,8 +1231,7 @@ class MainWindow(QMainWindow):
         self._capture_thread.batch_received.connect(self._update_live_capture)
         self._capture_thread.capture_finished.connect(self._live_capture_finished)
         self._capture_thread.capture_failed.connect(self._live_capture_failed)
-        self.live_capture_button.setEnabled(False)
-        self.stop_capture_button.setEnabled(True)
+        self._set_live_capture_active(True)
         self.status_label.setText(f"Connecting to {host.strip()}:{port}; live data is not yet verified as measured.")
         self._capture_thread.start()
 
@@ -1245,6 +1244,14 @@ class MainWindow(QMainWindow):
     def _set_live_event_controls_enabled(self, enabled: bool) -> None:
         for widget in self.live_event_controls:
             widget.setEnabled(enabled)
+
+    def _set_live_capture_active(self, active: bool) -> None:
+        self.live_capture_button.setEnabled(not active)
+        self.stop_capture_button.setEnabled(active)
+        self.live_event_checkbox.setEnabled(not active)
+        self._set_live_event_controls_enabled(
+            not active and self.live_event_checkbox.isChecked()
+        )
 
     def _update_live_capture(self, batch) -> None:
         sensor_name = self.sensor_selector.currentData()
@@ -1270,8 +1277,7 @@ class MainWindow(QMainWindow):
         self.source_label.setText(f"Live {sensor_name} · {sensor.unit} · source classification unspecified")
 
     def _live_capture_finished(self, path: str, event_paths: tuple[str, ...]) -> None:
-        self.live_capture_button.setEnabled(True)
-        self.stop_capture_button.setEnabled(False)
+        self._set_live_capture_active(False)
         try:
             self.set_recording(load_csv(path))
             event_summary = (
@@ -1286,8 +1292,7 @@ class MainWindow(QMainWindow):
             self._capture_thread = None
 
     def _live_capture_failed(self, message: str) -> None:
-        self.live_capture_button.setEnabled(True)
-        self.stop_capture_button.setEnabled(False)
+        self._set_live_capture_active(False)
         self.status_label.setText(f"Live capture failed: {message}")
         if self._capture_thread is not None:
             self._capture_thread.deleteLater()

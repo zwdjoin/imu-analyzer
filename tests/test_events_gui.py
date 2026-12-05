@@ -86,6 +86,12 @@ def test_live_capture_gui_forwards_optional_bounded_event_window(
     window.live_event_pre_input.setValue(1.5)
     window.live_event_post_input.setValue(2.5)
     assert window.live_event_threshold_input.isEnabled()
+    window._set_live_capture_active(True)
+    assert not window.live_event_checkbox.isEnabled()
+    assert not window.live_event_threshold_input.isEnabled()
+    window._set_live_capture_active(False)
+    assert window.live_event_checkbox.isEnabled()
+    assert window.live_event_threshold_input.isEnabled()
 
     monkeypatch.setattr(providers, "TcpJsonProvider", lambda *_args, **_kwargs: object())
     captured = {}
