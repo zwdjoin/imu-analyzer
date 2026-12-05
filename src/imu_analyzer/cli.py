@@ -72,6 +72,24 @@ def _parser() -> argparse.ArgumentParser:
         "--bands", help="optional bands as name=LOW,HIGH;name=LOW,HIGH (Hz); defaults to standard bands"
     )
     analyze.add_argument("--report", type=Path, help="write the complete analysis result to JSON")
+    analyze.add_argument("--events", action="store_true", help="detect experimental vibration events")
+    analyze.add_argument("--event-baseline-seconds", type=float, default=0.5)
+    analyze.add_argument("--event-threshold-sigma", type=float, default=6.0)
+    analyze.add_argument(
+        "--event-minimum-threshold",
+        type=float,
+        default=0.01,
+        help="exploratory threshold floor in each sensor's analysis unit",
+    )
+    analyze.add_argument("--event-release-ratio", type=float, default=0.5)
+    analyze.add_argument("--event-release-seconds", type=float, default=0.04)
+    analyze.add_argument("--event-minimum-duration", type=float, default=0.0)
+    analyze.add_argument("--event-baseline-update-rate", type=float, default=0.01)
+    analyze.add_argument("--event-rms-window", type=float, default=0.03)
+    analyze.add_argument(
+        "--event-intensity-bins",
+        help="optional ordered bins in the analyzed sensor unit, e.g. low=0,0.05;high=0.05,*",
+    )
     return parser
 
 
@@ -91,6 +109,13 @@ def run(arguments: Sequence[str] | None = None) -> int:
             separate_dynamic_component,
         )
         from .csv_io import load_csv, save_csv
+        from .events import (
+            EventDetectionConfig,
+            detect_vibration_events,
+            event_detection_parameters,
+            parse_intensity_bins,
+            recording_fingerprint,
+        )
         from .filtering import FilterConfig, apply_filter
         from .models import ImuRecording
         from .sampling import diagnose_sampling, resample_uniform
@@ -214,6 +239,23 @@ def run(arguments: Sequence[str] | None = None) -> int:
         if args.bands and not args.spectrum:
             raise ValueError("--bands requires --spectrum")
         custom_bands = parse_frequency_bands(args.bands)
+        intensity_bins = ()
+        if args.event_intensity_bins:
+            intensity_bins = parse_intensity_bins(args.event_intensity_bins)
+        event_configuration = (
+            EventDetectionConfig(
+                baseline_duration_s=args.event_baseline_seconds,
+                threshold_sigma=args.event_threshold_sigma,
+                minimum_trigger_threshold=args.event_minimum_threshold,
+                release_ratio=args.event_release_ratio,
+                release_duration_s=args.event_release_seconds,
+                minimum_event_duration_s=args.event_minimum_duration,
+                baseline_update_rate=args.event_baseline_update_rate,
+                rms_window_s=args.event_rms_window,
+            )
+            if args.events
+            else None
+        )
         if args.report is not None:
             for protected_path in (args.input, args.output, args.calibration):
                 if protected_path is not None and paths_refer_to_same_file(args.report, protected_path):
@@ -378,6 +420,11 @@ def run(arguments: Sequence[str] | None = None) -> int:
             "effective_end_s": analysis_end,
             "features": args.features or bool(args.filter),
             "spectrum": args.spectrum,
+            "event_detection": (
+                event_detection_parameters(event_configuration)
+                if event_configuration is not None
+                else None
+            ),
             "peak_prominence": args.peak_prominence,
             "window": args.window,
             "nperseg": args.nperseg,
@@ -511,6 +558,61 @@ def run(arguments: Sequence[str] | None = None) -> int:
                 else "raw"
             ),
         }
+        if event_configuration is not None:
+            result["events"] = {}
+            for name, analyzed_sensor in analysis_sensors.items():
+                sensor = filtered_sensors.get(name, analyzed_sensor)
+                detection = detect_vibration_events(
+                    sensor,
+                    event_configuration,
+                    start_s=analysis_start,
+                    end_s=analysis_end,
+                    intensity_bins=intensity_bins,
+                )
+                event_data = to_json_data(detection)
+                event_data.update({
+                    "source": recording.source,
+                    "source_fingerprint": recording_fingerprint(recording),
+                    "recording_kind": "simulated" if recording.source.startswith("simulator:") else "unspecified",
+                    "sensor": name,
+                    "analysis_component": (
+                        f"filtered_{component_labels[name]}" if name in filtered_sensors else component_labels[name]
+                    ),
+                    "thresholds_calibrated_for_hardware": False,
+                })
+                for event in event_data["events"]:
+                    event["detection"] = {"detected": True, "method": detection.algorithm_version}
+                    event["dynamic_intensity"] = {
+                        "peak_value": event["peak_dynamic_magnitude"],
+                        "unit": sensor.unit,
+                        "grade": event["grade"],
+                        "grade_range": event["grade_range"],
+                        "grade_uncertainty": event["grade_uncertainty"],
+                    }
+                    event["waveform_type"] = {
+                        "label": event["waveform_type"],
+                        "confidence": None,
+                        "status": event["waveform_type_status"],
+                        "rule": event["waveform_type_rule"],
+                    }
+                    event["behavior_inference"] = {
+                        "label": event["behavior_inference"],
+                        "confidence": None,
+                        "status": "not_inferred",
+                    }
+                    event["raw_waveform"] = to_json_data(
+                        sensor_waveform(
+                            raw_sensors[name],
+                            event["start_time_s"],
+                            event["end_time_s"],
+                            component="raw",
+                        )
+                    )
+                event_data["intensity_bins"] = [
+                    {"label": label, "lower": lower, "upper": upper, "unit": sensor.unit}
+                    for label, lower, upper in intensity_bins
+                ]
+                result["events"][name] = event_data
         result["waveforms"] = to_json_data({
             name: {
                 "raw": sensor_waveform(raw_sensors[name], args.start, args.end, component="raw"),

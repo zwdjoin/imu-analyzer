@@ -12,10 +12,13 @@
 
 ## 当前恢复入口（M3）
 
-- 授权写入前最新主线为 PR #23 merge `f6e258f3a03ea7a86a4d72ded5b1823e6e8a6136`；最终 head `8d639b6c1d6a6321e08da2e2ac322562723d6e07`，Actions run `47503331577` 成功。PR #22 产品实现、100 项全量测试记录与独立验收核对证据保留。
-- 唯一需求权威 `docs/PRODUCT_REQUIREMENTS.md`；M2 正式决定及实测方案 `docs/M2_SOFTWARE_ACCEPTANCE.md`。MAEF revision 30 历史记录为 VALID、19 tasks/55 tests，acceptance NOT_ASSESSED；此前 recover NEEDS_REVALIDATION（53 旧测试、17 旧任务），Issue #64 当时 OPEN。按最新上游版本及实时 GitHub 状态核实，不预设修复结果，不删除历史或绕过状态机，不把框架检查当产品验收。
+- 用户最新授权已随 PR #24 合并至 main：merge `119267d8e6e65907e9146cc317ca3da51b15f08e`；M2 REQ-014–018 正式验收，013/跨平台限制和 M3 授权如本页首节。授权与 CI 的实时证据以 GitHub PR #24 为准。
+- M3 产品实现提交 `77089b2d891480ee9a231c33b33ec8a54917976e` 覆盖 REQ-019–024 的 API、CLI 与 GUI 事件分析；PR #25 开放中，当前分支 `feat/m3-event-baseline`。独立审阅在原 PR head 提出的两点非阻断建议已修复：短时高峰现标作 `short_transient_high_crest` 并在 GUI 显示为实验规则；检测窗与事件 RMS 按真实经过时间梯形加权。126 项全量本地测试及 Ruff 通过，测试工件为 `quality/evidence/m3-event-workflow-r35.md`。六项需求均保持 IMPLEMENTED，不标 VERIFIED。
+- MAEF 上游 main 为 0.2.0，Issue #64 实时状态仍 OPEN。progress revision 35 的 `progress check` 为 VALID/exit 0、22 tasks/64 tests、acceptance NOT_ASSESSED；执行摘要只因延期的 M1 Windows/macOS 实机验收为 INCOMPLETE。官方 `progress recover --summary` 为 NEEDS_REVALIDATION/exit 1，59 stale tests / 17 stale tasks：53 个旧测试/17 个旧任务来自 #64，另 6 个 M3 测试是两个已被后续实现 SHA 取代的历史运行；当前 `77089b2` 三个测试及三项 M3 任务均非 stale。未删除历史或绕过状态机。证据见 `quality/evidence/m3-progress-check-r35.json`、`quality/evidence/m3-recovery-r35.json`。云端宿主 Skill 可发现且本会话已加载，但副本比上游 MAEF 0.2.0 Skill 包旧；按隔离读取的上游规则执行，未修改框架源码或项目安装。
+- 当前 `.maef/progress.json` revision 35 已保存最新 M3 实现及测试结果。质量门禁最终应以 PR #25 最新 head 的 CI 和刷新后的独立审阅为准；PR URL `https://github.com/zwdjoin/imu-analyzer/pull/25`。保留 revision 31–35 历史快照。
+- MAEF 0.2.0 远端恢复证据 `quality/evidence/m3-recovery-r35-remote-pr25.json` 显示远端查询成功；当时 PR #25 head `20aeb90f15562e4fd611e1354fae757dcc2ffc25` 为 OPEN，可合并，CI run `47510146548` 的 Python 3.11/3.12 均 SUCCESS。精确 head 的独立只读审阅无阻断，记录于 PR comment `https://github.com/zwdjoin/imu-analyzer/pull/25#issuecomment-7436574515`；其中两项建议已实现并通过该 head CI。MAEF 远端 recover 仍因历史与 superseded 记录返回 NEEDS_REVALIDATION；不将该框架恢复状态当作 PR 产品质量门禁或产品验收。
 - 新会话从最新 main 与本授权 PR 恢复，先读当前摘要、相关需求及必要证据。执行需求校验及适用 progress recover；按影响范围复用有效测试，不因旧证据警告重复开发或无差别重测。若框架缺陷仍在，记录真实阻塞，继续独立且已授权的 M3 软件切片。
-- 下一步：复用 M2 分析核心，自主决定 M3 最小可运行切片顺序；每个相关产品 PR 同批更新原 REQ 实现范围、测试与追溯。集成事实按 GitHub 实时状态核实，不仅为填写 merge SHA 再开记录 PR。完成软件证据后提交逐项验收建议，实际验收须有验收主体确认。
+- 下一步：核对当前 PR #25 最新 head、必需 CI、审阅和仓库保护；在所有门禁对精确 head 通过后自动合并。随后提交 M3 逐项产品验收建议，并保留真实标定、真实噪声/温度、误报/漏报、真实标签准确率和跨平台缺口；MAEF VALID、CI 成功或任务 DONE 都不等于正式产品验收。无需为填写 merge SHA 单独开状态 PR。
 
 ## 历史初始化授权（2026-12-04）
 

@@ -61,6 +61,24 @@ Calibration files are explicit JSON inputs. They can provide per-sensor `bias`, 
 
 In the GUI, select a sensor and time interval, optionally load calibration and either provide a known constant sensor temperature or load a temperature-series CSV, set resampling/filter/window/segment parameters, and enter optional custom bands using `name=low,high;name=low,high`; blank keeps the standard bands. Then choose **Analyze selection**. The waveform view keeps the raw trace visible and overlays the filtered trace; the Welch PSD view overlays raw and filtered axes, while separate tabs show raw and filtered X-axis STFT. **Export report** saves the selected raw/derived waveform samples, raw statistics, time-domain and spectral results, parameters, units, and version metadata. Changing analysis parameters or the selected interval invalidates the previous report until analysis runs again. CLI and GUI call the same analysis functions; regression tests compare their results for shared acceleration parameters.
 
+## Experimental M3 event analysis
+
+M3 event analysis is available from the CLI and desktop viewer. The first interval of a selected range is assumed to be quiet background and excluded from event search. Choose a baseline interval that matches the recording. Thresholds use the current sensor unit and are exploratory; they are not calibrated vehicle or collision limits.
+
+```bash
+imu-analyzer analyze sample.csv --events \
+  --event-baseline-seconds 0.5 \
+  --event-rms-window 0.03 \
+  --event-threshold-sigma 6 \
+  --event-minimum-threshold 0.1 \
+  --event-intensity-bins 'low=0,0.2;high=0.2,*' \
+  --report events.json
+```
+
+The GUI's **Detect events** controls expose the baseline, MAD multiplier, minimum threshold, RMS window, release ratio/duration, minimum event duration and baseline update rate. Event rows include time bounds, Peak/RMS, crest factor, dominant frequency when available, peak axis and rule-based waveform shape. Clicking a row selects the event and moves the playhead; start/end markers are drawn on the waveforms. JSON records contain raw event waveforms, analysis parameters, simulated/unspecified provenance and a SHA-256 fingerprint of the source recording. Intensity bins are optional and user supplied; without bins the grade remains `unclassified`. Waveform and behavior outputs stay separate, and behavior inference remains `unknown`. A short transient is not labeled a collision.
+
+These rules have reproducible synthetic/reference tests only. Real-device noise and temperature, installation calibration, real event/morphology accuracy, and Windows/macOS desktop acceptance remain open.
+
 ## R&D references
 - [Architecture](docs/ARCHITECTURE.md)
 - [Signal analysis](docs/SIGNAL_ANALYSIS.md)
