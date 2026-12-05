@@ -97,6 +97,8 @@ def calibration_bundle_data(bundle: CalibrationBundle | None) -> dict[str, Any] 
             "bias": calibration.bias,
             "transform": calibration.transform,
             "reference": calibration.reference,
+            "input_unit": calibration.input_unit,
+            "unit": calibration.output_unit,
         }
 
     return to_json_data(
@@ -105,5 +107,6 @@ def calibration_bundle_data(bundle: CalibrationBundle | None) -> dict[str, Any] 
             "acceleration": calibration_data(bundle.acceleration),
             "angular_velocity": calibration_data(bundle.angular_velocity),
             "static_acceleration_reference": bundle.static_acceleration_reference,
+            "fit_diagnostics": bundle.fit_diagnostics,
         }
     )
