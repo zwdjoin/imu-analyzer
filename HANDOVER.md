@@ -1,6 +1,22 @@
 # 项目交接与执行授权
 
-## M3 独立软件验收与后续恢复入口（2026-12-05）
+## 当前验收决定及实施授权（2026-12-05，M4 软件研发）
+
+2026-12-05 用户（项目验收主体）在当前 IMU 分析软件 ChatGPT 项目会话明确确认：
+- REQ-IMU-023 正式验收通过；仅软件语义分离、未知输出和现有 API/CLI/GUI 证据，不宣称行为识别或真实混合样本覆盖。REQ-IMU-019–022、024 保持 IMPLEMENTED，原验收标准与实测缺口保留。REQ-IMU-013 真实设备标定/温度补偿及 Windows/macOS 实机验收继续延期。
+- 允许继续完善 REQ-IMU-024 数据来源分类、构建版本及事件追溯缺口，与 M4 同批实施。区分 simulated/measured/unspecified、来源声明与核验依据；保留原始录制指纹、事件区间、算法/构建版本和标签关联，无法取得的真实提交或设备信息标 unknown，不虚构 measured 或哈希。
+- 批准并独立授权 M4 全阶段软件研发（REQ-IMU-025–028）：Linux IIO/TCP 数据源、统一 provider/batch 接口、实时采集与显示、连续录制、事件前后缓存、断连恢复、丢样诊断、采样配置及来源元数据；复用 M1–M3 数据及分析核心。允许 fake/虚拟 IIO、TCP 本地回环与故障注入验证；不把模拟测试当作实测。
+- 真实硬件连接、配置写入、真实采集及实车操作按实际环境另行授权；原需求硬件/真实流验收标准不变。历史候选采样率/量程/缓存长度不自动固化；REQ-IMU-029 跨 M4/M6 低功耗/休眠唤醒及整车功耗专项仍为候选。M5/M6、重大架构/公共契约变更、破坏性操作、MAEF 源码修改及公开敏感数据未授权。
+- 沿用 MAEF 需求管理及普通 PR 质量门禁后自动合并规则：相关测试/回归、适用独立技术评审、需求校验、最新 PR head 必需 CI、无未解决阻断与仓库保护全部满足。低风险文档沿用现有门禁。不因普通任务完成逐项请示；在软件授权范围内自动持续研发。真实数据或硬件条件仅阻塞受影响实测与验收，不阻塞独立软件切片。既有不扩大范围的 M1–M3 修复授权保留。
+
+## 当前恢复入口（M4）
+
+- 本授权前主线为 PR #28 merge `f008de91e73621b6815132a9796efa498325f3cb`，PR #26–28 已合并。M3 软件交付 PR #25、126 项回归记录与独立评审保留；正式决定和 M4 准备见 `docs/M3_SOFTWARE_ACCEPTANCE.md`，唯一需求权威 `docs/PRODUCT_REQUIREMENTS.md`。
+- MAEF revision 35 旧记录 VALID，22 tasks/64 tests，acceptance NOT_ASSESSED；本地只读恢复历史证据 `quality/evidence/m3-acceptance-recovery-current-main.json` 为 NEEDS_REVALIDATION（59 stale tests、17 stale tasks，缓存 refs 非实时）。核对最新可用 MAEF 版本、Issue #64 和官方恢复结果；不预设已修复，不删历史、不绕过状态机、不改框架源码。优先使用摘要、有效证据复用与必要增量验证。
+- 接管从实际最新 main 及本授权 PR 开始。优先完成 IIO/fake provider 最小可运行纵切片、复用 CSV/sidecar、离线分析回读，再逐步完善 TCP、实时 GUI/CLI、录制、缓存及恢复，024 来源/构建追溯随功能同批更新。先核对已有接口再设计，不重复开发。
+- 每个相关产品 PR 同批维护原 REQ 的实现范围、测试、集成引用和剩余缺口；无需求影响的变更不强制改需求文档。合并事实以实时 GitHub 为准，不仅为记录 merge SHA 另开 PR。完成软件交付后逐项报告真实验收缺口，不自动进入 M5/M6。
+
+## 历史 M3 独立软件验收与恢复入口（正式决定前）
 
 - 基于 main merge `d3b9ce25dde2d0e64bbb0ce468c393296243165f` 和 PR #25 实际交付，软件证据与逐项剩余缺口见 [`docs/M3_SOFTWARE_ACCEPTANCE.md`](docs/M3_SOFTWARE_ACCEPTANCE.md)。复用 PR #25 最终 head CI（Python 3.11/3.12 成功）、独立评审及 126 项全量回归；本次未重复回归。
 - REQ-IMU-019–024 均继续保持 `IMPLEMENTED`，等待项目验收主体正式确认。REQ-023 的软件语义分离标准有充分实现/测试证据，行为推断仍为 unknown。REQ-024 的 raw 事件切片、数据指纹、算法 ID/参数存在，但缺显式 measured 来源类别和构建 commit 追溯。真实环境、设备校准、标注数据与准确率均未验证。
@@ -9,7 +25,7 @@
 - 在当前产品 main `8ebbc472ebef7a5b223c1ab93501770fe8b47cc4` 实际运行 MAEF 0.2.0 本地只读 recover：revision 35，`NEEDS_REVALIDATION`/exit 1，59 stale tests、17 stale tasks、ready_to_resume=false。摘要持久化于 `quality/evidence/m3-acceptance-recovery-current-main.json`。该命令未查询实时 GitHub PR，缓存远端 refs 的限制保留；不要把它误报为远程 PR 复核。
 - 恢复时不要重做已通过的 M3 软件功能。先等待主体确认逐项软件验收建议；补证若涉及真实测量须取得相应独立授权。M4 只有另行授权后从 REQ-IMU-025 起执行。
 
-## 当前验收决定及实施授权（2026-12-05，M3）
+## 历史验收决定及实施授权（2026-12-05，M3）
 
 2026-12-05 用户（项目验收主体）在当前 IMU 分析软件 ChatGPT 项目会话明确确认：
 - 正式验收通过 REQ-IMU-014 至 REQ-IMU-018，保留 `docs/M2_SOFTWARE_ACCEPTANCE.md` 的逐项范围限制，尤其 REQ-IMU-018 仅代表性 GUI/CLI 数值一致，非全字段等价。
@@ -19,7 +35,7 @@
 - M3 采用可调实验阈值及可复现合成/参考样本先交付软件；真实背景、安装/量程校准和标注数据不足时如实保留实测缺口，不伪造数据，不把候选 mg 分档定为量产阈值，不宣称真实碰撞准确率。检测、强度、波形与行为独立输出，允许 unknown。既有真实样本验收标准不因延期其他需求而取消。
 - M4–M6、额外候选、重大架构/公共契约变更、不可逆操作、MAEF 源码修改、额外硬件/实车采集及敏感资料公开未授权。框架问题走上游 Issue。授权持续至 M3 可交付范围完成、用户撤销/变更或真实停止条件；普通任务完成不停止，真实数据缺口只阻塞受影响验收。
 
-## 当前恢复入口（M3）
+## 历史恢复入口（M3，PR #25 合并前）
 
 - 用户最新授权已随 PR #24 合并至 main：merge `119267d8e6e65907e9146cc317ca3da51b15f08e`；M2 REQ-014–018 正式验收，013/跨平台限制和 M3 授权如本页首节。授权与 CI 的实时证据以 GitHub PR #24 为准。
 - M3 产品实现提交 `77089b2d891480ee9a231c33b33ec8a54917976e` 覆盖 REQ-019–024 的 API、CLI 与 GUI 事件分析；PR #25 开放中，当前分支 `feat/m3-event-baseline`。独立审阅在原 PR head 提出的两点非阻断建议已修复：短时高峰现标作 `short_transient_high_crest` 并在 GUI 显示为实验规则；检测窗与事件 RMS 按真实经过时间梯形加权。126 项全量本地测试及 Ruff 通过，测试工件为 `quality/evidence/m3-event-workflow-r35.md`。六项需求均保持 IMPLEMENTED，不标 VERIFIED。
