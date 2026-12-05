@@ -185,6 +185,14 @@ def test_main_window_plots_source_timestamps_and_updates_selection_statistics(qt
     window.sensor_selector.setCurrentIndex(1)
     QTest.qWait(10)
     np.testing.assert_array_equal(window.curves[0].getData()[0], recording.angular_velocity.timestamps_s)
+    for region in window.range_regions:
+        for line in region.lines:
+            assert line.maxRange == pytest.approx(
+                (recording.angular_velocity.timestamps_s[0], recording.angular_velocity.timestamps_s[-1])
+            )
+        assert region.getRegion() == pytest.approx(
+            (recording.angular_velocity.timestamps_s[0], recording.angular_velocity.timestamps_s[-1])
+        )
     assert window.x_statistic.text() != initial_text
     assert "deg/s" in window.status_label.text()
 

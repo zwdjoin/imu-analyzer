@@ -1,7 +1,10 @@
 """Explicit sensor calibration and acceleration component derivation."""
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
 
 import numpy as np
 import numpy.typing as npt
@@ -42,6 +45,57 @@ class AccelerationComponents:
     dynamic: SensorAxis | None
     calibration_reference: str
     static_reference: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class CalibrationBundle:
+    """Explicit calibration parameters loaded for one analysis workflow."""
+
+    acceleration: Calibration | None
+    angular_velocity: Calibration | None
+    static_acceleration_reference: FloatArray | None
+    source: str
+
+
+def _calibration_from_mapping(value: Any, name: str) -> Calibration | None:
+    if value is None:
+        return None
+    if not isinstance(value, dict):
+        raise TypeError(f"{name} calibration must be an object")
+    try:
+        return Calibration(
+            value["bias"],
+            value["transform"],
+            value["reference"],
+        )
+    except KeyError as exc:
+        raise ValueError(f"{name} calibration requires bias, transform, and reference") from exc
+
+
+def load_calibration_bundle(path: str | Path) -> CalibrationBundle:
+    """Load an explicit JSON calibration file; absent entries leave that sensor unchanged."""
+    source_path = Path(path)
+    try:
+        value = json.loads(source_path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"invalid calibration JSON: {exc}") from exc
+    if not isinstance(value, dict):
+        raise TypeError("calibration JSON must contain an object")
+    allowed = {"acceleration", "angular_velocity", "static_acceleration_reference"}
+    unknown = set(value) - allowed
+    if unknown:
+        raise ValueError(f"unknown calibration fields: {', '.join(sorted(unknown))}")
+    static_reference = value.get("static_acceleration_reference")
+    if static_reference is not None:
+        static_reference = np.asarray(static_reference, dtype=np.float64)
+        if static_reference.shape != (3,) or not np.isfinite(static_reference).all():
+            raise ValueError("static_acceleration_reference must be a finite three-value vector")
+        static_reference.setflags(write=False)
+    acceleration = _calibration_from_mapping(value.get("acceleration"), "acceleration")
+    angular_velocity = _calibration_from_mapping(value.get("angular_velocity"), "angular_velocity")
+    if acceleration is None and angular_velocity is None and static_reference is None:
+        raise ValueError("calibration JSON must configure at least one sensor or static reference")
+    return CalibrationBundle(acceleration, angular_velocity, static_reference, str(source_path))
 
 
 def calibrate_sensor(sensor: SensorAxis, calibration: Calibration) -> SensorAxis:

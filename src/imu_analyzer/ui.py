@@ -6,8 +6,9 @@ import time
 from functools import partial
 from pathlib import Path
 
+import numpy as np
 import pyqtgraph as pg
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import QRectF, Qt, QTimer
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
@@ -15,19 +16,35 @@ from PySide6.QtWidgets import (
     QFormLayout,
     QHBoxLayout,
     QLabel,
+    QLineEdit,
     QMainWindow,
     QMessageBox,
+    QPlainTextEdit,
     QPushButton,
     QSlider,
+    QSpinBox,
     QSplitter,
+    QTabWidget,
     QVBoxLayout,
     QWidget,
 )
 
-from .analysis import calculate_statistics
+from .analysis import calculate_sensor_time_domain_features, calculate_statistics
+from .calibration import calibrate_sensor, load_calibration_bundle, separate_dynamic_component
 from .csv_io import CsvFormatError, load_csv, save_csv
+from .filtering import FilterConfig, apply_filter
 from .models import ImuRecording, SensorAxis
+from .sampling import diagnose_sampling, resample_uniform
+from .serialization import (
+    calibration_bundle_data,
+    paths_refer_to_same_file,
+    report_metadata,
+    sensor_waveform,
+    to_json_data,
+    write_json_report,
+)
 from .simulator import Scenario, simulate_recording
+from .spectral import AxisSTFT, calculate_spectral_analysis, parse_frequency_bands
 
 
 class MainWindow(QMainWindow):
@@ -59,6 +76,34 @@ class MainWindow(QMainWindow):
         self.simulate_button = QPushButton("Generate sample")
         self.save_button = QPushButton("Save CSV")
         self.save_button.setEnabled(False)
+        self.analyze_button = QPushButton("Analyze selection")
+        self.analyze_button.setEnabled(False)
+        self.export_report_button = QPushButton("Export report")
+        self.export_report_button.setEnabled(False)
+        self.filter_selector = QComboBox()
+        self.filter_selector.addItem("No filter", None)
+        self.filter_selector.addItem("Low-pass", "lowpass")
+        self.filter_selector.addItem("High-pass", "highpass")
+        self.filter_selector.addItem("Band-pass", "bandpass")
+        self.cutoff_input = QLineEdit("20")
+        self.cutoff_input.setMaximumWidth(90)
+        self.cutoff_input.setPlaceholderText("Hz or LOW,HIGH")
+        self.resample_rate_input = QLineEdit()
+        self.resample_rate_input.setMaximumWidth(90)
+        self.resample_rate_input.setPlaceholderText("optional Hz")
+        self.window_selector = QComboBox()
+        self.window_selector.addItems(["hann", "hamming", "blackman", "boxcar"])
+        self.segment_length = QSpinBox()
+        self.segment_length.setRange(4, 1_000_000)
+        self.segment_length.setValue(256)
+        self.bands_input = QLineEdit()
+        self.bands_input.setPlaceholderText("name=low,high;name=low,high (optional Hz)")
+        band_controls = QHBoxLayout()
+        band_controls.addWidget(QLabel("Bands Hz"))
+        band_controls.addWidget(self.bands_input)
+        self.calibration_button = QPushButton("Load calibration JSON")
+        self.calibration_label = QLabel("No calibration")
+        self.calibration_bundle = None
         self.play_button = QPushButton("Play")
         self.play_button.setEnabled(False)
         self.pause_button = QPushButton("Pause")
@@ -71,11 +116,29 @@ class MainWindow(QMainWindow):
                        self.play_button, self.pause_button):
             controls.addWidget(widget)
         layout.addLayout(controls)
+        analysis_controls = QHBoxLayout()
+        analysis_controls.addWidget(QLabel("Filter"))
+        analysis_controls.addWidget(self.filter_selector)
+        analysis_controls.addWidget(QLabel("Cutoff Hz"))
+        analysis_controls.addWidget(self.cutoff_input)
+        analysis_controls.addWidget(QLabel("Resample Hz"))
+        analysis_controls.addWidget(self.resample_rate_input)
+        analysis_controls.addWidget(QLabel("Window"))
+        analysis_controls.addWidget(self.window_selector)
+        analysis_controls.addWidget(QLabel("Segment"))
+        analysis_controls.addWidget(self.segment_length)
+        analysis_controls.addWidget(self.calibration_button)
+        analysis_controls.addWidget(self.calibration_label)
+        analysis_controls.addWidget(self.analyze_button)
+        analysis_controls.addWidget(self.export_report_button)
+        layout.addLayout(analysis_controls)
+        layout.addLayout(band_controls)
         layout.addWidget(self.playhead)
 
         splitter = QSplitter(Qt.Orientation.Vertical)
         self.plots: list[pg.PlotWidget] = []
         self.curves = []
+        self.filtered_curves = []
         self.range_regions = []
         self._syncing_selection_regions = False
         self.playhead_lines = []
@@ -87,6 +150,9 @@ class MainWindow(QMainWindow):
             plot.setDownsampling(auto=True, mode="peak")
             plot.setClipToView(True)
             curve = plot.plot(pen=pg.mkPen("#147d92", width=1.2))
+            filtered_curve = plot.plot(
+                pen=pg.mkPen("#dc6b35", width=1.2, style=Qt.PenStyle.DashLine)
+            )
             region = pg.LinearRegionItem(values=(0, 1), movable=True, brush=pg.mkBrush(55, 161, 174, 40))
             region.setZValue(10)
             plot.addItem(region)
@@ -96,10 +162,46 @@ class MainWindow(QMainWindow):
             plot.addItem(playhead_line)
             self.plots.append(plot)
             self.curves.append(curve)
+            self.filtered_curves.append(filtered_curve)
             self.range_regions.append(region)
             self.playhead_lines.append(playhead_line)
             splitter.addWidget(plot)
         layout.addWidget(splitter, stretch=1)
+
+        self.spectral_tabs = QTabWidget()
+        self.spectrum_plot = pg.PlotWidget()
+        self.spectrum_plot.setLabel("bottom", "Frequency", units="Hz")
+        self.spectrum_plot.setLabel("left", "PSD", units="sensor unit²/Hz")
+        self.spectrum_plot.addLegend()
+        self.spectrum_curves = [
+            self.spectrum_plot.plot(pen=pg.mkPen(color, width=1.4), name=f"{name} raw")
+            for color, name in zip(("#147d92", "#7b5ca5", "#d08c24"), "XYZ", strict=True)
+        ]
+        self.filtered_spectrum_curves = [
+            self.spectrum_plot.plot(
+                pen=pg.mkPen(color, width=1.4, style=Qt.PenStyle.DashLine),
+                name=f"{name} filtered",
+            )
+            for color, name in zip(("#147d92", "#7b5ca5", "#d08c24"), "XYZ", strict=True)
+        ]
+        self.spectral_tabs.addTab(self.spectrum_plot, "Welch PSD")
+        self.spectrogram_plot = pg.PlotWidget()
+        self.spectrogram_plot.setLabel("bottom", "Time", units="s")
+        self.spectrogram_plot.setLabel("left", "Frequency", units="Hz")
+        self.spectrogram_item = pg.ImageItem(axisOrder="row-major")
+        self.spectrogram_plot.addItem(self.spectrogram_item)
+        self.spectral_tabs.addTab(self.spectrogram_plot, "X-axis STFT")
+        self.filtered_spectrogram_plot = pg.PlotWidget()
+        self.filtered_spectrogram_plot.setLabel("bottom", "Time", units="s")
+        self.filtered_spectrogram_plot.setLabel("left", "Frequency", units="Hz")
+        self.filtered_spectrogram_item = pg.ImageItem(axisOrder="row-major")
+        self.filtered_spectrogram_plot.addItem(self.filtered_spectrogram_item)
+        self._filtered_stft_tab_index = self.spectral_tabs.addTab(
+            self.filtered_spectrogram_plot, "Filtered X-axis STFT"
+        )
+        self.spectral_tabs.setTabVisible(self._filtered_stft_tab_index, False)
+        self.spectral_tabs.setMinimumHeight(190)
+        layout.addWidget(self.spectral_tabs)
 
         self.source_label = QLabel("Load a CSV file or generate a simulated recording.")
         self.status_label = QLabel("")
@@ -113,6 +215,12 @@ class MainWindow(QMainWindow):
         statistics.addRow("Z · Peak / RMS", self.z_statistic)
         layout.addLayout(statistics)
         layout.addWidget(self.status_label)
+        self.analysis_results = QPlainTextEdit()
+        self.analysis_results.setReadOnly(True)
+        self.analysis_results.setMaximumHeight(130)
+        self.analysis_results.setPlaceholderText("Selected-window features and spectrum will appear here.")
+        layout.addWidget(self.analysis_results)
+        self._last_analysis_report: dict[str, object] | None = None
         self.setCentralWidget(central)
 
         self.sensor_selector.currentIndexChanged.connect(self._refresh_view)
@@ -127,6 +235,15 @@ class MainWindow(QMainWindow):
         self.load_button.clicked.connect(self._load_dialog)
         self.simulate_button.clicked.connect(self._generate)
         self.save_button.clicked.connect(self._save_dialog)
+        self.analyze_button.clicked.connect(self._analyze_selection)
+        self.export_report_button.clicked.connect(self._export_report_dialog)
+        self.calibration_button.clicked.connect(self._load_calibration_dialog)
+        self.filter_selector.currentIndexChanged.connect(self._invalidate_analysis)
+        self.window_selector.currentIndexChanged.connect(self._invalidate_analysis)
+        self.segment_length.valueChanged.connect(self._invalidate_analysis)
+        self.cutoff_input.editingFinished.connect(self._invalidate_analysis)
+        self.resample_rate_input.editingFinished.connect(self._invalidate_analysis)
+        self.bands_input.editingFinished.connect(self._invalidate_analysis)
         if recording is not None:
             self.set_recording(recording)
 
@@ -143,6 +260,7 @@ class MainWindow(QMainWindow):
         self.play_button.setEnabled(True)
         self.recording = recording
         self.save_button.setEnabled(True)
+        self.analyze_button.setEnabled(True)
         start, end = self._recording_bounds()
         self._playhead_start_s = start
         self._playhead_end_s = end
@@ -233,23 +351,33 @@ class MainWindow(QMainWindow):
                     region.setRegion(selection)
         finally:
             self._syncing_selection_regions = False
+        self._invalidate_analysis()
         self._update_statistics()
 
     def _refresh_view(self) -> None:
         if self.recording is None:
             return
+        self._invalidate_analysis()
         sensor = self._sensor()
         self.setUpdatesEnabled(False)
         try:
-            for plot, curve, region, channel in zip(
-                self.plots, self.curves, self.range_regions, (sensor.x, sensor.y, sensor.z), strict=True
+            for plot, curve, channel in zip(
+                self.plots, self.curves, (sensor.x, sensor.y, sensor.z), strict=True
             ):
                 curve.setData(sensor.timestamps_s, channel, connect="finite")
                 plot.setLabel("left", units=sensor.unit)
                 plot.setLabel("bottom", "Time", units="s")
                 plot.setXRange(float(sensor.timestamps_s[0]), float(sensor.timestamps_s[-1]), padding=0.01)
-                region.setBounds((float(sensor.timestamps_s[0]), float(sensor.timestamps_s[-1])))
-                region.setRegion((float(sensor.timestamps_s[0]), float(sensor.timestamps_s[-1])))
+            self._syncing_selection_regions = True
+            try:
+                bounds = (float(sensor.timestamps_s[0]), float(sensor.timestamps_s[-1]))
+                for region in self.range_regions:
+                    region.setBounds(bounds)
+                    region.setRegion(bounds)
+            finally:
+                self._syncing_selection_regions = False
+            for curve in self.filtered_curves:
+                curve.setData([], [])
             self.status_label.setText(
                 f"{sensor.sample_count} samples · {sensor.duration_s:.6g} s · {sensor.unit} · Raw values"
             )
@@ -276,6 +404,315 @@ class MainWindow(QMainWindow):
                 f"Peak {result.peak:.6g} {result.unit} · RMS {result.rms:.6g} {result.unit} · "
                 f"{result.sample_count} samples · {result.duration_s:.6g} s"
             )
+
+    def _invalidate_analysis(self, *_args: object) -> None:
+        self._last_analysis_report = None
+        self.export_report_button.setEnabled(False)
+        self.analysis_results.clear()
+        for curve in self.filtered_curves:
+            curve.setData([], [])
+        for curve in self.spectrum_curves:
+            curve.setData([], [])
+        for curve in self.filtered_spectrum_curves:
+            curve.setData([], [])
+        self.spectrogram_item.clear()
+        self.filtered_spectrogram_item.clear()
+        self.spectral_tabs.setTabVisible(self._filtered_stft_tab_index, False)
+
+    @staticmethod
+    def _set_spectrogram(
+        item: pg.ImageItem,
+        spectrum: AxisSTFT,
+        sample_rate_hz: float,
+        nperseg: int,
+    ) -> None:
+        item.setImage(spectrum.power_per_hz, autoLevels=True)
+        frame_width = (
+            float(np.median(np.diff(spectrum.times_s)))
+            if len(spectrum.times_s) > 1
+            else nperseg / sample_rate_hz
+        )
+        frequency_width = sample_rate_hz / nperseg
+        item.setRect(
+            QRectF(
+                float(spectrum.times_s[0]),
+                float(spectrum.frequencies_hz[0]),
+                frame_width * len(spectrum.times_s),
+                frequency_width * len(spectrum.frequencies_hz),
+            )
+        )
+
+    def _analyze_selection(self) -> None:
+        if self.recording is None:
+            return
+        self._invalidate_analysis()
+        sensor_name = str(self.sensor_selector.currentData())
+        raw_sensor = self._sensor()
+        requested_start, requested_end = sorted(self.range_regions[0].getRegion())
+        analysis_sensor = raw_sensor
+        analysis_component = "raw"
+        calibration_reference = None
+        resampling_info: dict[str, float | bool | None] | None = None
+        try:
+            bundle = self.calibration_bundle
+            if bundle is not None:
+                sensor_calibration = (
+                    bundle.acceleration if sensor_name == "acceleration" else bundle.angular_velocity
+                )
+                if sensor_calibration is not None:
+                    analysis_sensor = calibrate_sensor(analysis_sensor, sensor_calibration)
+                    analysis_component = "calibrated"
+                    calibration_reference = sensor_calibration.reference
+                if sensor_name == "acceleration" and bundle.static_acceleration_reference is not None:
+                    components = separate_dynamic_component(
+                        analysis_sensor,
+                        static_reference=bundle.static_acceleration_reference,
+                    )
+                    analysis_sensor = components.dynamic
+                    analysis_component = "explicit_dynamic"
+            rate_text = self.resample_rate_input.text().strip()
+            if rate_text:
+                # Preserve the requested processing order: explicit calibration and
+                # component separation happen before any timestamp conversion.
+                source_rate = diagnose_sampling(analysis_sensor).nominal_rate_hz
+                resampled = resample_uniform(analysis_sensor, float(rate_text))
+                analysis_sensor = resampled.sensor
+                resampling_info = {
+                    "source_rate_hz": source_rate,
+                    "source_nyquist_hz": source_rate / 2.0,
+                    "requested_rate_hz": resampled.requested_rate_hz,
+                    "effective_rate_hz": resampled.effective_rate_hz,
+                    "analysis_nyquist_hz": resampled.effective_rate_hz / 2.0,
+                    "maximum_supported_frequency_hz": min(
+                        source_rate, resampled.effective_rate_hz
+                    ) / 2.0,
+                    "anti_alias_applied": resampled.anti_alias_applied,
+                    "cutoff_hz": resampled.cutoff_hz,
+                }
+
+            start = max(float(requested_start), float(analysis_sensor.timestamps_s[0]))
+            end = min(float(requested_end), float(analysis_sensor.timestamps_s[-1]))
+            if start > end:
+                raise ValueError("selected range does not overlap the analysis time axis")
+
+            nperseg = min(self.segment_length.value(), analysis_sensor.sample_count)
+            window = str(self.window_selector.currentText())
+            custom_bands = parse_frequency_bands(self.bands_input.text())
+            selected_count = int(np.count_nonzero(
+                (analysis_sensor.timestamps_s >= start) & (analysis_sensor.timestamps_s <= end)
+            ))
+            effective_nperseg = min(nperseg, selected_count)
+            raw_features = calculate_sensor_time_domain_features(analysis_sensor, start, end)
+            maximum_supported_frequency = min(
+                diagnose_sampling(raw_sensor).nominal_rate_hz,
+                diagnose_sampling(analysis_sensor).nominal_rate_hz,
+            ) / 2.0
+            raw_spectral = calculate_spectral_analysis(
+                analysis_sensor,
+                start,
+                end,
+                window=window,
+                nperseg=effective_nperseg,
+                noverlap=None,
+                bands_hz=custom_bands,
+                maximum_frequency_hz=maximum_supported_frequency,
+            )
+            for curve, name in zip(self.spectrum_curves, "xyz", strict=True):
+                curve.setData(
+                    raw_spectral.welch[name].frequencies_hz,
+                    raw_spectral.welch[name].power_per_hz,
+                )
+            self._set_spectrogram(
+                self.spectrogram_item,
+                raw_spectral.stft["x"],
+                raw_spectral.sample_rate_hz,
+                raw_spectral.nperseg,
+            )
+
+            filter_kind = self.filter_selector.currentData()
+            filter_parameters: dict[str, object] | None = None
+            filtered_features = None
+            filtered_spectral = None
+            filtered = None
+            if filter_kind:
+                cutoff_values = [
+                    float(value)
+                    for value in self.cutoff_input.text().replace(",", " ").split()
+                ]
+                expected = 2 if filter_kind == "bandpass" else 1
+                if len(cutoff_values) != expected:
+                    raise ValueError(
+                        f"{filter_kind} requires {expected} cutoff value(s); separate band limits with a comma"
+                    )
+                cutoff = tuple(cutoff_values) if filter_kind == "bandpass" else cutoff_values[0]
+                sample_rate = diagnose_sampling(analysis_sensor).nominal_rate_hz
+                filtered = apply_filter(
+                    analysis_sensor,
+                    FilterConfig(filter_kind, sample_rate, cutoff),
+                ).sensor
+                filtered_features = calculate_sensor_time_domain_features(filtered, start, end)
+                filtered_spectral = calculate_spectral_analysis(
+                    filtered,
+                    start,
+                    end,
+                    window=window,
+                    nperseg=effective_nperseg,
+                    bands_hz=custom_bands,
+                    maximum_frequency_hz=maximum_supported_frequency,
+                )
+                for curve, name in zip(self.filtered_spectrum_curves, "xyz", strict=True):
+                    curve.setData(
+                        filtered_spectral.welch[name].frequencies_hz,
+                        filtered_spectral.welch[name].power_per_hz,
+                    )
+                self._set_spectrogram(
+                    self.filtered_spectrogram_item,
+                    filtered_spectral.stft["x"],
+                    filtered_spectral.sample_rate_hz,
+                    filtered_spectral.nperseg,
+                )
+                self.spectral_tabs.setTabVisible(self._filtered_stft_tab_index, True)
+                filter_parameters = {
+                    "kind": filter_kind,
+                    "cutoff_hz": cutoff,
+                    "order": 4,
+                    "phase": "causal; single-pass; phase-distorting",
+                }
+                for curve, name in zip(self.filtered_curves, "xyz", strict=True):
+                    curve.setData(filtered.timestamps_s, getattr(filtered, name), connect="finite")
+
+            report: dict[str, object] = {
+                "source": self.recording.source,
+                "sensor": sensor_name,
+                "parameters": {
+                    "requested_start_s": float(requested_start),
+                    "requested_end_s": float(requested_end),
+                    "effective_start_s": start,
+                    "effective_end_s": end,
+                    "component": analysis_component,
+                    "calibration": calibration_bundle_data(bundle),
+                    "calibration_source": bundle.source if bundle is not None else None,
+                    "calibration_reference": calibration_reference,
+                    "static_acceleration_reference": (
+                        bundle.static_acceleration_reference.tolist()
+                        if bundle is not None and bundle.static_acceleration_reference is not None
+                        else None
+                    ),
+                    "source_sampling": {
+                        "rate_hz": diagnose_sampling(raw_sensor).nominal_rate_hz,
+                        "nyquist_hz": diagnose_sampling(raw_sensor).nominal_rate_hz / 2.0,
+                    },
+                    "window": window,
+                    "bands_hz": custom_bands,
+                    "maximum_supported_frequency_hz": maximum_supported_frequency,
+                    "nperseg": int(effective_nperseg),
+                    "noverlap": int(effective_nperseg // 2),
+                    "resampling": resampling_info,
+                    "filter": filter_parameters,
+                },
+                "analysis": {
+                    "time_domain": raw_features,
+                    "spectral": raw_spectral,
+                },
+                "filtered": (
+                    {"time_domain": filtered_features, "spectral": filtered_spectral}
+                    if filter_kind
+                    else None
+                ),
+                "waveforms": {
+                    "raw": sensor_waveform(
+                        raw_sensor,
+                        requested_start,
+                        requested_end,
+                        component="raw",
+                    ),
+                    "analysis": sensor_waveform(
+                        analysis_sensor,
+                        start,
+                        end,
+                        component=analysis_component,
+                    ),
+                    "filtered": (
+                        sensor_waveform(
+                            filtered,
+                            start,
+                            end,
+                            component=f"filtered_{analysis_component}",
+                        )
+                        if filtered is not None
+                        else None
+                    ),
+                },
+                "raw_statistics": to_json_data(
+                    calculate_statistics(raw_sensor, requested_start, requested_end)
+                ),
+                "report_metadata": report_metadata(),
+            }
+            self._last_analysis_report = report
+            self.export_report_button.setEnabled(True)
+            self.status_label.setText(
+                f"Analysis complete: {analysis_sensor.sample_count} samples at "
+                f"{diagnose_sampling(analysis_sensor).nominal_rate_hz:.6g} Hz"
+            )
+            lines = [
+                f"{name.upper()} · Peak {raw_features.channels[name].peak:.6g} "
+                f"{analysis_sensor.unit} · RMS {raw_features.channels[name].rms:.6g} "
+                f"{analysis_sensor.unit} · Jerk RMS {raw_features.channels[name].jerk_rms:.6g} "
+                f"{raw_features.channels[name].jerk_unit} · Crest {raw_features.channels[name].crest_factor} · "
+                f"Dominant {raw_spectral.fft[name].dominant_frequency_hz} Hz"
+                for name in "xyz"
+            ]
+            if filtered_features is not None and filtered_spectral is not None:
+                lines.extend(
+                    f"{name.upper()} filtered · Peak {filtered_features.channels[name].peak:.6g} "
+                    f"{analysis_sensor.unit} · Dominant {filtered_spectral.fft[name].dominant_frequency_hz} Hz"
+                    for name in "xyz"
+                )
+            self.analysis_results.setPlainText("\n".join(lines))
+        except (ValueError, OSError) as exc:
+            self._invalidate_analysis()
+            self.status_label.setText(f"Analysis failed: {exc}")
+
+    def _load_calibration_dialog(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Load calibration JSON", "", "JSON files (*.json);;All files (*)"
+        )
+        if not path:
+            return
+        try:
+            self.calibration_bundle = load_calibration_bundle(path)
+            self.calibration_label.setText(Path(path).name)
+            self._invalidate_analysis()
+            self.status_label.setText(f"Loaded explicit calibration from {path}")
+        except (OSError, TypeError, ValueError) as exc:
+            QMessageBox.critical(self, "Unable to load calibration", str(exc))
+
+    def _export_report_dialog(self) -> None:
+        if self._last_analysis_report is None:
+            return
+        path, _ = QFileDialog.getSaveFileName(
+            self, "Export analysis report", "analysis.json", "JSON files (*.json)"
+        )
+        if not path:
+            return
+        destination = Path(path)
+        if destination.suffix.lower() != ".json":
+            destination = destination.with_suffix(".json")
+        if (
+            self.calibration_bundle is not None
+            and paths_refer_to_same_file(destination, self.calibration_bundle.source)
+        ):
+            QMessageBox.critical(
+                self,
+                "Unable to export analysis report",
+                "The report path must not overwrite the loaded calibration file.",
+            )
+            return
+        try:
+            write_json_report(destination, self._last_analysis_report)
+            self.status_label.setText(f"Saved analysis report to {destination}")
+        except (OSError, ValueError) as exc:
+            QMessageBox.critical(self, "Unable to export analysis report", str(exc))
 
     def _load_dialog(self) -> None:
         path, _ = QFileDialog.getOpenFileName(self, "Load IMU CSV", "", "CSV files (*.csv);;All files (*)")
@@ -304,6 +741,16 @@ class MainWindow(QMainWindow):
             destination = Path(path)
             if destination.suffix.lower() != ".csv":
                 destination = destination.with_suffix(".csv")
+            if (
+                self.calibration_bundle is not None
+                and paths_refer_to_same_file(destination, self.calibration_bundle.source)
+            ):
+                QMessageBox.critical(
+                    self,
+                    "Unable to save recording",
+                    "The recording path must not overwrite the loaded calibration file.",
+                )
+                return
             try:
                 save_csv(destination, self.recording)
                 self.status_label.setText(f"Saved raw recording to {destination}")

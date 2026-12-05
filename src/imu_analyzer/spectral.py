@@ -23,6 +23,29 @@ DEFAULT_BANDS_HZ: dict[str, tuple[float, float]] = {
 }
 
 
+def parse_frequency_bands(specification: str | None) -> dict[str, tuple[float, float]] | None:
+    """Parse `name=low,high;...` band settings entered by CLI or GUI users."""
+    if specification is None or not specification.strip():
+        return None
+    bands: dict[str, tuple[float, float]] = {}
+    for entry in specification.split(";"):
+        name, separator, bounds = entry.partition("=")
+        values = bounds.split(",")
+        if not separator or not name.strip() or len(values) != 2:
+            raise ValueError("frequency bands must use name=low,high separated by semicolons")
+        label = name.strip()
+        if label in bands:
+            raise ValueError(f"duplicate frequency band name: {label}")
+        try:
+            low, high = (float(value.strip()) for value in values)
+        except ValueError as exc:
+            raise ValueError(f"invalid frequency bounds for band {label}") from exc
+        if not np.isfinite([low, high]).all() or low < 0 or low >= high:
+            raise ValueError(f"frequency band {label} must have finite bounds with 0 <= low < high")
+        bands[label] = (low, high)
+    return bands
+
+
 @dataclass(frozen=True, slots=True)
 class AxisFFT:
     frequencies_hz: np.ndarray
@@ -56,6 +79,7 @@ class SpectralAnalysis:
     sample_rate_hz: float
     sample_count: int
     nyquist_hz: float
+    maximum_supported_frequency_hz: float
     fft_resolution_hz: float
     segment_resolution_hz: float
     window: str
@@ -97,6 +121,8 @@ def _band_integral(
     high = min(high, nyquist_hz)
     if high <= low:
         return 0.0
+    if frequencies.size < 2:
+        return 0.0
     inside = (frequencies > low) & (frequencies <= high)
     if low == 0:
         inside |= frequencies == 0
@@ -104,7 +130,11 @@ def _band_integral(
     return float(np.sum(density[inside]) * bin_width_hz)
 
 
-def _amplitude_spectrum(values: np.ndarray, window: WindowName) -> AxisFFT:
+def _amplitude_spectrum(
+    values: np.ndarray,
+    window: WindowName,
+    maximum_normalized_frequency: float | None = None,
+) -> AxisFFT:
     count = len(values)
     weights = signal.get_window(window, count, fftbins=True)
     weighted_fft = np.fft.rfft(values * weights)
@@ -119,6 +149,14 @@ def _amplitude_spectrum(values: np.ndarray, window: WindowName) -> AxisFFT:
             amplitude[1:] *= 2.0
             ac_amplitude[1:] *= 2.0
     frequencies = np.fft.rfftfreq(count)
+    valid = (
+        np.ones(frequencies.shape, dtype=bool)
+        if maximum_normalized_frequency is None
+        else frequencies <= maximum_normalized_frequency + np.finfo(float).eps
+    )
+    frequencies = frequencies[valid]
+    amplitude = amplitude[valid]
+    ac_amplitude = ac_amplitude[valid]
     ac_amplitudes = ac_amplitude[1:]
     threshold = np.finfo(np.float64).eps * max(
         float(np.max(np.abs(ac_values))), np.finfo(np.float64).tiny
@@ -141,6 +179,7 @@ def calculate_spectral_analysis(
     noverlap: int | None = None,
     bands_hz: Mapping[str, tuple[float, float]] | None = None,
     uniform_tolerance: float = 0.01,
+    maximum_frequency_hz: float | None = None,
 ) -> SpectralAnalysis:
     """Analyze one three-axis sensor; irregular clocks must be explicitly resampled first."""
     if window not in ("hann", "hamming", "blackman", "boxcar"):
@@ -163,17 +202,25 @@ def calculate_spectral_analysis(
 
     sample_rate = float(diagnostics.nominal_rate_hz)
     nyquist = sample_rate / 2.0
+    if maximum_frequency_hz is not None and (
+        not np.isfinite(maximum_frequency_hz) or maximum_frequency_hz <= 0
+    ):
+        raise ValueError("maximum_frequency_hz must be finite and positive")
+    maximum_supported = min(nyquist, maximum_frequency_hz or nyquist)
     values = {name: getattr(selected, name) for name in ("x", "y", "z")}
     fft_results: dict[str, AxisFFT] = {}
     psd_results: dict[str, AxisPSD] = {}
     stft_results: dict[str, AxisSTFT] = {}
     for name, samples in values.items():
-        spectrum = _amplitude_spectrum(samples, window)
+        spectrum = _amplitude_spectrum(samples, window, maximum_supported / sample_rate)
         frequencies = spectrum.frequencies_hz * sample_rate
-        fft_results[name] = AxisFFT(
-            _readonly(frequencies), spectrum.amplitude, spectrum.dominant_frequency_hz * sample_rate
+        dominant_frequency = (
+            spectrum.dominant_frequency_hz * sample_rate
             if spectrum.dominant_frequency_hz is not None
-            else None,
+            else None
+        )
+        fft_results[name] = AxisFFT(
+            _readonly(frequencies), spectrum.amplitude, dominant_frequency,
         )
         psd_frequencies, density = signal.welch(
             samples,
@@ -185,6 +232,9 @@ def calculate_spectral_analysis(
             scaling="density",
             average="mean",
         )
+        psd_valid = psd_frequencies <= maximum_supported + np.finfo(float).eps * sample_rate
+        psd_frequencies = psd_frequencies[psd_valid]
+        density = density[psd_valid]
         psd_results[name] = AxisPSD(
             _readonly(psd_frequencies),
             _readonly(density),
@@ -202,6 +252,9 @@ def calculate_spectral_analysis(
             padded=False,
             scaling="psd",
         )
+        stft_valid = stft_frequencies <= maximum_supported + np.finfo(float).eps * sample_rate
+        stft_frequencies = stft_frequencies[stft_valid]
+        coefficients = coefficients[stft_valid]
         stft_results[name] = AxisSTFT(
             _readonly(stft_frequencies),
             _readonly(frame_times + selected.timestamps_s[0]),
@@ -243,6 +296,10 @@ def calculate_spectral_analysis(
                 noverlap=overlap,
                 detrend="constant",
             )
+        coherence_valid = frequencies <= maximum_supported + np.finfo(float).eps * sample_rate
+        frequencies = frequencies[coherence_valid]
+        if magnitude_squared is not None:
+            magnitude_squared = magnitude_squared[coherence_valid]
         coherence_results[label] = AxisCoherence(
             _readonly(frequencies),
             _readonly(magnitude_squared) if magnitude_squared is not None else None,
@@ -255,7 +312,7 @@ def calculate_spectral_analysis(
                 psd_results[name].frequencies_hz,
                 psd_results[name].power_per_hz,
                 bounds,
-                nyquist,
+                maximum_supported,
             )
             for band_name, bounds in bands.items()
         }
@@ -266,6 +323,7 @@ def calculate_spectral_analysis(
         sample_rate_hz=sample_rate,
         sample_count=count,
         nyquist_hz=nyquist,
+        maximum_supported_frequency_hz=maximum_supported,
         fft_resolution_hz=sample_rate / count,
         segment_resolution_hz=sample_rate / segment_length,
         window=window,

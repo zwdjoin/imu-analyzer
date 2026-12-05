@@ -184,21 +184,21 @@
 
 ## REQ-IMU-013 传感器标定与坐标/动态分量处理
 
-- 需求状态：APPROVED
+- 需求状态：IMPLEMENTED
 - 来源：`docs/REQUIREMENT_SOURCES.md`「信号分析和算法」、`docs/SIGNAL_ANALYSIS.md`「M2」。
 - 目标与范围：研究零偏、温度补偿、安装坐标变换、量程/标定信息和重力/静态分量分离；保留低频姿态/运动，不盲目高通去掉所有低频。
 - 验收标准：用可复现的标定样本/方法报告坐标、偏置和静态/动态分量误差；真实量程未知时显式标未知。
 - 批准依据：用户 2026-12-05 当前 IMU 分析软件会话明确确认 M2 全阶段自动持续研发，批准本需求的既有 M2 范围。
 - 实施授权：用户 2026-12-05 独立授权 M2 自动持续研发，普通功能 PR 满足质量门禁后可自动合并；授权边界见 `HANDOVER.md`。
-- 实现证据：PR #12 的 `src/imu_analyzer/calibration.py` 支持显式三轴偏置、可逆坐标变换及调用方提供的静态参考扣除；原始 SensorAxis 不变。温度补偿及从多姿态样本拟合标定参数尚未实现。
+- 实现证据：PR #12 的 `src/imu_analyzer/calibration.py` 支持显式三轴偏置、可逆坐标变换及调用方提供的静态参考扣除；本次 M2 工作流另支持从明确 JSON 加载标定，并在 GUI/CLI 的特征分析中使用处理后的传感器值；原始 SensorAxis 不变。温度补偿及从多姿态样本拟合标定参数尚未实现。
 - 集成证据：PR #12，merge `c31b67eaeccca5c8d85d9a7af58e37bfaa6e21eb`。
 - 测试证据：`tests/test_calibration.py` 六项合成数据测试覆盖偏置/坐标计算、原始保留、时间戳对齐和非法参数；GitHub Actions run `47484637850` 的 Python 3.11/3.12 检查通过。
 - 验收证据：无正式需求级验收；尚无真实标定集误差报告，亦未实现温度补偿。
-- 状态依据：零偏、坐标和显式静态分离已有实现；温度补偿及正式标定误差报告仍缺失，故整体需求保持 APPROVED，不因 PR CI 通过而升级为 VERIFIED。
+- 状态依据：已有可定位的校准与分析实现，故为 IMPLEMENTED；温度补偿、多姿态拟合和正式标定误差报告仍缺失，需求未 VERIFIED。
 
 ## REQ-IMU-014 可配置数字滤波及原始/滤波对照
 
-- 需求状态：APPROVED
+- 需求状态：IMPLEMENTED
 - 来源：`docs/REQUIREMENT_SOURCES.md`「信号分析和算法」「界面与操作」、`docs/SIGNAL_ANALYSIS.md`「M2」。
 - 目标与范围：按需求实现高通、低通、带通；保留原始波形与滤波波形对照，明确参数/相位/边界影响；低频振动不可被默认抹除。
 - 验收标准：已知输入验证幅频响应和边界；参数、采样率和原始数据可追溯；未经选择不覆盖 raw。
@@ -208,7 +208,7 @@
 - 集成证据：PR #14，merge commit `43cf34783cdffc1de6dfdab474c22ca7480f6f77`；最终 feature head `bda5809d38e70ff374e062f8f40f8ed68d60ad8b` CI run `47488902585` 双版本通过。
 - 测试证据：`tests/test_filtering.py` 共 7 个 pytest 收集用例（5 个测试函数，其中非法截止频率参数化为 3 项），覆盖滤波频率响应、原始数据保留、非均匀时间轴拒绝、非法截止频率、截止频率与启动稳定估算关系，以及低通冲激响应尾部 0.1% 阈值。PR #14 实现 head `8176199da571da356e39c43ece37b2561200043b` 的本地全量 42 项测试与 CI run `47487873546` 双版本均通过；最终 docs/progress head `bda5809d38e70ff374e062f8f40f8ed68d60ad8b` 的 run `47488902585` 双版本通过并获独立技术复审，证据见 `quality/evidence/m2-pr14-review-8176199.md` 与 PR 评审评论。
 - 验收证据：无。
-- 状态依据：本次用户批准及实施授权已记录；实现、测试、集成与正式验收尚待实际交付。
+- 状态依据：低通/高通/带通及 M2 工作流对照已有可定位实现并已集成；无正式需求级验收，故为 IMPLEMENTED。
 
 ## REQ-IMU-015 时域振动特征
 
@@ -222,7 +222,7 @@
 - 集成证据：PR #15，merge commit `45f9d7ca6266951e59a32d8a73e99ab087b835fe`。
 - 测试证据：`tests/test_time_domain.py` 10 项参考测试通过；全量 52 项通过，Ruff 与 `git diff --check` 通过，记录于 `quality/evidence/m2-time-domain-local-a4bc4d5.md`。PR #15 实现 head `0c0419455a3e898fbf64b64622d4d5d4e2c18ca7` 的 CI run `47489970282`（Python 3.11/3.12）通过并获独立审查，证据见 `quality/evidence/m2-pr15-integration-0c04194.md`。
 - 验收证据：无正式需求级验收。
-- 状态依据：算法层切片已集成并通过本地合成参考测试、双版本 CI 和独立审查；CLI/GUI 工作流接入及正式需求级验收仍待完成，故保持 IMPLEMENTED 而非 VERIFIED。
+- 状态依据：算法切片已集成并通过本地合成参考测试、双版本 CI 和独立审查；当前工作批增加了 GUI/CLI 工作流数值对照，但该工作批尚未集成，且无正式需求级验收，故保持 IMPLEMENTED 而非 VERIFIED。
 
 ## REQ-IMU-016 频谱及时频分析
 
@@ -233,14 +233,14 @@
 - 批准依据：用户 2026-12-05 当前 IMU 分析软件会话明确确认 M2 全阶段自动持续研发，批准本需求的既有 M2 范围。
 - 实施授权：用户 2026-12-05 独立授权 M2 自动持续研发，普通功能 PR 满足质量门禁后可自动合并；授权边界见 `HANDOVER.md`。
 - 实现证据：功能分支 `feat/m2-frequency-analysis` 提交 `dc44a5c482b9acbec3f0409ae001f49854b965bb` 的 `src/imu_analyzer/spectral.py` 实现一侧幅值归一化 FFT、Welch PSD、PSD scaling STFT、候选频带能量、三轴相关及相干度；拒绝未显式重采样的非均匀时间轴，并返回 Nyquist、FFT/分段频率分辨率及分析参数。PSD 总功率/频带能量按完整单边频谱 bin 宽积分；不足两个 Welch 分段时 coherence 明确未定义。公式和限制见 `docs/SIGNAL_ANALYSIS.md`。
-- 集成证据：无；PR 尚未创建。
-- 测试证据：`tests/test_spectral.py` 11 项合成参考测试通过；全量 63 项通过，Ruff 与 `git diff --check` 通过，见 `quality/evidence/m2-frequency-local-dc44a5c.md`。新增 Nyquist-only 全功率和短记录 coherence 未定义回归；CI/最终 head 独立复审待完成。
+- 集成证据：PR #16，merge commit `e8719e7f7123a3c731289f223483357bcdf505e4`；合并 head `11c724d4a7d7c1eef6d4eadcfa3c61c312842ed2` 的双版本 Actions run `47491225726` 通过，独立评审评论归档于 `quality/evidence/m2-pr16-integration-11c724d.md`。
+- 测试证据：`tests/test_spectral.py` 合成参考测试，包括 Nyquist-only 全功率和短记录 coherence 未定义回归；本地证据见 `quality/evidence/m2-frequency-local-d911964.md`，最终集成 head 的 CI/评审证据见 `quality/evidence/m2-pr16-integration-11c724d.md`。
 - 验收证据：无正式需求级验收。
-- 状态依据：频谱算法层已实现并通过本地参考测试；PR 集成、CLI/GUI 工作流及正式需求级验收仍待完成，故为 IMPLEMENTED 而非 VERIFIED。
+- 状态依据：算法核心已合并并通过参考测试与独立评审；本次 GUI/CLI 工作流提供额外集成使用能力但尚未合并，且尚无正式需求级验收，故维持 IMPLEMENTED。
 
 ## REQ-IMU-017 非均匀采样分析策略
 
-- 需求状态：APPROVED
+- 需求状态：IMPLEMENTED
 - 来源：`docs/ARCHITECTURE.md`、`docs/REQUIREMENT_SOURCES.md`「信号分析和算法」。
 - 目标与范围：对非均匀采样数据明确诊断、时间间隔处理、重采样/插值和抗混叠策略；原始时间轴始终保留，重采样结果与来源区分。
 - 验收标准：使用不均匀已知信号比较策略前后误差；不静默当作均匀采样执行频域分析。
@@ -250,21 +250,21 @@
 - 集成证据：PR #10，merge `7a967d6dab4ac23bc0d094cd863f9ab992ca909f`；PR #14 完整规则栅格抗混叠修正确认集成于 merge commit `43cf34783cdffc1de6dfdab474c22ca7480f6f77`。
 - 测试证据：`tests/test_sampling.py` 八项用例覆盖速率/抖动、原始时间轴保留、源速率及升采样、规则/非规则信号抗混叠、累计时钟漂移与大间隙拒绝。PR #14 实现 head `8176199da571da356e39c43ece37b2561200043b` 的采样/滤波目标测试共15项通过，全量42项测试和CI run `47487873546`（Python 3.11/3.12）通过；最终 head `bda5809d38e70ff374e062f8f40f8ed68d60ad8b` 的 CI run `47488902585` 双版本成功并通过独立评审。详细证据见 `quality/evidence/m2-sampling-validation-8176199.md`。初始 PR #10 CI run `47484411335` 仅适用于初始集成提交。
 - 验收证据：无。
-- 状态依据：本次用户批准及实施授权已记录；实现、测试、集成与正式验收尚待实际交付。
+- 状态依据：显式诊断/重采样已由 PR #10/#14 集成并有已知不规则信号测试；无需求级验收记录，故为 IMPLEMENTED。
 
 ## REQ-IMU-018 分析工作流、参数与结果导出
 
-- 需求状态：APPROVED
+- 需求状态：IMPLEMENTED
 - 来源：`docs/REQUIREMENT_SOURCES.md`「界面与操作」、`docs/ARCHITECTURE.md`「分层」。
 - 目标与范围：后续可配置滤波/窗口/频带/参数，显示原始与处理后波形、频谱/时频结果并导出波形、统计和参数报告；事件检测、分类及相关事件报告仍属 M3/M5 后续范围；CLI 继续复用核心算法。
 - 验收标准：参数和算法版本可追溯；GUI/CLI 结果一致；导出报告可复算且注明 raw/derived。
 - 批准依据：用户 2026-12-05 当前 IMU 分析软件会话明确确认 M2 全阶段自动持续研发，批准本需求的既有 M2 范围；原历史候选中的事件结果展示不在本次实施范围。
 - 实施授权：用户 2026-12-05 独立授权 M2 自动持续研发，普通功能 PR 满足质量门禁后可自动合并；授权边界见 `HANDOVER.md`。
-- 实现证据：M1 仅有 raw 波形、基础统计和 CSV。
-- 集成证据：无。
-- 测试证据：无后续分析工作流测试。
+- 实现证据：当前 M2 工作流实现见 `src/imu_analyzer/cli.py`、`src/imu_analyzer/ui.py`、`src/imu_analyzer/serialization.py` 和 `src/imu_analyzer/calibration.py`。GUI/CLI 共享分析核心；支持校准 JSON、明确重采样、滤波、时域/频域/时频分析、Raw/处理后波形、统计和版本化 JSON 报告；GUI 绘制三轴 Welch PSD 及 X 轴 STFT。
+- 集成证据：本批待评审与集成的 PR。
+- 测试证据：`tests/test_analysis_workflow.py` 覆盖 CLI/GUI 报告、校准/重采样/滤波/自定义频带组合、非均匀轴显式重采样、上采样带宽裁剪、输入/校准/输出覆盖保护、非法 JSON 参数拒绝、raw/filtered PSD/STFT 可见及相同 ACC 处理下 CLI/GUI 数值一致；`tests/test_spectral.py` 覆盖所有频谱向量源 Nyquist 裁剪，`tests/test_data_core.py` 覆盖传感器切换时所有选区边界更新。当前全量 72 项测试、Ruff 与差异检查通过，待 PR head CI 复核。
 - 验收证据：无。
-- 状态依据：本次用户批准及实施授权已记录；实现、测试、集成与正式验收尚待实际交付。
+- 状态依据：可定位的 CLI/GUI 工作流已在当前实现分支完成并通过本地回归，故为 IMPLEMENTED；PR 集成、远程 CI/独立评审及用户需求级验收仍待完成，不能标为 VERIFIED。
 
 ## M3：振动检测、事件切分与规则分类（候选，未获实施授权）
 

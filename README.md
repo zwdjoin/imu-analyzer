@@ -34,6 +34,25 @@ Open the graphical workflow with `imu-analyzer gui` or the `imu-analyzer-gui` en
 
 M1 recording playback is implemented with a shared time cursor, Play/Pause controls, and seeking across the recording time range. Automated offscreen GUI tests cover source timestamps, sensor switching, seek, playback, pause, and opening/saving/reloading a CSV with unchanged samples and metadata. Real Windows/macOS desktop acceptance and native file-dialog behavior remain pending. The [product requirements](docs/PRODUCT_REQUIREMENTS.md) file is the single formal requirements record; historical source notes remain in [REQUIREMENT_SOURCES](docs/REQUIREMENT_SOURCES.md). See [acceptance criteria](docs/MVP_ACCEPTANCE.md) and [handover](HANDOVER.md).
 
+## M2 signal analysis workflow
+
+`analyze` can add time-domain features, FFT/Welch PSD/STFT, an explicit calibration bundle, optional uniform resampling, and a filtered comparison to the raw statistics. A JSON report includes the selected raw and derived waveforms, analysis settings, units, result arrays, and report/analysis contract versions. For example:
+
+```bash
+imu-analyzer analyze sample.csv \
+  --calibration calibration.json \
+  --resample-rate 100 \
+  --features --spectrum \
+  --filter lowpass --cutoff 20 \
+  --bands 'low=0,5;vibration=5,20' \
+  --window hann --nperseg 128 --noverlap 64 \
+  --report analysis.json
+```
+
+Calibration files are explicit JSON inputs. They can provide per-sensor `bias`, 3×3 `transform`, and a human-readable `reference`; acceleration may also provide `static_acceleration_reference` as a three-value vector. Reports include these exact values so the result can be reproduced without relying on the original file path. Calibration and static-component separation happen before resampling, then the selected filter is applied to the derived analysis channel. Missing calibrations are not inferred. The CLI rejects spectral analysis on irregular timestamps unless `--resample-rate` is supplied. When upsampling, the report also retains the original sampling rate and supported frequency ceiling; spectral arrays and band energy stop at that ceiling, so a higher output Nyquist does not imply additional measured bandwidth. Reports cannot replace the loaded input, calibration or CSV output files.
+
+In the GUI, select a sensor and time interval, optionally load calibration, set resampling/filter/window/segment parameters, and enter optional custom bands using `name=low,high;name=low,high`; blank keeps the standard bands. Then choose **Analyze selection**. The waveform view keeps the raw trace visible and overlays the filtered trace; the Welch PSD view overlays raw and filtered axes, while separate tabs show raw and filtered X-axis STFT. **Export report** saves the selected raw/derived waveform samples, raw statistics, time-domain and spectral results, parameters, units, and version metadata. Changing analysis parameters or the selected interval invalidates the previous report until analysis runs again. CLI and GUI call the same analysis functions; regression tests compare their results for shared acceleration parameters.
+
 ## R&D references
 - [Architecture](docs/ARCHITECTURE.md)
 - [Signal analysis](docs/SIGNAL_ANALYSIS.md)
