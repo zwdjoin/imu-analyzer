@@ -1,0 +1,22 @@
+{
+  "status": "VALID",
+  "exit_code": 0,
+  "revision": 33,
+  "issues": [],
+  "counts": {
+    "changes": 3,
+    "tasks": 22,
+    "tests": 58
+  },
+  "execution": {
+    "status": "INCOMPLETE",
+    "incomplete_tasks": [
+      "M1-PLATFORM-ACCEPTANCE"
+    ]
+  },
+  "acceptance": {
+    "status": "NOT_ASSESSED",
+    "reason": "进度检查只验证记录一致性，不代表产品验收"
+  },
+  "notice": "Coordination records only; no authenticated approval, test execution, task lease or formal acceptance."
+}

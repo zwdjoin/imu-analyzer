@@ -12,10 +12,12 @@
 
 ## 当前恢复入口（M3）
 
-- 授权写入前最新主线为 PR #23 merge `f6e258f3a03ea7a86a4d72ded5b1823e6e8a6136`；最终 head `8d639b6c1d6a6321e08da2e2ac322562723d6e07`，Actions run `47503331577` 成功。PR #22 产品实现、100 项全量测试记录与独立验收核对证据保留。
-- 唯一需求权威 `docs/PRODUCT_REQUIREMENTS.md`；M2 正式决定及实测方案 `docs/M2_SOFTWARE_ACCEPTANCE.md`。MAEF revision 30 历史记录为 VALID、19 tasks/55 tests，acceptance NOT_ASSESSED；此前 recover NEEDS_REVALIDATION（53 旧测试、17 旧任务），Issue #64 当时 OPEN。按最新上游版本及实时 GitHub 状态核实，不预设修复结果，不删除历史或绕过状态机，不把框架检查当产品验收。
+- 用户最新授权已随 PR #24 合并至 main：merge `119267d8e6e65907e9146cc317ca3da51b15f08e`；M2 REQ-014–018 正式验收，013/跨平台限制和 M3 授权如本页首节。授权与 CI 的实时证据以 GitHub PR #24 为准。
+- 当前 M3 工作分支 `feat/m3-event-baseline` 的软件切片提交为 `457b0e5c29623e0097c9502576bdc4e17053ccf3`，覆盖 REQ-019–024 的 API、CLI、GUI 事件工作流。全量本地回归 124 passed，Ruff、差异空白检查和 MAEF requirement check 通过；具体工件见 `quality/evidence/m3-event-workflow-local.md`。所有六项保持 IMPLEMENTED，不标 VERIFIED。
+- MAEF 上游 main 已为 0.2.0；Issue #64 仍 OPEN。revision 33 的实际 `progress recover --summary` 为 NEEDS_REVALIDATION/exit 1，53 个历史测试和 17 个历史任务 stale；本次 M3 三项 task 与三项 PASS 证据未被标 stale。保留历史、不绕过状态机。`progress check` revision 33 为 VALID/exit 0，22 tasks/58 tests，execution INCOMPLETE 仅受延期的 M1 Windows/macOS 验收影响，acceptance NOT_ASSESSED。详见 `quality/evidence/m3-recovery-r33.json` 与 `quality/evidence/m3-progress-check-r33.json`。云端宿主 Skill 可发现且本会话已加载，但其内容副本比上游 0.2.0 Skill 包旧；按隔离读取的上游 0.2.0 Skill/契约执行，不改 MAEF 源码或项目安装。
+- 当前 `.maef/progress.json` revision 33 已保存真实 M3 提交及测试工件；M3 实现任务 `allowed_paths` 收窄为实际 API/CLI/GUI 代码和专项测试，文档、HANDOVER、CODEX_START、恢复报告作为伴随追溯材料，避免文档快照更新误标代码测试为 stale。保留 revision 31/32/33 历史快照。
 - 新会话从最新 main 与本授权 PR 恢复，先读当前摘要、相关需求及必要证据。执行需求校验及适用 progress recover；按影响范围复用有效测试，不因旧证据警告重复开发或无差别重测。若框架缺陷仍在，记录真实阻塞，继续独立且已授权的 M3 软件切片。
-- 下一步：复用 M2 分析核心，自主决定 M3 最小可运行切片顺序；每个相关产品 PR 同批更新原 REQ 实现范围、测试与追溯。集成事实按 GitHub 实时状态核实，不仅为填写 merge SHA 再开记录 PR。完成软件证据后提交逐项验收建议，实际验收须有验收主体确认。
+- 下一步：在最新需求记录/校验和独立审阅准备完成后创建 M3 功能 PR；核对精确 head 的 CI、评审和仓库保护，通过后自动合并。合并后提交逐项验收建议并保留真实标定、真实标签准确率和跨平台缺口；MAEF VALID、CI 成功或任务 DONE 都不等于正式产品验收。无需为填写 merge SHA 单独开状态 PR。
 
 ## 历史初始化授权（2026-12-04）
 
