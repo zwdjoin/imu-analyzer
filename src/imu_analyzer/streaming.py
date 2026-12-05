@@ -498,6 +498,8 @@ def capture_stream(
                 if provider.source_kind == "unspecified" and provider.source.startswith("tcp://")
                 else "IIO device path does not independently verify physical source"
                 if provider.source_kind == "unspecified" and provider.source.startswith("iio:")
+                else "sysfs raw paths do not independently verify physical source"
+                if provider.source_kind == "unspecified" and provider.source.startswith("sysfs-iio:")
                 else None
             ),
             source_declaration=source_declaration,
