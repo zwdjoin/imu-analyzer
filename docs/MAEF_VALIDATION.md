@@ -27,3 +27,9 @@ MAEF 回放与 GUI 文件流程任务已 DONE。core 任务的 fencing token 过
 - squash merge `ab5e55aede9d4501e85e97de51105851f440e832` 后，主线 push CI run `47475054336` 在相同 SHA 上的 Python 3.11/3.12 lint、核心/CLI 与 Qt GUI 检查全部通过；API jobs 证据归档于 `quality/evidence/m1-review-main-ci-ab5e55a.json`。`gh run watch` 曾因仓库现有 actions Node.js 20 弃用注解返回 3，但两个 job 实际结论均为 SUCCESS。
 - MAEF progress 更新至 revision 12；新增 `M1-PLATFORM-ACCEPTANCE` 并置 BLOCKED，明确缺 Windows/macOS 桌面目标环境。历史 stale 测试仍保留原状态，`M1-SIGNAL-CORE` 因 0.1.0 VERIFYING 租约恢复限制仍 VERIFYING；没有将该账本状态等同正式 M1 验收。
 - MAEF 通用生命周期缺陷的最小复现已保存至 `quality/evidence/maef-verify-expiry-reproduction.txt`，已反馈上游 issue #46：`https://github.com/zwdjoin/maef/issues/46`；没有更改框架源码。未发现 token 用量遥测。当前会话事件窗口约 20 分钟（03:28–03:48 UTC）；这不是净主动工时。未完成 Windows/macOS 桌面和原生对话框验收，不宣布 M1 整体验收完成。M2+ 未启动。
+
+## 独立验收核对与上游反馈（2026-12-05）
+- GitHub 证据基线 `fbaa8e57cfacd80c95123af35f5ae1937eb7ae96`，PR #3/#4 已合并，main CI run 47475424267 双版本成功，无开放 PR。项目报告 19 项全量、3 项定向、Ruff、Linux 桌面冒烟通过；本次为远端证据核对，未重跑。独立技术评审有项目记录/PR 评论引用，正式 GitHub Review 列表为空，不冒称账户批准。
+- revision 12：回放、GUI 文件流、评审修复 DONE；core VERIFYING；平台 BLOCKED。用户明确延期 Windows/macOS 验收，当前阶段不等待；账本保留原始 BLOCKED 事实，未运行 CLI 或强制改状态。后续有环境时恢复平台验收。宿主 Skill 自动加载仍 UNKNOWN；Token 无遥测；约 20–22 分钟为报告的事件窗口而非净工时。
+- MAEF main `5abd39e04d87739d3448189e8b72b8b802c9d4be` 相对本轮使用的 878b505 仅需求文档变化。上游 [#46](https://github.com/zwdjoin/maef/issues/46) 与 [#48](https://github.com/zwdjoin/maef/issues/48) 均开放、P0、待实施授权，已追加本项目实际证据。#46 为任务租约恢复缺口；#48 为交接当前摘要滞后与重复合并记录开销。checkpoint 指向历史有效提交本身不是缺陷，须结合实时主线核对。未修改框架或重新复现。
+- 本次验证表明真实研发、独立评审、集成、跨会话记录恢复和缺陷反馈具备实际证据；完整自动状态闭环、宿主自动加载、跨宿主未完成任务接管及跨平台验收仍未证明。M2 未获实施授权。

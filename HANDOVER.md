@@ -2,7 +2,13 @@
 
 2026-12-04 用户明确授权：保持公开仓库、只提交通用技术资料；自主持续研发 M1；可完善 M1 需求/设计并自动开发、测试、评审、修复和集成；普通功能 PR 通过质量门禁后可自动合并。不得实施 M2+、修改 MAEF 框架源码、绕过仓库保护或暴露敏感资料。
 
-## 当前状态
+## 当前状态（最新核对，2026-12-05）
+
+- 当前阶段验收决定及证据见 `docs/MVP_ACCEPTANCE.md`、`docs/MAEF_VALIDATION.md` 最新章节。核对基线 `fbaa8e57cfacd80c95123af35f5ae1937eb7ae96`，PR #3/#4 已合入，双版本主线 CI 成功；后续以 GitHub 实时 main/PR 为准，不把此 SHA 当永久当前值。
+- 用户延期 Windows/macOS 实机及原生对话框验收，当前 Linux 阶段不等待；全平台验收未完成。MAEF revision 12 中三个任务 DONE、core VERIFYING、平台 BLOCKED（延期保留原账本状态）；上游 #46/#48 已反馈，未修复。M2 未授权。
+- 新会话优先读取最新验收/验证记录、revision 12 最新快照及实时 GitHub 状态，按需恢复 PR #3/#4；不重复开发已集成功能，不为合并 SHA 单独再开记录 PR。
+
+## 历史交接快照（PR #1）
 
 - MAEF 0.1.0；Skill `maef:maef-native-development` 在当前会话显式加载。上游固定版本及环境证据见 `docs/MAEF_VALIDATION.md`。
 - `main` merge commit `0e1ca8966eec1bb93cc04e98f9636fe74645a4fa` 来自 PR #1 squash merge。PR head `9372fe05584af064520a8c50be55622094794c13` 与主线 tree 完全一致。
@@ -12,6 +18,6 @@
 - M1 尚未全部验收：Windows/macOS 真实桌面与原生文件对话框行为未验证。云端 headless CI 不能视作跨平台桌面验收。
 - 进度与测试证据见 `.maef/progress.json` revision 8、MAEF runtime 状态及 `quality/evidence/`。本地运行时数据库不替代版本控制进度快照。
 
-## 恢复与下一步
+## 历史恢复说明（PR #1，当前以最新章节为准）
 
 先运行 `maef progress recover --project . --remote --pr 1 --evidence-path .maef/progress.json --evidence-path quality/evidence`，确认 PR #1 的 merge SHA；读取 `AGENTS.md`、`CODEX_START.md`、`docs/`。M1 产品实现已在 main。下一步是 Windows/macOS 真实桌面与原生文件对话框验收；Linux 云环境不能替代这些平台。MAEF core 任务保持 VERIFYING，不能复用已过期 token，也不能修改 MAEF 源码来绕过状态机。
