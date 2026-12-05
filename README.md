@@ -107,6 +107,8 @@ For scan-decoder software testing only, `capture-iio-virtual` reads an explicitl
 
 The desktop **Start TCP capture** action asks for host, port, finite duration and a new CSV destination. Capture and disk writes run on a worker thread; **Stop capture** requests a clean stop after the current provider read. The plot displays up to ten seconds of the selected sensor using that sensor's original timestamps. Closing the window requests stop and waits for the current read timeout. The TCP source remains `unspecified`, and this action does not configure remote hardware.
 
+`capture-iio DEVICE LAYOUT OUTPUT` reads a caller-selected, preconfigured Linux IIO buffer using a JSON layout. It opens only the supplied buffer path read-only; channel enablement, ODR, range, bandwidth and FIFO settings must already be handled outside the application. `--request-config NAME=VALUE[:UNIT]` records requested values in the sidecar while effective values remain `unknown`. The source defaults to `unspecified`; this command never labels data measured. Supply `--duration` or `--max-batches`; `--unbounded` is explicit and warns about disk growth. No actual device was opened in software validation; tests use a temporary binary file.
+
 ## R&D references
 - [Architecture](docs/ARCHITECTURE.md)
 - [Signal analysis](docs/SIGNAL_ANALYSIS.md)

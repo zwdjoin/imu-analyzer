@@ -381,7 +381,7 @@
 - 验收标准：以实际设备/驱动验证数据、单位、时间戳、配置及错误；模拟/CSV provider 与硬件 provider 能并存。
 - 批准依据：2026-12-05 用户（项目验收主体）在当前 IMU 分析软件 ChatGPT 项目会话明确确认批准 M4 全阶段软件研发范围；历史候选采样率、量程、缓存长度等不自动定案。
 - 实施授权：用户 2026-12-05 独立授权 M4 软件设计、实现、模拟/fake provider、虚拟 IIO、TCP 回环、测试、评审和普通 PR 通过门禁后集成；真实设备连接、配置写入、采集、实车操作及实测验收须按实际环境另行授权。详见 HANDOVER.md。
-- 实现证据：PR #30 提供 `Provider` 生命周期协议、独立 ACC/GYRO/温度 `ProviderBatch`、requested/effective 配置及其状态、显式 gap（批次缺号不伪报样本数）、`RecordingAssembler` 与可读 IIO scan 解码器；当前功能分支增加 `capture-iio-virtual`，可将显式 scan fixture 经 `VirtualIioProvider` 解码并走现有 CSV/sidecar/capture-log 路径，来源为 simulated、effective hardware configuration 保持 unknown。IIO scan 中 ACC/GYRO 三轴单位须一致，解码输出沿用通道显式声明的单位，不隐式转换；temperature channel 必须已转换并声明为 `degC`，不将 K/°F 数值误当摄氏。PR #31 增加有界 newline-delimited JSON TCP provider 和 `capture-tcp` 连续拉取工作流；网络来源保持 `unspecified`，不发送配置写命令。TCP 批次及温度/ACC/GYRO 独立时钟、单位和 gap 进入现有 CSV/JSON sidecar 与逐批 JSONL capture log；虚拟 IIO 不发现设备、不打开硬件、不写 sysfs。Linux `/dev/iio:device*` 实际设备适配及真实硬件接入仍缺。
+- 实现证据：PR #30 提供 `Provider` 生命周期协议、独立 ACC/GYRO/温度 `ProviderBatch`、requested/effective 配置及其状态、显式 gap（批次缺号不伪报样本数）、`RecordingAssembler` 与可读 IIO scan 解码器；当前 feature PR 包含 `capture-iio-virtual` 软件 fixture 路径，以及 `capture-iio DEVICE LAYOUT OUTPUT` 显式只读设备 buffer 适配。该适配不发现设备、不读取/写入 sysfs 或更改 buffer 状态；调用方提供 layout，read-only 打开指定 path，并要求 buffer 已由外部预先启用。requested 配置随录制保留，effective 保持 unknown；设备路径来源固定为 unspecified，provider 不能自行声明 simulated/measured。虚拟 IIO fixture 来源为 simulated。ACC/GYRO 三轴单位须一致；temperature channel 必须已转换并声明为 `degC`，不将 K/°F 误当摄氏。目标设备驱动、ABI/layout、配置、真实来源、ODR及物理采样仍未验证。
 - 集成证据：provider 核心由 PR #30（merge `d85e50d92d8e7ede5734658bb16cf32e7e41cd00`）集成；TCP/连续录制切片由 PR #31 集成。
 - 测试证据：`tests/test_providers.py` 覆盖独立时钟、IIO binary scan 物理缩放、配置 unknown、gap、批次元数据、CSV 往返及错误拒绝；`tests/test_event_capture.py` 覆盖虚拟 IIO CLI 至 CSV/来源分类纵切片。`tests/test_tcp_provider.py` 与 `tests/test_streaming.py` 用本地 loopback 覆盖协议解析、重连/gap、超时、CLI、增量写盘、来源分类、温度/时钟追溯与中断文件；只属于软件验证，不构成设备或网络部署验收。
 - 验收证据：无；模拟器不能替代实采。
@@ -426,7 +426,7 @@
 - 验收标准：记录配置值与实际输出频响/时钟；超 Nyquist/带宽的分析显式裁剪；高冲击和正常范围安全分开实验。
 - 批准依据：2026-12-05 用户（项目验收主体）在当前 IMU 分析软件 ChatGPT 项目会话明确确认批准 M4 全阶段软件研发范围；历史候选采样率、量程、缓存长度等不自动定案。
 - 实施授权：用户 2026-12-05 独立授权 M4 软件设计、实现、模拟/fake provider、虚拟 IIO、TCP 回环、测试、评审和普通 PR 通过门禁后集成；真实设备连接、配置写入、采集、实车操作及实测验收须按实际环境另行授权。详见 HANDOVER.md。
-- 实现证据：M1 可保留时间戳和通用元数据，无硬件配置控制。
+- 实现证据：provider 配置合同区分 requested/effective/status；`capture-iio --request-config NAME=VALUE[:UNIT]`只记录请求，不写硬件，IIO provider 对有效值统一保留 unknown。实际 ODR/scale/bandwidth/FIFO、输出频响与 Nyquist/带宽裁剪行为仍需目标型号/驱动实测，未宣称完成配置验证。
 - 集成证据：无。
 - 测试证据：无实测设备证据。
 - 验收证据：无。

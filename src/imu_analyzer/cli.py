@@ -74,6 +74,22 @@ def _parser() -> argparse.ArgumentParser:
     capture_iio_virtual.add_argument("--max-batches", type=int)
     capture_iio_virtual.add_argument("--frames-per-batch", type=int, default=64)
 
+    capture_iio = commands.add_parser(
+        "capture-iio", help="read a selected preconfigured Linux IIO buffer; never writes device settings"
+    )
+    capture_iio.add_argument("device", type=Path, help="explicit read-only IIO buffer path, e.g. /dev/iio:device0")
+    capture_iio.add_argument("layout", type=Path, help="explicit JSON scan layout; no sysfs auto-discovery")
+    capture_iio.add_argument("output", type=Path, help="new CSV output path; existing files are not overwritten")
+    capture_iio.add_argument("--duration", type=float, help="stop after this many seconds")
+    capture_iio.add_argument("--max-batches", type=int, help="stop after this many batches")
+    capture_iio.add_argument("--unbounded", action="store_true", help="explicitly permit open-ended disk growth")
+    capture_iio.add_argument("--read-timeout", type=float, default=1.0)
+    capture_iio.add_argument("--frames-per-batch", type=int, default=64)
+    capture_iio.add_argument(
+        "--request-config", action="append", default=[],
+        help="record a requested value without writing it, as NAME=VALUE[:UNIT]; effective remains unknown",
+    )
+
     fit_calibration = commands.add_parser(
         "fit-calibration", help="fit a 3-axis affine calibration from known pose vectors"
     )
@@ -308,6 +324,63 @@ def run(arguments: Sequence[str] | None = None) -> int:
                 "angular_velocity_samples": result.angular_velocity_samples,
                 "temperature_samples": result.temperature_samples,
                 "gaps": result.gap_count, "source_kind": "simulated",
+            }, ensure_ascii=False))
+            return 0
+
+        if args.command == "capture-iio":
+            from .providers import IioDeviceProvider, load_iio_scan_layout
+            from .providers.core import CaptureConfiguration, ConfigurationSetting
+            from .streaming import capture_stream
+
+            if args.duration is None and args.max_batches is None and not args.unbounded:
+                raise ValueError("set --duration or --max-batches; pass --unbounded to opt into open-ended disk use")
+            if args.unbounded and (args.duration is not None or args.max_batches is not None):
+                raise ValueError("--unbounded cannot be combined with --duration or --max-batches")
+            if args.unbounded:
+                print(
+                    "imu-analyzer: open-ended IIO capture can grow until storage is exhausted; press Ctrl-C to stop",
+                    file=sys.stderr,
+                )
+            settings = []
+            for item in args.request_config:
+                name, separator, raw_value = item.partition("=")
+                value_text, unit_separator, unit = raw_value.partition(":")
+                if not separator or not name.strip() or not value_text.strip():
+                    raise ValueError("--request-config must use NAME=VALUE[:UNIT]")
+                try:
+                    numeric = float(value_text)
+                    value = int(numeric) if numeric.is_integer() else numeric
+                except ValueError:
+                    value = value_text
+                settings.append(ConfigurationSetting(
+                    name.strip(), value, None, unit if unit_separator else None, "unknown"
+                ))
+            requested = CaptureConfiguration(tuple(settings))
+            layout = load_iio_scan_layout(args.layout)
+            provider = IioDeviceProvider(
+                args.device, layout,
+                frames_per_batch=args.frames_per_batch, read_timeout_s=args.read_timeout,
+            )
+            stop_event = threading.Event()
+            previous_sigint = None
+            if threading.current_thread() is threading.main_thread():
+                previous_sigint = signal.getsignal(signal.SIGINT)
+                signal.signal(signal.SIGINT, lambda _signum, _frame: stop_event.set())
+            try:
+                result = capture_stream(
+                    provider, args.output, requested=requested, duration_s=args.duration,
+                    max_batches=args.max_batches, stop_event=stop_event,
+                )
+            finally:
+                if previous_sigint is not None:
+                    signal.signal(signal.SIGINT, previous_sigint)
+            print(json.dumps({
+                "output": str(result.output), "batches": result.batch_count,
+                "acceleration_samples": result.acceleration_samples,
+                "angular_velocity_samples": result.angular_velocity_samples,
+                "temperature_samples": result.temperature_samples,
+                "gaps": result.gap_count, "source_kind": provider.source_kind,
+                "configuration_status": "effective values unknown; no hardware settings were written",
             }, ensure_ascii=False))
             return 0
 
