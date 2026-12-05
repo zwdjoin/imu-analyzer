@@ -1,6 +1,6 @@
 # M3 event analysis local evidence
 
-Recorded 2026-12-05 on branch `feat/m3-event-baseline`; implementation commit is recorded in the MAEF revision 34 snapshot and live PR head.
+Recorded 2026-12-05 on branch `feat/m3-event-baseline`, implementation commit `7aa7594b3180977bad75e361b3e158d85ed3188a`.
 
 ## Environment and results
 
