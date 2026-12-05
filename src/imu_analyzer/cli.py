@@ -59,6 +59,11 @@ def _parser() -> argparse.ArgumentParser:
         type=float,
         help="explicit constant recording temperature in Celsius for calibrations with thermal bias correction",
     )
+    analyze.add_argument(
+        "--temperature-csv",
+        type=Path,
+        help="explicit temperature series CSV with time_s,temperature_c columns; interpolation never extrapolates",
+    )
     analyze.add_argument("--peak-prominence", type=float, default=0.0, help="minimum time-domain peak prominence")
     analyze.add_argument("--window", choices=("hann", "hamming", "blackman", "boxcar"), default="hann")
     analyze.add_argument("--nperseg", type=int, help="Welch/STFT segment length; default is min(256, samples)")
@@ -99,6 +104,7 @@ def run(arguments: Sequence[str] | None = None) -> int:
         )
         from .simulator import Scenario, simulate_csv
         from .spectral import calculate_spectral_analysis, parse_frequency_bands
+        from .temperature import load_temperature_csv
 
         if args.command == "simulate":
             samples = simulate_csv(
@@ -189,6 +195,8 @@ def run(arguments: Sequence[str] | None = None) -> int:
             print(json.dumps({"output": str(args.output), **to_json_data(payload)}, ensure_ascii=False, indent=2, allow_nan=False))
             return 0
 
+        if args.temperature_c is not None and args.temperature_csv is not None:
+            raise ValueError("--temperature-c and --temperature-csv are mutually exclusive")
         recording = load_csv(args.input)
         if args.start is not None and args.end is None:
             raise ValueError("--end is required when --start is supplied")
@@ -210,6 +218,10 @@ def run(arguments: Sequence[str] | None = None) -> int:
             for protected_path in (args.input, args.output, args.calibration):
                 if protected_path is not None and paths_refer_to_same_file(args.report, protected_path):
                     raise ValueError("--report must not overwrite the input, calibration, or --output file")
+        if args.temperature_csv is not None:
+            for protected_path in (args.input, args.output, args.calibration, args.report):
+                if protected_path is not None and paths_refer_to_same_file(args.temperature_csv, protected_path):
+                    raise ValueError("temperature CSV must not be overwritten by an input/output/report path")
         if args.output is not None:
             for protected_path in (args.input, args.calibration):
                 if protected_path is not None and paths_refer_to_same_file(args.output, protected_path):
@@ -233,6 +245,10 @@ def run(arguments: Sequence[str] | None = None) -> int:
             "angular_velocity": recording.angular_velocity,
         }
         analysis_sensors = dict(raw_sensors)
+        temperature_series = (
+            load_temperature_csv(args.temperature_csv) if args.temperature_csv is not None else None
+        )
+        temperature_applied_to: list[str] = []
         dynamic_acceleration = None
         calibration_info = None
         bundle = None
@@ -244,12 +260,29 @@ def run(arguments: Sequence[str] | None = None) -> int:
             )
             if args.temperature_c is not None and not has_temperature_model:
                 raise ValueError("--temperature-c requires a calibration bundle with a temperature model")
+            if temperature_series is not None and not has_temperature_model:
+                raise ValueError("--temperature-csv requires a calibration bundle with a temperature model")
+            if temperature_series is not None:
+                temperature_applied_to = [
+                    name
+                    for name, calibration in (
+                        ("acceleration", bundle.acceleration),
+                        ("angular_velocity", bundle.angular_velocity),
+                    )
+                    if calibration is not None and calibration.temperature_coefficient is not None
+                ]
             if bundle.acceleration is not None:
                 analysis_sensors["acceleration"] = calibrate_sensor(
                     analysis_sensors["acceleration"], bundle.acceleration,
                     temperature_c=(
                         args.temperature_c
                         if bundle.acceleration.temperature_coefficient is not None
+                        else None
+                    ),
+                    temperatures_c=(
+                        temperature_series.interpolate(raw_sensors["acceleration"])
+                        if temperature_series is not None
+                        and bundle.acceleration.temperature_coefficient is not None
                         else None
                     ),
                 )
@@ -259,6 +292,12 @@ def run(arguments: Sequence[str] | None = None) -> int:
                     temperature_c=(
                         args.temperature_c
                         if bundle.angular_velocity.temperature_coefficient is not None
+                        else None
+                    ),
+                    temperatures_c=(
+                        temperature_series.interpolate(raw_sensors["angular_velocity"])
+                        if temperature_series is not None
+                        and bundle.angular_velocity.temperature_coefficient is not None
                         else None
                     ),
                 )
@@ -283,7 +322,7 @@ def run(arguments: Sequence[str] | None = None) -> int:
                     else None
                 ),
             })
-        elif args.temperature_c is not None:
+        elif args.temperature_c is not None or temperature_series is not None:
             raise ValueError("--temperature-c requires --calibration")
         resampling: dict[str, dict[str, float | bool | None]] = {}
         if args.resample_rate is not None:
@@ -347,6 +386,21 @@ def run(arguments: Sequence[str] | None = None) -> int:
             "resampling": resampling,
             "calibration": calibration_info,
             "temperature_c": args.temperature_c,
+            "temperature_series": (
+                {
+                    "source": temperature_series.source,
+                    "sha256": temperature_series.sha256,
+                    "sample_count": int(temperature_series.timestamps_s.size),
+                    "time_range_s": [
+                        float(temperature_series.timestamps_s[0]),
+                        float(temperature_series.timestamps_s[-1]),
+                    ],
+                    "alignment": "linear interpolation at each sensor timestamp; no extrapolation",
+                    "applied_to": temperature_applied_to,
+                }
+                if temperature_series is not None
+                else None
+            ),
             "filter": filter_parameters,
             "source_sampling": {
                 name: {

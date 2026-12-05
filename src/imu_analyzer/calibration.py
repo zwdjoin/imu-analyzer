@@ -355,24 +355,41 @@ def load_calibration_bundle(path: str | Path) -> CalibrationBundle:
 
 
 def calibrate_sensor(
-    sensor: SensorAxis, calibration: Calibration, *, temperature_c: float | None = None
+    sensor: SensorAxis,
+    calibration: Calibration,
+    *,
+    temperature_c: float | None = None,
+    temperatures_c: npt.ArrayLike | None = None,
 ) -> SensorAxis:
     """Subtract explicit bias and transform all samples without mutating the source."""
     if calibration.input_unit is not None and sensor.unit != calibration.input_unit:
         raise ValueError(
             f"calibration expects {calibration.input_unit} input, sensor has {sensor.unit}"
         )
+    if temperature_c is not None and temperatures_c is not None:
+        raise ValueError("provide either temperature_c or temperatures_c, not both")
     if calibration.temperature_coefficient is not None:
-        if temperature_c is None:
-            raise ValueError("calibration requires an explicit finite temperature_c")
-        try:
-            temperature_value = float(temperature_c)
-        except (TypeError, ValueError) as exc:
-            raise ValueError("calibration requires an explicit finite temperature_c") from exc
-        if not np.isfinite(temperature_value):
-            raise ValueError("calibration requires an explicit finite temperature_c")
-        temperature_delta = temperature_value - float(calibration.reference_temperature_c)
-    elif temperature_c is not None:
+        if temperature_c is None and temperatures_c is None:
+            raise ValueError("calibration requires an explicit finite temperature_c or temperatures_c series")
+        if temperatures_c is not None:
+            temperature_values = np.asarray(temperatures_c, dtype=np.float64)
+            if temperature_values.shape != sensor.timestamps_s.shape or not np.isfinite(temperature_values).all():
+                raise ValueError("temperatures_c must contain one finite value per sensor sample")
+            temperature_delta = temperature_values - float(calibration.reference_temperature_c)
+        else:
+            try:
+                temperature_value = float(temperature_c)
+            except (TypeError, ValueError) as exc:
+                raise ValueError("calibration requires an explicit finite temperature_c") from exc
+            if not np.isfinite(temperature_value):
+                raise ValueError("calibration requires an explicit finite temperature_c")
+            temperature_delta = temperature_value - float(calibration.reference_temperature_c)
+    elif temperature_c is not None or temperatures_c is not None:
+        if temperatures_c is not None:
+            temperature_values = np.asarray(temperatures_c, dtype=np.float64)
+            if temperature_values.shape != sensor.timestamps_s.shape or not np.isfinite(temperature_values).all():
+                raise ValueError("temperatures_c must contain one finite value per sensor sample")
+            raise ValueError("calibration has no temperature compensation model")
         try:
             temperature_value = float(temperature_c)
         except (TypeError, ValueError) as exc:
@@ -383,11 +400,14 @@ def calibrate_sensor(
     else:
         temperature_delta = 0.0
     values = np.column_stack((sensor.x, sensor.y, sensor.z))
-    corrected = values - calibration.bias - temperature_delta * (
+    coefficient = (
         calibration.temperature_coefficient
         if calibration.temperature_coefficient is not None
         else 0.0
     )
+    if isinstance(temperature_delta, np.ndarray):
+        temperature_delta = temperature_delta[:, None]
+    corrected = values - calibration.bias - temperature_delta * coefficient
     calibrated = corrected @ calibration.transform.T
     return SensorAxis(
         sensor.timestamps_s,
