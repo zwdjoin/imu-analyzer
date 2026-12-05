@@ -91,6 +91,9 @@ class MainWindow(QMainWindow):
         self.resample_rate_input = QLineEdit()
         self.resample_rate_input.setMaximumWidth(90)
         self.resample_rate_input.setPlaceholderText("optional Hz")
+        self.temperature_input = QLineEdit()
+        self.temperature_input.setMaximumWidth(80)
+        self.temperature_input.setPlaceholderText("optional °C")
         self.window_selector = QComboBox()
         self.window_selector.addItems(["hann", "hamming", "blackman", "boxcar"])
         self.segment_length = QSpinBox()
@@ -123,6 +126,8 @@ class MainWindow(QMainWindow):
         analysis_controls.addWidget(self.cutoff_input)
         analysis_controls.addWidget(QLabel("Resample Hz"))
         analysis_controls.addWidget(self.resample_rate_input)
+        analysis_controls.addWidget(QLabel("Sensor °C"))
+        analysis_controls.addWidget(self.temperature_input)
         analysis_controls.addWidget(QLabel("Window"))
         analysis_controls.addWidget(self.window_selector)
         analysis_controls.addWidget(QLabel("Segment"))
@@ -243,6 +248,7 @@ class MainWindow(QMainWindow):
         self.segment_length.valueChanged.connect(self._invalidate_analysis)
         self.cutoff_input.editingFinished.connect(self._invalidate_analysis)
         self.resample_rate_input.editingFinished.connect(self._invalidate_analysis)
+        self.temperature_input.editingFinished.connect(self._invalidate_analysis)
         self.bands_input.editingFinished.connect(self._invalidate_analysis)
         if recording is not None:
             self.set_recording(recording)
@@ -454,22 +460,34 @@ class MainWindow(QMainWindow):
         calibration_reference = None
         resampling_info: dict[str, float | bool | None] | None = None
         try:
+            temperature_text = self.temperature_input.text().strip()
+            temperature_c = float(temperature_text) if temperature_text else None
             bundle = self.calibration_bundle
             if bundle is not None:
                 sensor_calibration = (
                     bundle.acceleration if sensor_name == "acceleration" else bundle.angular_velocity
                 )
                 if sensor_calibration is not None:
-                    analysis_sensor = calibrate_sensor(analysis_sensor, sensor_calibration)
+                    analysis_sensor = calibrate_sensor(
+                        analysis_sensor, sensor_calibration, temperature_c=temperature_c
+                    )
                     analysis_component = "calibrated"
                     calibration_reference = sensor_calibration.reference
-                if sensor_name == "acceleration" and bundle.static_acceleration_reference is not None:
-                    components = separate_dynamic_component(
-                        analysis_sensor,
-                        static_reference=bundle.static_acceleration_reference,
-                    )
-                    analysis_sensor = components.dynamic
-                    analysis_component = "explicit_dynamic"
+                elif temperature_c is not None:
+                    raise ValueError("selected sensor has no calibration entry for temperature compensation")
+            elif temperature_c is not None:
+                raise ValueError("provide a calibration bundle before entering Sensor °C")
+            if (
+                bundle is not None
+                and sensor_name == "acceleration"
+                and bundle.static_acceleration_reference is not None
+            ):
+                components = separate_dynamic_component(
+                    analysis_sensor,
+                    static_reference=bundle.static_acceleration_reference,
+                )
+                analysis_sensor = components.dynamic
+                analysis_component = "explicit_dynamic"
             rate_text = self.resample_rate_input.text().strip()
             if rate_text:
                 # Preserve the requested processing order: explicit calibration and
@@ -593,6 +611,7 @@ class MainWindow(QMainWindow):
                     "calibration": calibration_bundle_data(bundle),
                     "calibration_source": bundle.source if bundle is not None else None,
                     "calibration_reference": calibration_reference,
+                    "temperature_c": temperature_c,
                     "static_acceleration_reference": (
                         bundle.static_acceleration_reference.tolist()
                         if bundle is not None and bundle.static_acceleration_reference is not None

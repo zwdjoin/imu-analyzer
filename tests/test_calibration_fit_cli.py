@@ -54,6 +54,96 @@ def test_cli_fits_multi_pose_calibration_to_loadable_bundle(tmp_path, capsys):
     )
 
 
+def test_cli_fits_and_applies_explicit_temperature_bias_model(tmp_path, capsys):
+    expected_one_temperature = 9.80665 * np.vstack((np.eye(3), -np.eye(3)))
+    expected = np.vstack((expected_one_temperature, expected_one_temperature))
+    temperatures = np.repeat([10.0, 30.0], 6)
+    reference_temperature = 20.0
+    bias = np.array([0.12, -0.2, 0.4])
+    coefficient = np.array([0.003, -0.001, 0.002])
+    measured = expected + bias + (temperatures - reference_temperature)[:, None] * coefficient
+    pose_path = tmp_path / "thermal-poses.json"
+    calibration_path = tmp_path / "thermal-calibration.json"
+    pose_path.write_text(
+        json.dumps(
+            {
+                "sensor": "acceleration",
+                "input_unit": "counts",
+                "unit": "m/s^2",
+                "reference": "six-face temperatures at 10 and 30 C",
+                "measured_means": measured.tolist(),
+                "expected_vectors": expected.tolist(),
+                "temperatures_c": temperatures.tolist(),
+                "reference_temperature_c": reference_temperature,
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    assert run(["fit-calibration", str(pose_path), str(calibration_path)]) == 0
+    capsys.readouterr()
+    bundle = load_calibration_bundle(calibration_path)
+    calibration = bundle.acceleration
+    assert calibration.temperature_coefficient is not None
+    np.testing.assert_allclose(calibration.temperature_coefficient, coefficient, atol=1e-12)
+    assert bundle.fit_diagnostics["method"] == "affine_least_squares_known_pose_vectors_thermal_v1"
+    assert bundle.fit_diagnostics["reference_temperature_c"] == reference_temperature
+
+    sensor = SensorAxis([0, 0.1], measured[:2, 0], measured[:2, 1], measured[:2, 2], "counts")
+    calibrated = calibrate_sensor(sensor, calibration, temperature_c=10.0)
+    np.testing.assert_allclose(
+        np.column_stack((calibrated.x, calibrated.y, calibrated.z)), expected[:2], atol=1e-12
+    )
+    with pytest.raises(ValueError, match="requires an explicit finite temperature"):
+        calibrate_sensor(sensor, calibration)
+    with pytest.raises(ValueError, match="finite"):
+        calibrate_sensor(sensor, calibration, temperature_c=float("nan"))
+
+    times = np.arange(6, dtype=float) / 10.0
+    recording = ImuRecording(
+        SensorAxis(times, *(expected[:6] + bias).T, "counts"),
+        SensorAxis(times, np.zeros(6), np.zeros(6), np.zeros(6), "deg/s"),
+        "thermal fixture",
+    )
+    recording_path = tmp_path / "thermal-recording.csv"
+    save_csv(recording_path, recording)
+    assert run(
+        ["analyze", str(recording_path), "--features", "--calibration", str(calibration_path)]
+    ) == 2
+    assert "requires an explicit finite temperature_c" in capsys.readouterr().err
+
+    assert run(
+        [
+            "analyze", str(recording_path), "--features", "--calibration", str(calibration_path),
+            "--temperature-c", str(reference_temperature),
+        ]
+    ) == 0
+    output = json.loads(capsys.readouterr().out)
+    assert output["analysis_parameters"]["temperature_c"] == reference_temperature
+    np.testing.assert_allclose(
+        np.column_stack(
+            [output["waveforms"]["acceleration"]["analysis"]["channels"][axis] for axis in "xyz"]
+        ),
+        expected[:6],
+        atol=1e-12,
+    )
+
+    bundle_data = json.loads(calibration_path.read_text(encoding="utf-8"))
+    valid_bundle_data = json.loads(json.dumps(bundle_data))
+    bundle_data["fit_diagnostics"]["temperature_coefficient"][0] += 0.1
+    calibration_path.write_text(json.dumps(bundle_data), encoding="utf-8")
+    with pytest.raises(ValueError, match="temperature_coefficient disagrees"):
+        load_calibration_bundle(calibration_path)
+
+    valid_bundle_data["fit_diagnostics"]["pose_count"] = 4
+    valid_bundle_data["fit_diagnostics"]["residual_vectors"] = [[0, 0, 0]] * 4
+    valid_bundle_data["fit_diagnostics"]["residual_rms"] = 0
+    valid_bundle_data["fit_diagnostics"]["maximum_residual"] = 0
+    calibration_path.write_text(json.dumps(valid_bundle_data), encoding="utf-8")
+    with pytest.raises(ValueError, match="pose_count must be an integer of at least 5"):
+        load_calibration_bundle(calibration_path)
+
+
 def test_cli_fit_calibration_rejects_coplanar_poses_and_input_overwrite(tmp_path, capsys):
     pose_path = tmp_path / "bad-poses.json"
     pose_path.write_text(

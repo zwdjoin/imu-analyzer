@@ -21,6 +21,8 @@ class Calibration:
     reference: str
     output_unit: str | None = None
     input_unit: str | None = None
+    temperature_coefficient: FloatArray | None = None
+    reference_temperature_c: float | None = None
 
     def __post_init__(self) -> None:
         bias = np.array(self.bias, dtype=np.float64, copy=True)
@@ -37,10 +39,28 @@ class Calibration:
         for name, unit in (("output_unit", self.output_unit), ("input_unit", self.input_unit)):
             if unit is not None and (not isinstance(unit, str) or not unit.strip()):
                 raise ValueError(f"{name} must be a non-empty string when supplied")
+        coefficient = self.temperature_coefficient
+        reference_temperature = self.reference_temperature_c
+        if (coefficient is None) != (reference_temperature is None):
+            raise ValueError("temperature_coefficient and reference_temperature_c must be provided together")
+        if coefficient is not None:
+            coefficient = np.array(coefficient, dtype=np.float64, copy=True)
+            if coefficient.shape != (3,) or not np.isfinite(coefficient).all():
+                raise ValueError("temperature_coefficient must contain three finite values")
+            try:
+                reference_temperature = float(reference_temperature)
+            except (TypeError, ValueError) as exc:
+                raise ValueError("reference_temperature_c must be finite") from exc
+            if not np.isfinite(reference_temperature):
+                raise ValueError("reference_temperature_c must be finite")
+            coefficient.setflags(write=False)
         bias.setflags(write=False)
         transform.setflags(write=False)
         object.__setattr__(self, "bias", bias)
         object.__setattr__(self, "transform", transform)
+        object.__setattr__(self, "temperature_coefficient", coefficient)
+        if reference_temperature is not None:
+            object.__setattr__(self, "reference_temperature_c", reference_temperature)
 
 
 @dataclass(frozen=True, slots=True)
@@ -90,13 +110,16 @@ def fit_calibration(
     reference: str,
     input_unit: str | None = None,
     output_unit: str | None = None,
+    temperatures_c: npt.ArrayLike | None = None,
+    reference_temperature_c: float | None = None,
 ) -> CalibrationFitResult:
     """Fit bias and a 3x3 affine transform to at least four known 3-D poses.
 
     The design matrix must span all three input axes plus an intercept. This
     rejects coplanar/duplicate poses that cannot determine a complete transform.
-    The supplied expected vectors and unit/reference are caller-owned; the fit
-    does not infer gravity, range, orientation, or temperature behavior.
+    When per-pose temperatures are supplied, a linear sensor-input bias
+    coefficient is fitted around the explicit reference temperature. The caller
+    supplies all pose vectors, temperatures, units and reference semantics.
     """
     measured = np.asarray(measured_means, dtype=np.float64)
     expected = np.asarray(expected_vectors, dtype=np.float64)
@@ -109,17 +132,43 @@ def fit_calibration(
     if not np.isfinite(measured).all() or not np.isfinite(expected).all():
         raise ValueError("pose means and expected vectors must be finite")
 
-    design = np.column_stack((measured, np.ones(measured.shape[0], dtype=np.float64)))
+    thermal = temperatures_c is not None or reference_temperature_c is not None
+    if thermal:
+        if temperatures_c is None or reference_temperature_c is None:
+            raise ValueError("temperatures_c and reference_temperature_c must be provided together")
+        temperatures = np.asarray(temperatures_c, dtype=np.float64)
+        if temperatures.shape != (measured.shape[0],) or not np.isfinite(temperatures).all():
+            raise ValueError("temperatures_c must contain one finite temperature per pose")
+        try:
+            reference_temperature_c = float(reference_temperature_c)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("reference_temperature_c must be finite") from exc
+        if not np.isfinite(reference_temperature_c):
+            raise ValueError("reference_temperature_c must be finite")
+        temperature_delta = temperatures - reference_temperature_c
+        design = np.column_stack((measured, temperature_delta, np.ones(measured.shape[0])))
+        required_rank = 5
+        if measured.shape[0] < required_rank:
+            raise ValueError("temperature fit requires at least five pose/temperature samples")
+    else:
+        temperature_delta = None
+        design = np.column_stack((measured, np.ones(measured.shape[0], dtype=np.float64)))
+        required_rank = 4
     condition_number = float(np.linalg.cond(design))
-    if np.linalg.matrix_rank(design) < 4:
+    if np.linalg.matrix_rank(design) < required_rank:
+        if thermal:
+            raise ValueError("pose and temperature inputs must identify three axes, temperature drift, and an intercept")
         raise ValueError("pose vectors must span three axes and an intercept; collect non-coplanar poses")
     if not np.isfinite(condition_number) or condition_number > 1e8:
         raise ValueError("pose design matrix is ill-conditioned; collect better distributed poses")
     coefficients, _, _, _ = np.linalg.lstsq(design, expected, rcond=None)
     transform_transpose = coefficients[:3, :]
-    intercept = coefficients[3, :]
+    intercept = coefficients[-1, :]
     try:
         bias = np.linalg.solve(transform_transpose.T, -intercept)
+        temperature_coefficient = (
+            np.linalg.solve(transform_transpose.T, -coefficients[3, :]) if thermal else None
+        )
     except np.linalg.LinAlgError as exc:
         raise ValueError("pose fit did not produce an invertible transform") from exc
     calibration = Calibration(
@@ -128,10 +177,13 @@ def fit_calibration(
         reference,
         output_unit=output_unit,
         input_unit=input_unit,
+        temperature_coefficient=temperature_coefficient,
+        reference_temperature_c=reference_temperature_c if thermal else None,
     )
-    residuals = (
-        (measured - calibration.bias) @ calibration.transform.T
-    ) - expected
+    adjusted = measured - calibration.bias
+    if thermal and temperature_delta is not None:
+        adjusted = adjusted - temperature_delta[:, None] * calibration.temperature_coefficient
+    residuals = adjusted @ calibration.transform.T - expected
     return CalibrationFitResult(
         calibration=calibration,
         residuals=residuals,
@@ -147,7 +199,10 @@ def _calibration_from_mapping(value: Any, name: str) -> Calibration | None:
         return None
     if not isinstance(value, dict):
         raise TypeError(f"{name} calibration must be an object")
-    unknown = set(value) - {"bias", "transform", "reference", "unit", "input_unit"}
+    unknown = set(value) - {
+        "bias", "transform", "reference", "unit", "input_unit",
+        "temperature_coefficient", "reference_temperature_c",
+    }
     if unknown:
         raise ValueError(f"unknown {name} calibration fields: {', '.join(sorted(unknown))}")
     try:
@@ -157,6 +212,8 @@ def _calibration_from_mapping(value: Any, name: str) -> Calibration | None:
             value["reference"],
             output_unit=value.get("unit"),
             input_unit=value.get("input_unit"),
+            temperature_coefficient=value.get("temperature_coefficient"),
+            reference_temperature_c=value.get("reference_temperature_c"),
         )
     except KeyError as exc:
         raise ValueError(f"{name} calibration requires bias, transform, and reference") from exc
@@ -179,9 +236,16 @@ def _fit_diagnostics_from_mapping(value: Any) -> dict[str, Any] | None:
         "condition_number",
         "residual_vectors",
     }
-    if set(value) != fields:
+    thermal_fields = {"temperature_coefficient", "reference_temperature_c"}
+    if set(value) not in (fields, fields | thermal_fields):
         raise ValueError("fit_diagnostics fields do not match the supported calibration fit format")
-    if value["method"] != "affine_least_squares_known_pose_vectors_v1":
+    thermal = thermal_fields.issubset(value)
+    expected_method = (
+        "affine_least_squares_known_pose_vectors_thermal_v1"
+        if thermal
+        else "affine_least_squares_known_pose_vectors_v1"
+    )
+    if value["method"] != expected_method:
         raise ValueError("unsupported calibration fit method")
     if value["sensor"] not in {"acceleration", "angular_velocity"}:
         raise ValueError("fit_diagnostics sensor is invalid")
@@ -191,8 +255,11 @@ def _fit_diagnostics_from_mapping(value: Any) -> dict[str, Any] | None:
     ):
         raise ValueError("fit_diagnostics input_unit, unit, and reference must be non-empty strings")
     count = value["pose_count"]
-    if type(count) is not int or count < 4:
-        raise ValueError("fit_diagnostics pose_count must be an integer of at least four")
+    minimum_pose_count = 5 if thermal else 4
+    if type(count) is not int or count < minimum_pose_count:
+        raise ValueError(
+            f"fit_diagnostics pose_count must be an integer of at least {minimum_pose_count}"
+        )
     scalars = np.asarray(
         [value["residual_rms"], value["maximum_residual"], value["condition_number"]],
         dtype=np.float64,
@@ -208,12 +275,29 @@ def _fit_diagnostics_from_mapping(value: Any) -> dict[str, Any] | None:
         raise ValueError("fit_diagnostics residual_rms disagrees with residual_vectors")
     if not np.isclose(scalars[1], calculated_maximum, rtol=1e-7, atol=1e-12):
         raise ValueError("fit_diagnostics maximum_residual disagrees with residual_vectors")
+    if thermal:
+        thermal_coefficient = np.asarray(value["temperature_coefficient"], dtype=np.float64)
+        reference_temperature = np.asarray([value["reference_temperature_c"]], dtype=np.float64)
+        if (
+            thermal_coefficient.shape != (3,)
+            or not np.isfinite(thermal_coefficient).all()
+            or not np.isfinite(reference_temperature).all()
+        ):
+            raise ValueError("fit_diagnostics thermal calibration values must be finite")
     return {
         **value,
         "residual_rms": float(scalars[0]),
         "maximum_residual": float(scalars[1]),
         "condition_number": float(scalars[2]),
         "residual_vectors": residuals.tolist(),
+        **(
+            {
+                "temperature_coefficient": thermal_coefficient.tolist(),
+                "reference_temperature_c": float(reference_temperature[0]),
+            }
+            if thermal
+            else {}
+        ),
     }
 
 
@@ -252,6 +336,15 @@ def load_calibration_bundle(path: str | Path) -> CalibrationBundle:
             raise ValueError("fit_diagnostics input_unit disagrees with the calibration entry")
         if diagnostics["unit"] != calibration.output_unit:
             raise ValueError("fit_diagnostics unit disagrees with the calibration entry")
+        if "temperature_coefficient" in diagnostics:
+            if calibration.temperature_coefficient is None or not np.array_equal(
+                diagnostics["temperature_coefficient"], calibration.temperature_coefficient
+            ):
+                raise ValueError("fit_diagnostics temperature_coefficient disagrees with the calibration entry")
+            if diagnostics["reference_temperature_c"] != calibration.reference_temperature_c:
+                raise ValueError("fit_diagnostics reference_temperature_c disagrees with the calibration entry")
+        elif calibration.temperature_coefficient is not None:
+            raise ValueError("fit_diagnostics omits the calibration temperature model")
     return CalibrationBundle(
         acceleration,
         angular_velocity,
@@ -261,14 +354,41 @@ def load_calibration_bundle(path: str | Path) -> CalibrationBundle:
     )
 
 
-def calibrate_sensor(sensor: SensorAxis, calibration: Calibration) -> SensorAxis:
+def calibrate_sensor(
+    sensor: SensorAxis, calibration: Calibration, *, temperature_c: float | None = None
+) -> SensorAxis:
     """Subtract explicit bias and transform all samples without mutating the source."""
     if calibration.input_unit is not None and sensor.unit != calibration.input_unit:
         raise ValueError(
             f"calibration expects {calibration.input_unit} input, sensor has {sensor.unit}"
         )
+    if calibration.temperature_coefficient is not None:
+        if temperature_c is None:
+            raise ValueError("calibration requires an explicit finite temperature_c")
+        try:
+            temperature_value = float(temperature_c)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("calibration requires an explicit finite temperature_c") from exc
+        if not np.isfinite(temperature_value):
+            raise ValueError("calibration requires an explicit finite temperature_c")
+        temperature_delta = temperature_value - float(calibration.reference_temperature_c)
+    elif temperature_c is not None:
+        try:
+            temperature_value = float(temperature_c)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("temperature_c must be finite") from exc
+        if not np.isfinite(temperature_value):
+            raise ValueError("temperature_c must be finite")
+        raise ValueError("calibration has no temperature compensation model")
+    else:
+        temperature_delta = 0.0
     values = np.column_stack((sensor.x, sensor.y, sensor.z))
-    calibrated = (values - calibration.bias) @ calibration.transform.T
+    corrected = values - calibration.bias - temperature_delta * (
+        calibration.temperature_coefficient
+        if calibration.temperature_coefficient is not None
+        else 0.0
+    )
+    calibrated = corrected @ calibration.transform.T
     return SensorAxis(
         sensor.timestamps_s,
         calibrated[:, 0],

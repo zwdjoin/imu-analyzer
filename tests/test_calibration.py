@@ -106,6 +106,37 @@ def test_multi_pose_fit_recovers_bias_transform_and_residuals():
     np.testing.assert_allclose(fit.residuals, np.zeros((6, 3)), atol=1e-12)
 
 
+def test_temperature_multi_pose_fit_recovers_input_bias_drift():
+    expected_one_temperature = 9.80665 * np.vstack((np.eye(3), -np.eye(3)))
+    expected = np.vstack((expected_one_temperature, expected_one_temperature))
+    temperatures = np.repeat([10.0, 30.0], 6)
+    reference_temperature = 20.0
+    transform = np.array([[1.02, 0.01, 0.0], [-0.02, 0.98, 0.01], [0.0, 0.03, 1.01]])
+    bias = np.array([0.12, -0.2, 0.4])
+    temperature_coefficient = np.array([0.003, -0.001, 0.002])
+    measured = (
+        expected @ np.linalg.inv(transform.T)
+        + bias
+        + (temperatures - reference_temperature)[:, None] * temperature_coefficient
+    )
+
+    fit = fit_calibration(
+        measured,
+        expected,
+        reference="six-face multi-temperature fixture",
+        input_unit="counts",
+        output_unit="m/s^2",
+        temperatures_c=temperatures,
+        reference_temperature_c=reference_temperature,
+    )
+
+    np.testing.assert_allclose(fit.calibration.bias, bias, atol=1e-12)
+    np.testing.assert_allclose(fit.calibration.transform, transform, atol=1e-12)
+    np.testing.assert_allclose(fit.calibration.temperature_coefficient, temperature_coefficient, atol=1e-12)
+    assert fit.calibration.reference_temperature_c == reference_temperature
+    assert fit.residual_rms == pytest.approx(0, abs=1e-12)
+
+
 @pytest.mark.parametrize(
     "measured,expected",
     [
