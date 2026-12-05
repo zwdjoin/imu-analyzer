@@ -59,8 +59,8 @@ class IioChannel:
 class IioScanLayout:
     frame_size: int
     channels: tuple[IioChannel, ...]
-    acceleration_unit: str = "m/s^2"
-    angular_velocity_unit: str = "deg/s"
+    acceleration_unit: str | None = None
+    angular_velocity_unit: str | None = None
     temperature_clock: str = "iio_scan_timestamp"
 
     def __post_init__(self) -> None:
@@ -86,6 +86,22 @@ class IioScanLayout:
             present = group.intersection(roles)
             if present and present != group:
                 raise ValueError(f"IIO {prefix} channels must include x, y and z together")
+            if present:
+                units = {channel.unit for channel in self.channels if channel.role in group}
+                if len(units) != 1:
+                    raise ValueError(f"IIO {prefix} axis channels must declare one consistent unit")
+                channel_unit = units.pop()
+                field = "acceleration_unit" if prefix == "acc" else "angular_velocity_unit"
+                layout_unit = getattr(self, field)
+                if layout_unit is not None and layout_unit != channel_unit:
+                    raise ValueError(
+                        f"IIO {prefix} layout unit {layout_unit!r} differs from channel unit {channel_unit!r}"
+                    )
+                object.__setattr__(self, field, channel_unit)
+        if self.acceleration_unit is None:
+            object.__setattr__(self, "acceleration_unit", "m/s^2")
+        if self.angular_velocity_unit is None:
+            object.__setattr__(self, "angular_velocity_unit", "deg/s")
 
 
 class IioBufferProvider:

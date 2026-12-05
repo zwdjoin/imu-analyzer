@@ -146,6 +146,19 @@ def test_virtual_iio_decodes_scan_scaling_batches_and_keeps_config_unknown():
     provider.stop()
 
 
+def test_iio_layout_rejects_mixed_axis_units():
+    with pytest.raises(ValueError, match="one consistent unit"):
+        IioScanLayout(
+            frame_size=16,
+            channels=(
+                IioChannel("timestamp_ns", 0, "<q"),
+                IioChannel("acc_x", 8, "<h", 1.0, 0.0, "g"),
+                IioChannel("acc_y", 10, "<h", 1.0, 0.0, "m/s^2"),
+                IioChannel("acc_z", 12, "<h", 1.0, 0.0, "g"),
+            ),
+        )
+
+
 def test_virtual_iio_rejects_truncated_frames_and_nonmonotonic_clock():
     truncated = IioBufferProvider(io.BytesIO(b"\x00"), _virtual_layout())
     truncated.start(CaptureConfiguration())

@@ -156,11 +156,7 @@ def test_event_finalization_failure_does_not_mask_stream_failure(tmp_path, monke
 
 def test_capture_stream_writes_triggered_event_using_existing_csv_and_metadata(tmp_path):
     clock_values = iter([0.0, 0.25, 0.5, 0.75])
-    buffer = EventCaptureBuffer(
-        pre_seconds=0.25,
-        post_seconds=0.25,
-        clock=lambda: next(clock_values),
-    )
+    buffer = EventCaptureBuffer(pre_seconds=0.25, post_seconds=0.25)
     trigger = PeakThresholdTrigger(sensor="acceleration", threshold=1.0)
     recorder = EventTriggeredRecorder(
         buffer,
@@ -178,6 +174,7 @@ def test_capture_stream_writes_triggered_event_using_existing_csv_and_metadata(t
         tmp_path / "continuous.csv",
         max_batches=4,
         event_recorder=recorder,
+        receiver_clock=lambda: next(clock_values),
     )
     assert result.batch_count == 4
     assert len(recorder.saved) == 1
@@ -193,6 +190,38 @@ def test_capture_stream_writes_triggered_event_using_existing_csv_and_metadata(t
     assert event["batch_sequences"] == [0, 1, 2]
     assert event["window_basis"] == "receiver_monotonic_batch_arrival"
     assert not event["post_window_truncated"]
+
+
+def test_capture_stream_samples_receiver_time_before_incremental_disk_write(tmp_path, monkeypatch):
+    from imu_analyzer.streaming import StreamingCsvWriter
+
+    fake_time = [0.0]
+    observed = []
+    original_append = StreamingCsvWriter.append
+
+    def delayed_append(writer, batch):
+        original_append(writer, batch)
+        fake_time[0] += 5.0
+
+    monkeypatch.setattr(StreamingCsvWriter, "append", delayed_append)
+
+    class ObservedBuffer(EventCaptureBuffer):
+        def append(self, batch, *, received_monotonic_s=None):
+            observed.append(received_monotonic_s)
+            return super().append(batch, received_monotonic_s=received_monotonic_s)
+
+    recorder = EventTriggeredRecorder(
+        ObservedBuffer(pre_seconds=0.0, post_seconds=0.0),
+        PeakThresholdTrigger(sensor="acceleration", threshold=100.0),
+        lambda event_id: tmp_path / f"capture.{event_id}.csv",
+    )
+    capture_stream(
+        FakeProvider([_batch(i, float(i), 0.1) for i in range(3)]),
+        tmp_path / "continuous.csv",
+        event_recorder=recorder,
+        receiver_clock=lambda: fake_time[0],
+    )
+    assert observed == [0.0, 5.0, 10.0]
 
 
 def test_event_trigger_rearms_only_after_hysteresis_release():
@@ -264,5 +293,7 @@ def test_virtual_iio_cli_records_decoded_scan_without_claiming_measured(tmp_path
     assert summary["source_kind"] == "simulated"
     assert recording.source_kind == "simulated"
     assert recording.acceleration.sample_count == 2
+    assert recording.acceleration.unit == "g"
+    np.testing.assert_allclose(recording.acceleration.x, [0.0, 0.001])
     assert recording.angular_velocity.unit == "deg/s"
     assert recording.temperature is not None

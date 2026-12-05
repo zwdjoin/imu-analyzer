@@ -381,7 +381,7 @@
 - 验收标准：以实际设备/驱动验证数据、单位、时间戳、配置及错误；模拟/CSV provider 与硬件 provider 能并存。
 - 批准依据：2026-12-05 用户（项目验收主体）在当前 IMU 分析软件 ChatGPT 项目会话明确确认批准 M4 全阶段软件研发范围；历史候选采样率、量程、缓存长度等不自动定案。
 - 实施授权：用户 2026-12-05 独立授权 M4 软件设计、实现、模拟/fake provider、虚拟 IIO、TCP 回环、测试、评审和普通 PR 通过门禁后集成；真实设备连接、配置写入、采集、实车操作及实测验收须按实际环境另行授权。详见 HANDOVER.md。
-- 实现证据：PR #30 提供 `Provider` 生命周期协议、独立 ACC/GYRO/温度 `ProviderBatch`、requested/effective 配置及其状态、显式 gap（批次缺号不伪报样本数）、`RecordingAssembler` 与可读 IIO scan 解码器；当前功能分支增加 `capture-iio-virtual`，可将显式 scan fixture 经 `VirtualIioProvider` 解码并走现有 CSV/sidecar/capture-log 路径，来源为 simulated、effective hardware configuration 保持 unknown。PR #31 增加有界 newline-delimited JSON TCP provider 和 `capture-tcp` 连续拉取工作流；网络来源保持 `unspecified`，不发送配置写命令。TCP 批次及温度/ACC/GYRO 独立时钟、单位和 gap 进入现有 CSV/JSON sidecar 与逐批 JSONL capture log；虚拟 IIO 不发现设备、不打开硬件、不写 sysfs。Linux `/dev/iio:device*` 实际设备适配及真实硬件接入仍缺。
+- 实现证据：PR #30 提供 `Provider` 生命周期协议、独立 ACC/GYRO/温度 `ProviderBatch`、requested/effective 配置及其状态、显式 gap（批次缺号不伪报样本数）、`RecordingAssembler` 与可读 IIO scan 解码器；当前功能分支增加 `capture-iio-virtual`，可将显式 scan fixture 经 `VirtualIioProvider` 解码并走现有 CSV/sidecar/capture-log 路径，来源为 simulated、effective hardware configuration 保持 unknown。IIO scan 中 ACC/GYRO 三轴单位须一致，解码输出沿用通道显式声明的单位，不隐式转换。PR #31 增加有界 newline-delimited JSON TCP provider 和 `capture-tcp` 连续拉取工作流；网络来源保持 `unspecified`，不发送配置写命令。TCP 批次及温度/ACC/GYRO 独立时钟、单位和 gap 进入现有 CSV/JSON sidecar 与逐批 JSONL capture log；虚拟 IIO 不发现设备、不打开硬件、不写 sysfs。Linux `/dev/iio:device*` 实际设备适配及真实硬件接入仍缺。
 - 集成证据：provider 核心由 PR #30（merge `d85e50d92d8e7ede5734658bb16cf32e7e41cd00`）集成；TCP/连续录制切片由 PR #31 集成。
 - 测试证据：`tests/test_providers.py` 覆盖独立时钟、IIO binary scan 物理缩放、配置 unknown、gap、批次元数据、CSV 往返及错误拒绝；`tests/test_event_capture.py` 覆盖虚拟 IIO CLI 至 CSV/来源分类纵切片。`tests/test_tcp_provider.py` 与 `tests/test_streaming.py` 用本地 loopback 覆盖协议解析、重连/gap、超时、CLI、增量写盘、来源分类、温度/时钟追溯与中断文件；只属于软件验证，不构成设备或网络部署验收。
 - 验收证据：无；模拟器不能替代实采。
@@ -396,7 +396,7 @@
 - 验收标准：断连恢复、时间戳连续性、取消、数据完整性和资源边界均在真实流源测试。
 - 批准依据：2026-12-05 用户（项目验收主体）在当前 IMU 分析软件 ChatGPT 项目会话明确确认批准 M4 全阶段软件研发范围；历史候选采样率、量程、缓存长度等不自动定案。
 - 实施授权：用户 2026-12-05 独立授权 M4 软件设计、实现、模拟/fake provider、虚拟 IIO、TCP 回环、测试、评审和普通 PR 通过门禁后集成；真实设备连接、配置写入、采集、实车操作及实测验收须按实际环境另行授权。详见 HANDOVER.md。
-- 实现证据：PR #31 增加 `capture-tcp HOST PORT OUTPUT`、可配置连接/读取超时与有限重连、逐批增量 CSV + sidecar/capture-log 写入；EOF 和传输 reset 显式记录并尝试恢复，远端序号缺失显式记录，恢复后继续录制。CLI 要求时长/批次上限，或显式 `--unbounded` 并提示存储可持续增长；Ctrl-C 可结束采集。本批另增加有界事件缓存与阈值触发 CSV 窗口，可配置原始轴绝对峰值、释放滞回、前/后窗口及批次数/样本数/估算字节上限；窗口采用接收单调时钟和完整 provider 批次，不裁剪传感器时间戳。事件元数据标明请求/实际覆盖、截断及资源限制。GUI 增加 TCP 实时采集、工作线程、停止操作和最近 10 秒原始波形显示，结束后回读已保存 CSV；连接/读超时为默认停止延迟边界。尚无真实设备长流、实测取消延迟/资源门槛或目标速率完整性验收。
+- 实现证据：PR #31 增加 `capture-tcp HOST PORT OUTPUT`、可配置连接/读取超时与有限重连、逐批增量 CSV + sidecar/capture-log 写入；EOF 和传输 reset 显式记录并尝试恢复，远端序号缺失显式记录，恢复后继续录制。CLI 要求时长/批次上限，或显式 `--unbounded` 并提示存储可持续增长；Ctrl-C 可结束采集。本批另增加有界事件缓存与阈值触发 CSV 窗口，可配置原始轴绝对峰值、释放滞回、前/后窗口及批次数/样本数/估算字节上限；事件批次接收单调时间在 provider read 返回后立即采样，再执行主录制写盘。窗口保存完整 provider 批次，不裁剪传感器时间戳；元数据标明请求/实际覆盖、截断及资源限制。GUI 增加 TCP 实时采集、工作线程、停止操作和最近 10 秒原始波形显示，结束后回读已保存 CSV；连接/读超时为默认停止延迟边界。尚无真实设备长流、实测取消延迟/资源门槛或目标速率完整性验收。
 - 集成证据：基础连续流随 PR #31 集成；有界事件触发窗口、虚拟 IIO 入口及 GUI 实时 TCP 捕获随当前 M4 功能 PR 待门禁和合并。
 - 测试证据：`tests/test_tcp_provider.py`、`tests/test_streaming.py` 验证 loopback EOF/reset 重连、显式批次 gap、超时、CLI 输出和开环录制选择、限制批次/取消停止、完整/中断文件、分块哈希、大日志低内存路径、不同传感器时间戳及不覆盖现有文件；`tests/test_event_capture.py` 覆盖触发迟滞、前后批次窗口、独立时钟/gap 保留、提前结束、资源上限、拒绝超大批次及事件 CSV/sidecar；GUI 测试核对各自 sensor clock 的波形绘制。仅软件 fake/回环验证，不能替代真实流源验收。
 - 验收证据：无。

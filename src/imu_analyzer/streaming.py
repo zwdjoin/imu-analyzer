@@ -464,6 +464,7 @@ def capture_stream(
     stop_event=None,
     on_batch: Callable[[ProviderBatch], None] | None = None,
     event_recorder: EventTriggeredRecorder | None = None,
+    receiver_clock: Callable[[], float] = time.monotonic,
     metadata: tuple[tuple[str, str], ...] = (),
 ) -> CaptureRunResult:
     """Pull until a limit, cancellation, end of stream, or provider error."""
@@ -508,10 +509,11 @@ def capture_stream(
                 continue
             if batch is None:
                 break
+            received_monotonic_s = receiver_clock()
             writer.append(batch)
             batch_count += 1
             if event_recorder is not None:
-                event_recorder.on_batch(batch)
+                event_recorder.on_batch(batch, received_monotonic_s=received_monotonic_s)
             if on_batch is not None:
                 on_batch(batch)
         if event_recorder is not None:

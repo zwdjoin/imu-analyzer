@@ -5,6 +5,8 @@ UI（波形、数据源、回放、统计、事件/频谱）→ Application（�
 
 M4 event capture keeps a bounded receiver-monotonic window of immutable provider batches, then writes a separate event-window CSV through the same sidecar/capture-log contract. Threshold triggering remains caller-configured in raw sensor units; it identifies only a threshold crossing and does not add event or behavior classification. Event windows expose pre/post coverage and resource truncation, preserve batch gaps and independent sensor clocks, and never synthesize or align samples.
 
+The receiver monotonic timestamp is captured immediately when `read_batch()` returns, before the continuous CSV writer runs, and is passed to the event window buffer. Each full scan retains its declared sensor units; an IIO layout rejects mixed units across a three-axis group and does not silently relabel/convert them.
+
 The desktop TCP capture action runs the provider and incremental writer on a `QThread`; immutable batches cross to the GUI thread through a Qt signal. Live plotting retains a bounded ten-second view per selected sensor and uses that sensor's own timestamp vector. Stop requests are observed between provider reads, so completion latency is bounded by the configured read timeout; closing waits briefly for clean stop. This workflow does not configure a remote source. `capture-iio-virtual` similarly injects a binary scan fixture into the decoder and shared recorder; no OS IIO discovery/open/configuration occurs.
 ## 约束
 算法不依赖 UI；Provider 不依赖具体算法。实时和离线复用算法，原始数据不可变，结果带来源与参数。单位明确（内部规范由详细设计决定，建议 SI，显示可选 mg、g、°/s）。时间轴及通道采样率真实保留；绘图降采样不影响分析结果。长文件和高频绘制避免阻塞 UI，资源有界并可取消。数据错误可诊断。

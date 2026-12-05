@@ -339,8 +339,13 @@ class EventTriggeredRecorder:
         self.saved.append(path)
         return path
 
-    def on_batch(self, batch: ProviderBatch) -> Path | None:
-        completed = self.buffer.append(batch)
+    def on_batch(
+        self,
+        batch: ProviderBatch,
+        *,
+        received_monotonic_s: float | None = None,
+    ) -> Path | None:
+        completed = self.buffer.append(batch, received_monotonic_s=received_monotonic_s)
         saved_path = self._save(completed) if completed is not None else None
         if not self.buffer.is_capturing:
             event_id = self.trigger(batch)
