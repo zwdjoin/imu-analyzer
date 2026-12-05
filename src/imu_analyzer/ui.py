@@ -11,7 +11,9 @@ import pyqtgraph as pg
 from PySide6.QtCore import QRectF, Qt, QTimer
 from PySide6.QtWidgets import (
     QApplication,
+    QCheckBox,
     QComboBox,
+    QDoubleSpinBox,
     QFileDialog,
     QFormLayout,
     QHBoxLayout,
@@ -24,6 +26,8 @@ from PySide6.QtWidgets import (
     QSlider,
     QSpinBox,
     QSplitter,
+    QTableWidget,
+    QTableWidgetItem,
     QTabWidget,
     QVBoxLayout,
     QWidget,
@@ -32,6 +36,12 @@ from PySide6.QtWidgets import (
 from .analysis import calculate_sensor_time_domain_features, calculate_statistics
 from .calibration import calibrate_sensor, load_calibration_bundle, separate_dynamic_component
 from .csv_io import CsvFormatError, load_csv, save_csv
+from .events import (
+    EventDetectionConfig,
+    detect_vibration_events,
+    parse_intensity_bins,
+    recording_fingerprint,
+)
 from .filtering import FilterConfig, apply_filter
 from .models import ImuRecording, SensorAxis
 from .sampling import diagnose_sampling, resample_uniform
@@ -81,6 +91,26 @@ class MainWindow(QMainWindow):
         self.analyze_button.setEnabled(False)
         self.export_report_button = QPushButton("Export report")
         self.export_report_button.setEnabled(False)
+        self.detect_events_checkbox = QCheckBox("Detect events")
+        self.detect_events_checkbox.setChecked(False)
+        self.event_baseline_input = QDoubleSpinBox()
+        self.event_baseline_input.setRange(0.01, 3600)
+        self.event_baseline_input.setDecimals(3)
+        self.event_baseline_input.setValue(0.5)
+        self.event_baseline_input.setSuffix(" s baseline")
+        self.event_threshold_input = QDoubleSpinBox()
+        self.event_threshold_input.setRange(0.000001, 1_000_000)
+        self.event_threshold_input.setDecimals(6)
+        self.event_threshold_input.setValue(0.01)
+        self.event_threshold_input.setSuffix(" min threshold")
+        self.event_rms_window_input = QDoubleSpinBox()
+        self.event_rms_window_input.setRange(0.001, 10)
+        self.event_rms_window_input.setDecimals(3)
+        self.event_rms_window_input.setValue(0.03)
+        self.event_rms_window_input.setSuffix(" s RMS")
+        self.event_intensity_bins_input = QLineEdit()
+        self.event_intensity_bins_input.setMaximumWidth(220)
+        self.event_intensity_bins_input.setPlaceholderText("optional grades: low=0,0.1;high=0.1,*")
         self.filter_selector = QComboBox()
         self.filter_selector.addItem("No filter", None)
         self.filter_selector.addItem("Low-pass", "lowpass")
@@ -141,6 +171,11 @@ class MainWindow(QMainWindow):
         analysis_controls.addWidget(self.temperature_button)
         analysis_controls.addWidget(self.temperature_label)
         analysis_controls.addWidget(self.analyze_button)
+        analysis_controls.addWidget(self.detect_events_checkbox)
+        analysis_controls.addWidget(self.event_baseline_input)
+        analysis_controls.addWidget(self.event_threshold_input)
+        analysis_controls.addWidget(self.event_rms_window_input)
+        analysis_controls.addWidget(self.event_intensity_bins_input)
         analysis_controls.addWidget(self.export_report_button)
         layout.addLayout(analysis_controls)
         layout.addLayout(band_controls)
@@ -226,6 +261,15 @@ class MainWindow(QMainWindow):
         statistics.addRow("Z · Peak / RMS", self.z_statistic)
         layout.addLayout(statistics)
         layout.addWidget(self.status_label)
+        self.events_table = QTableWidget(0, 9)
+        self.events_table.setHorizontalHeaderLabels(
+            ["Event", "Start (s)", "End (s)", "Duration (s)", "Peak / unit", "RMS / unit", "Crest", "Main frequency (Hz)", "Peak axis / type"]
+        )
+        self.events_table.setMaximumHeight(150)
+        self.events_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self.events_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        layout.addWidget(self.events_table)
+        self._event_marker_lines: list[tuple[pg.PlotWidget, pg.InfiniteLine]] = []
         self.analysis_results = QPlainTextEdit()
         self.analysis_results.setReadOnly(True)
         self.analysis_results.setMaximumHeight(130)
@@ -248,6 +292,7 @@ class MainWindow(QMainWindow):
         self.save_button.clicked.connect(self._save_dialog)
         self.analyze_button.clicked.connect(self._analyze_selection)
         self.export_report_button.clicked.connect(self._export_report_dialog)
+        self.events_table.cellClicked.connect(self._select_event_row)
         self.calibration_button.clicked.connect(self._load_calibration_dialog)
         self.temperature_button.clicked.connect(self._load_temperature_dialog)
         self.filter_selector.currentIndexChanged.connect(self._invalidate_analysis)
@@ -257,6 +302,7 @@ class MainWindow(QMainWindow):
         self.resample_rate_input.editingFinished.connect(self._invalidate_analysis)
         self.temperature_input.editingFinished.connect(self._invalidate_analysis)
         self.bands_input.editingFinished.connect(self._invalidate_analysis)
+        self.event_intensity_bins_input.editingFinished.connect(self._invalidate_analysis)
         if recording is not None:
             self.set_recording(recording)
 
@@ -431,6 +477,60 @@ class MainWindow(QMainWindow):
         self.spectrogram_item.clear()
         self.filtered_spectrogram_item.clear()
         self.spectral_tabs.setTabVisible(self._filtered_stft_tab_index, False)
+        self.events_table.setRowCount(0)
+        for plot, marker in self._event_marker_lines:
+            plot.removeItem(marker)
+        self._event_marker_lines.clear()
+
+    def _select_event_row(self, row: int, _column: int) -> None:
+        start_item = self.events_table.item(row, 1)
+        end_item = self.events_table.item(row, 2)
+        if start_item is None or end_item is None:
+            return
+        start, end = float(start_item.data(Qt.ItemDataRole.UserRole)), float(
+            end_item.data(Qt.ItemDataRole.UserRole)
+        )
+        if end <= start:
+            end = start + max(1e-6, self._sensor().duration_s / max(1, self._sensor().sample_count))
+        self._syncing_selection_regions = True
+        try:
+            for region in self.range_regions:
+                region.setRegion((start, end))
+        finally:
+            self._syncing_selection_regions = False
+        self._set_playhead_time(start)
+        self._update_statistics()
+
+    def _populate_events(self, events: list[dict[str, object]]) -> None:
+        self.events_table.setRowCount(len(events))
+        for index, event in enumerate(events):
+            start, end = float(event["start_time_s"]), float(event["end_time_s"])
+            waveform = event["waveform_type"]
+            values = (
+                str(event["event_id"]), f"{start:.6g}", f"{end:.6g}",
+                f"{float(event['duration_s']):.6g}",
+                f"{float(event['peak_dynamic_magnitude']):.6g}",
+                f"{float(event['rms_dynamic_magnitude']):.6g}",
+                "unknown" if event["crest_factor"] is None else f"{float(event['crest_factor']):.6g}",
+                "unknown" if event["dominant_frequency_hz"] is None else f"{float(event['dominant_frequency_hz']):.6g}",
+                f"{event['peak_axis']} / {waveform['label']}",
+            )
+            for column, text in enumerate(values):
+                item = QTableWidgetItem(text)
+                if column == 1:
+                    item.setData(Qt.ItemDataRole.UserRole, start)
+                elif column == 2:
+                    item.setData(Qt.ItemDataRole.UserRole, end)
+                self.events_table.setItem(index, column, item)
+            for marker_time, color in ((start, "#b93c55"), (end, "#d08c24")):
+                for plot in self.plots:
+                    marker = pg.InfiniteLine(
+                        angle=90, movable=False, pen=pg.mkPen(color, width=1.5)
+                    )
+                    marker.setPos(marker_time)
+                    marker.setZValue(20)
+                    plot.addItem(marker)
+                    self._event_marker_lines.append((plot, marker))
 
     @staticmethod
     def _set_spectrogram(
@@ -625,6 +725,68 @@ class MainWindow(QMainWindow):
                 for curve, name in zip(self.filtered_curves, "xyz", strict=True):
                     curve.setData(filtered.timestamps_s, getattr(filtered, name), connect="finite")
 
+            event_payload: dict[str, object] | None = None
+            event_rows: list[dict[str, object]] = []
+            if self.detect_events_checkbox.isChecked():
+                event_sensor = filtered if filtered is not None else analysis_sensor
+                detection = detect_vibration_events(
+                    event_sensor,
+                    EventDetectionConfig(
+                        baseline_duration_s=self.event_baseline_input.value(),
+                        minimum_trigger_threshold=self.event_threshold_input.value(),
+                        rms_window_s=self.event_rms_window_input.value(),
+                    ),
+                    start_s=start,
+                    end_s=end,
+                    intensity_bins=parse_intensity_bins(self.event_intensity_bins_input.text()),
+                )
+                event_rows = to_json_data(detection.events)
+                for item in event_rows:
+                    item["detection"] = {"detected": True, "method": detection.algorithm_version}
+                    item["dynamic_intensity"] = {
+                        "peak_value": item["peak_dynamic_magnitude"],
+                        "unit": event_sensor.unit,
+                        "grade": item["grade"],
+                        "grade_range": item["grade_range"],
+                        "grade_uncertainty": item["grade_uncertainty"],
+                    }
+                    item["waveform_type"] = {
+                        "label": item["waveform_type"],
+                        "confidence": None,
+                        "status": item["waveform_type_status"],
+                        "rule": item["waveform_type_rule"],
+                    }
+                    item["behavior_inference"] = {
+                        "label": item["behavior_inference"],
+                        "confidence": None,
+                        "status": "not_inferred",
+                    }
+                    item["raw_waveform"] = to_json_data(
+                        sensor_waveform(
+                            raw_sensor, item["start_time_s"], item["end_time_s"], component="raw"
+                        )
+                    )
+                event_payload = {
+                    **to_json_data(detection),
+                    "events": event_rows,
+                    "source": self.recording.source,
+                    "source_fingerprint": recording_fingerprint(self.recording),
+                    "recording_kind": (
+                        "simulated" if self.recording.source.startswith("simulator:") else "unspecified"
+                    ),
+                    "sensor": sensor_name,
+                    "analysis_component": (
+                        f"filtered_{analysis_component}" if filtered is not None else analysis_component
+                    ),
+                    "thresholds_calibrated_for_hardware": False,
+                    "intensity_bins": [
+                        {"label": label, "lower": lower, "upper": upper, "unit": event_sensor.unit}
+                        for label, lower, upper in parse_intensity_bins(
+                            self.event_intensity_bins_input.text()
+                        )
+                    ],
+                }
+
             report: dict[str, object] = {
                 "source": self.recording.source,
                 "sensor": sensor_name,
@@ -674,6 +836,7 @@ class MainWindow(QMainWindow):
                     "time_domain": raw_features,
                     "spectral": raw_spectral,
                 },
+                "events": event_payload,
                 "filtered": (
                     {"time_domain": filtered_features, "spectral": filtered_spectral}
                     if filter_kind
@@ -709,6 +872,7 @@ class MainWindow(QMainWindow):
                 "report_metadata": report_metadata(),
             }
             self._last_analysis_report = report
+            self._populate_events(event_rows)
             self.export_report_button.setEnabled(True)
             self.status_label.setText(
                 f"Analysis complete: {analysis_sensor.sample_count} samples at "
@@ -728,6 +892,13 @@ class MainWindow(QMainWindow):
                     f"{analysis_sensor.unit} · Dominant {filtered_spectral.fft[name].dominant_frequency_hz} Hz"
                     for name in "xyz"
                 )
+            if event_rows:
+                lines.append(
+                    f"{len(event_rows)} event(s) · intensity grades require calibrated bins · "
+                    "behavior inference remains unknown"
+                )
+            elif self.detect_events_checkbox.isChecked():
+                lines.append("No events detected in the selected interval")
             self.analysis_results.setPlainText("\n".join(lines))
         except (ValueError, OSError) as exc:
             self._invalidate_analysis()
