@@ -1,0 +1,4 @@
+interface:
+  display_name: "MAEF 原生协作研发"
+  short_description: "在大型研发前建立规则，使用原生多 Agent 协作并沉淀可复用经验"
+  default_prompt: "使用 $maef-native-development 为当前大型系统建立必要的开发约定，并用可用的 Codex 原生多 Agent 能力推进已授权任务。"

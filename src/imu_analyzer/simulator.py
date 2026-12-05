@@ -43,8 +43,12 @@ def simulate_recording(
         scenario = Scenario(scenario)
 
     rng = np.random.default_rng(seed)
-    acc_t = np.arange(int(np.floor(duration_s * acceleration_rate_hz)), dtype=np.float64) / acceleration_rate_hz
-    gyro_t = np.arange(int(np.floor(duration_s * angular_rate_hz)), dtype=np.float64) / angular_rate_hz
+    acceleration_samples = int(np.floor(duration_s * acceleration_rate_hz))
+    angular_velocity_samples = int(np.floor(duration_s * angular_rate_hz))
+    if acceleration_samples == 0 or angular_velocity_samples == 0:
+        raise ValueError("duration and sample rates must produce at least one sample per sensor")
+    acc_t = np.arange(acceleration_samples, dtype=np.float64) / acceleration_rate_hz
+    gyro_t = np.arange(angular_velocity_samples, dtype=np.float64) / angular_rate_hz
     acc = rng.normal(0.0, 0.003, (acc_t.size, 3))
     gyro = rng.normal(0.0, 0.2, (gyro_t.size, 3))
     acc[:, 2] += 9.80665

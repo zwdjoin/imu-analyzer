@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import sys
 import time
+from functools import partial
 from pathlib import Path
 
 import pyqtgraph as pg
@@ -72,6 +73,7 @@ class MainWindow(QMainWindow):
         self.plots: list[pg.PlotWidget] = []
         self.curves = []
         self.range_regions = []
+        self._syncing_selection_regions = False
         self.playhead_lines = []
         for axis in "xyz":
             plot = pg.PlotWidget()
@@ -84,7 +86,7 @@ class MainWindow(QMainWindow):
             region = pg.LinearRegionItem(values=(0, 1), movable=True, brush=pg.mkBrush(55, 161, 174, 40))
             region.setZValue(10)
             plot.addItem(region)
-            region.sigRegionChanged.connect(self._update_statistics)
+            region.sigRegionChanged.connect(partial(self._selection_region_changed, region))
             playhead_line = pg.InfiniteLine(angle=90, movable=False, pen=pg.mkPen("#dc6b35", width=1.5))
             playhead_line.setVisible(False)
             plot.addItem(playhead_line)
@@ -196,6 +198,19 @@ class MainWindow(QMainWindow):
         self._set_playhead_time(next_time)
         if next_time >= end:
             self._pause_playback()
+
+    def _selection_region_changed(self, source_region: pg.LinearRegionItem, *_args: object) -> None:
+        if self._syncing_selection_regions:
+            return
+        self._syncing_selection_regions = True
+        try:
+            selection = source_region.getRegion()
+            for region in self.range_regions:
+                if region is not source_region:
+                    region.setRegion(selection)
+        finally:
+            self._syncing_selection_regions = False
+        self._update_statistics()
 
     def _refresh_view(self) -> None:
         if self.recording is None:
