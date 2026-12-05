@@ -298,7 +298,7 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.status_label)
         self.events_table = QTableWidget(0, 9)
         self.events_table.setHorizontalHeaderLabels(
-            ["Event", "Start (s)", "End (s)", "Duration (s)", "Peak / unit", "RMS / unit", "Crest", "Main frequency (Hz)", "Peak axis / type"]
+            ["Event", "Start (s)", "End (s)", "Duration (s)", "Peak / unit", "RMS / unit", "Crest", "Main frequency (Hz)", "Peak axis / rule type"]
         )
         self.events_table.setMaximumHeight(150)
         self.events_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
@@ -560,7 +560,9 @@ class MainWindow(QMainWindow):
                 f"{float(event['rms_dynamic_magnitude']):.6g}",
                 "unknown" if event["crest_factor"] is None else f"{float(event['crest_factor']):.6g}",
                 "unknown" if event["dominant_frequency_hz"] is None else f"{float(event['dominant_frequency_hz']):.6g}",
-                f"{event['peak_axis']} / {waveform['label']}",
+                f"{event['peak_axis']} / {waveform['label']}"
+                if waveform["status"] != "experimental_rule"
+                else f"{event['peak_axis']} / experimental: {waveform['label']}",
             )
             for column, text in enumerate(values):
                 item = QTableWidgetItem(text)
@@ -946,8 +948,8 @@ class MainWindow(QMainWindow):
                 )
             if event_rows:
                 lines.append(
-                    f"{len(event_rows)} event(s) · intensity grades require calibrated bins · "
-                    "behavior inference remains unknown"
+                    f"{len(event_rows)} event(s) · waveform labels are experimental rules · "
+                    "intensity grades require calibrated bins · behavior inference remains unknown"
                 )
             elif self.detect_events_checkbox.isChecked():
                 lines.append("No events detected in the selected interval")

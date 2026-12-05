@@ -29,6 +29,7 @@ def test_gui_lists_marks_and_navigates_detected_events(qtbot):
     assert events[0]["behavior_inference"]["label"] == "unknown"
     assert events[0]["crest_factor"] is not None
     assert len(window._event_marker_lines) == 6
+    assert "waveform labels are experimental rules" in window.analysis_results.toPlainText()
 
     window.events_table.cellClicked.emit(0, 0)
     selected = window.range_regions[0].getRegion()

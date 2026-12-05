@@ -227,3 +227,53 @@ def test_rule_morphology_classifies_synthetic_periodic_waveform_only_as_waveform
     assert result.events[0].waveform_type_status == "experimental_rule"
     assert result.events[0].dominant_frequency_hz == pytest.approx(6, abs=1)
     assert result.events[0].behavior_inference == "unknown"
+
+
+def test_event_rms_uses_actual_elapsed_time_for_irregular_samples():
+    times = np.array([
+        0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9,
+        1.0, 1.01, 1.04, 1.12, 1.13, 1.24, 1.3, 1.4, 1.5, 1.6,
+    ])
+    x = np.zeros(times.size)
+    x[10:15] = [0.2, 0.4, 0.4, 0.4, 0.2]
+    result = detect_vibration_events(
+        sensor(times, x),
+        config(
+            baseline_duration_s=0.5,
+            minimum_trigger_threshold=0.1,
+            rms_window_s=0.03,
+            release_duration_s=0.05,
+            release_ratio=0.5,
+        ),
+    )
+    assert len(result.events) == 1
+    event = result.events[0]
+    left = np.searchsorted(times, event.start_time_s)
+    right = np.searchsorted(times, event.end_time_s)
+    magnitudes = np.abs(x[left : right + 1])
+    elapsed = times[left : right + 1]
+    intervals = np.diff(elapsed)
+    energy = np.sum(intervals * (magnitudes[:-1] ** 2 + magnitudes[1:] ** 2) / 2)
+    expected = np.sqrt(energy / (elapsed[-1] - elapsed[0]))
+    assert event.rms_dynamic_magnitude == pytest.approx(expected)
+
+
+def test_transient_morphology_label_does_not_name_an_impact_or_collision():
+    times = np.arange(0, 1.5, 0.01)
+    x = np.zeros(times.size)
+    x[np.searchsorted(times, 0.8)] = 0.5
+    result = detect_vibration_events(
+        sensor(times, x),
+        config(
+            baseline_duration_s=0.3,
+            minimum_trigger_threshold=0.1,
+            rms_window_s=0.03,
+            release_duration_s=0.04,
+            release_ratio=0.5,
+            baseline_update_rate=0,
+        ),
+    )
+    assert len(result.events) == 1
+    assert result.events[0].waveform_type == "short_transient_high_crest"
+    assert result.events[0].waveform_type_status == "experimental_rule"
+    assert result.events[0].behavior_inference == "unknown"

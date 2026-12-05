@@ -13,6 +13,15 @@ from .sampling import diagnose_sampling
 EVENT_ALGORITHM_VERSION = "robust_noise_gate_v1"
 
 
+def _time_weighted_rms(timestamps: np.ndarray, values: np.ndarray) -> float:
+    """Compute RMS over elapsed time using trapezoidal integration."""
+    if values.size == 1 or timestamps[-1] <= timestamps[0]:
+        return float(np.sqrt(np.mean(values**2)))
+    intervals = np.diff(timestamps)
+    energy = float(np.sum(intervals * (values[:-1] ** 2 + values[1:] ** 2) / 2.0))
+    return float(np.sqrt(energy / float(timestamps[-1] - timestamps[0])))
+
+
 def recording_fingerprint(recording: ImuRecording) -> dict[str, str]:
     """Hash canonical source channels, clocks, units, source label, and metadata."""
     digest = hashlib.sha256()
@@ -160,7 +169,8 @@ def _close_event(
             break
     samples = values[start_index : end_index + 1] - baseline_center
     centered_magnitude = event_magnitudes
-    rms = float(np.sqrt(np.mean(centered_magnitude**2)))
+    event_timestamps = timestamps[start_index : end_index + 1]
+    rms = _time_weighted_rms(event_timestamps, centered_magnitude)
     crest = peak_value / rms if rms > 0 else None
     dominant_frequency = None
     uniform_sampling_rate: float | None = None
@@ -191,7 +201,7 @@ def _close_event(
     # These broad morphology heuristics describe only the sampled waveform.
     # They intentionally make no inference about a collision or other behavior.
     if duration <= 0.15 and crest is not None and crest >= 2.5:
-        waveform_type, waveform_type_status = "transient_impact", "experimental_rule"
+        waveform_type, waveform_type_status = "short_transient_high_crest", "experimental_rule"
         waveform_type_rule = "duration<=0.15s_and_crest>=2.5"
     elif (
         duration >= 0.25 and rms > 0 and uniform_sampling_rate is not None and samples.shape[0] >= 8
@@ -328,7 +338,8 @@ def detect_vibration_events(
             )),
         )
         window_values = values[window_start : index + 1] - center
-        window_rms = float(np.sqrt(np.mean(np.sum(window_values**2, axis=1))))
+        window_magnitudes = np.linalg.norm(window_values, axis=1)
+        window_rms = _time_weighted_rms(timestamps[window_start : index + 1], window_magnitudes)
         if active_start is None:
             if window_rms >= trigger:
                 # Report the earliest sample in the crossing window that itself
