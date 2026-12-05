@@ -11,6 +11,7 @@ from .core import (
 )
 from .fake import FakeProvider
 from .iio import IioBufferProvider, IioChannel, IioScanLayout
+from .tcp import TcpJsonProvider
 
 __all__ = [
     "CaptureConfiguration",
@@ -23,5 +24,6 @@ __all__ = [
     "ProviderBatch",
     "ProviderGap",
     "RecordingAssembler",
+    "TcpJsonProvider",
     "TemperatureBatch",
 ]

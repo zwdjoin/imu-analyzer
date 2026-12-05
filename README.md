@@ -79,6 +79,19 @@ The GUI's **Detect events** controls expose the baseline, MAD multiplier, minimu
 
 These rules have reproducible synthetic/reference tests only. Real-device noise and temperature, installation calibration, real event/morphology accuracy, and Windows/macOS desktop acceptance remain open.
 
+## M4 software capture (TCP loopback/provider only)
+
+The `capture-tcp` command stores a newline-delimited JSON IMU stream through the shared provider interface. This is a software integration path; it does not connect to IIO devices, configure sensors, or establish that a remote source is physical hardware. TCP recordings are classified `unspecified` unless a separate trusted workflow supplies provenance; fake/synthetic data remains `simulated`.
+
+```bash
+imu-analyzer capture-tcp 127.0.0.1 9100 capture.csv \
+  --duration 30 --read-timeout 1 --reconnect-attempts 3
+```
+
+Each JSON line has a non-negative increasing `sequence`, and may contain `acceleration`, `angular_velocity`, `temperature`, `gaps`, and `clock_metadata`. Each sensor object carries its own `timestamps_s`, three channels and explicit `unit` and `clock`; temperature carries `timestamps_s`, `temperature_c`, and `clock`. The provider bounds line and per-batch sample sizes, treats read timeout separately from disconnect, and reports reconnect and sequence gaps without inventing samples. It does not send configuration writes; requested settings therefore remain distinct from unknown effective settings.
+
+Capture appends sensor rows incrementally to the existing CSV schema, writes the usual JSON sidecar and a sibling `.capture.jsonl` containing per-batch clocks, gaps, temperature samples and sequence metadata. The sidecar records the capture-log filename and SHA-256; the importer reports whether the linked file is present but does not claim to validate its contents. A partial recording after a stream failure is marked `interrupted`; existing outputs are never overwritten. TCP loopback tests validate software behavior only. Live GUI plots, a `/dev/iio` adapter and real-device streaming/throughput acceptance remain incomplete.
+
 ## R&D references
 - [Architecture](docs/ARCHITECTURE.md)
 - [Signal analysis](docs/SIGNAL_ANALYSIS.md)
