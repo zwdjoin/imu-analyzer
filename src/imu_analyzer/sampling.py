@@ -84,17 +84,26 @@ def resample_uniform(
     cutoff: float | None = None
     if downsample:
         cutoff = rate_hz * 0.45
+        # Filter in the regular sample-index domain. For strongly irregular
+        # clocks, map each source timestamp to its nearest median-rate index.
         half = anti_alias_taps // 2
         offsets = np.arange(-half, half + 1, dtype=np.float64)
         window = np.hamming(anti_alias_taps)
         taps = 2 * cutoff / source_rate * np.sinc(2 * cutoff / source_rate * offsets) * window
         taps /= taps.sum()
+        regular_index = np.rint((times - times[0]) * source_rate).astype(np.int64)
+        regular_grid = np.arange(regular_index[-1] + 1, dtype=np.float64) / source_rate + times[0]
+        channels = [
+            np.interp(regular_grid, times, values)[regular_index]
+            for values in channels
+        ]
         padded = [np.pad(values, (half, half), mode="edge") for values in channels]
         channels = [np.convolve(values, taps, mode="valid") for values in padded]
+        filtered_times = times
 
     count = int(np.floor((times[-1] - times[0]) * rate_hz + 1e-9)) + 1
     grid = times[0] + np.arange(count, dtype=np.float64) / rate_hz
-    sampled = [np.interp(grid, times, values) for values in channels]
+    sampled = [np.interp(grid, filtered_times, values) for values in channels]
     output = SensorAxis(grid, *sampled, sensor.unit)
     return UniformResampling(
         sensor=output,
