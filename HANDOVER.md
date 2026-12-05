@@ -12,8 +12,10 @@
 ## 当前恢复入口（M4）
 
 - PR #29（授权提交 `1f3610631065498d3cd5b8ef804eb2bd89dd8675`）已合并，main merge `b760d2a6d0ceda881ab31d65d44cfd035efd9fe3`。PR #26–29 已集成；M3 软件证据仍见 `docs/M3_SOFTWARE_ACCEPTANCE.md`，唯一需求权威为 `docs/PRODUCT_REQUIREMENTS.md`。
-- 官方 MAEF 当前上游 main 为 0.2.1（`35e2940bb276bcc53edfc6f0c6927bd53bc4d021`）；宿主原隔离 CLI 是 0.2.0，本轮另在 `/tmp/maef-0.2.1-venv` 安装上游源码版并实跑官方恢复。revision 36 `progress check` 为 VALID/exit 0（23 tasks/64 tests）；`recover` 仍 NEEDS_REVALIDATION/exit 1（59 stale tests、17 stale tasks，`ready_to_resume=false`），旧 checkpoint 已更新到 M4 task。Issue #64 OPEN，0.2.1 代码仍有旧测试 SHA mismatch 判 stale 逻辑。保留所有历史，不绕过状态机、不改 MAEF 源码。
-- 接管从实际最新 main 及本授权 PR 开始。优先完成 IIO/fake provider 最小可运行纵切片、复用 CSV/sidecar、离线分析回读，再逐步完善 TCP、实时 GUI/CLI、录制、缓存及恢复，024 来源/构建追溯随功能同批更新。先核对已有接口再设计，不重复开发。
+- MAEF 上游 main 已更新为 0.2.2（`21d5518355ee00856278799b97cc71cd9b126a6e`）；本机另在 `/tmp/maef-0.2.2-venv` 从该上游提交安装隔离 CLI。MAEF PR #69 已合入并关闭 Issue #64，修复了当前必需测试与已被替代历史测试的恢复判定；本轮已用 0.2.2 实际运行 `progress check`/`recover`，旧版本 0.2.1 与 Issue OPEN 的历史描述不再适用。原生 MAEF Skill 包 `maef:maef-native-development` 在本会话可发现并已显式读取；Skill API 不提供与上游 0.2.2 的版本/同步校验信息，故只确认可加载，不声称其内容与 0.2.2 完全同步。没有修改 MAEF 源码。
+- PR #30（`feat/m4-provider-core`）已开放，首个产品 head `8a866a4bb6d70a1d499f407cc4b9f6ca6238cdae`。实现 provider/batch 契约、fake 与虚拟 IIO 纯软件切片、来源/构建/温度追溯以及 gap/时钟/单位保真。138 项全量测试、Ruff、需求校验和独立技术复审均通过；评审提出的单位混用、批次缺失被误报为样本数及按批时钟元数据覆盖问题已经修复。最终 head 与对应 CI/评审以实时 PR 为准。
+- MAEF revision 37 在当前 M4 修改后的 `recover` 仍提示 `NEEDS_REVALIDATION`，M1/M2 历史证据和受 M4 共用 CLI/UI/event 路径影响的 M3 任务需要按当前 0.2.2 规则更新必要证据；旧 ID 和历史失败均保留。M1/M2 不相关的 stale 项继续如实报告，不作为修改/删除历史的理由。最新 revision 与恢复摘要以 `.maef/progress.json` 及本批证据为准。
+- 接管从实际最新 main 及本授权 PR 开始。下一项已授权的软件任务是 TCP/连续流录制、断连恢复、丢样诊断与有界事件前后缓存；继续复用 CSV/sidecar、`ImuRecording` 和 M1–M3 分析。真实硬件、配置写入与采集仍另行授权，REQ-029、M5/M6 未授权。
 - 每个相关产品 PR 同批维护原 REQ 的实现范围、测试、集成引用和剩余缺口；无需求影响的变更不强制改需求文档。合并事实以实时 GitHub 为准，不仅为记录 merge SHA 另开 PR。完成软件交付后逐项报告真实验收缺口，不自动进入 M5/M6。
 
 ## 历史 M3 独立软件验收与恢复入口（正式决定前）
