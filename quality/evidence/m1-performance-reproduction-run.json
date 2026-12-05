@@ -1,0 +1,38 @@
+{
+  "import_seconds": 2.0920952029991895,
+  "rss_after_import_bytes": 210432000,
+  "full_acceleration_statistics_seconds": 0.00391658500302583,
+  "rss_after_statistics_bytes": 210432000,
+  "window_initialization_and_plot_seconds": 0.4016222799982643,
+  "rss_after_gui_bytes": 228335616,
+  "selection_update_seconds": {
+    "runs": 10,
+    "median": 0.11709655149752507,
+    "p95_linear": 0.2185072127023885,
+    "max": 0.2894724979996681,
+    "samples": [
+      0.2894724979996681,
+      0.11612407899519894,
+      0.13177186400571372,
+      0.11753356599365361,
+      0.12154659599764273,
+      0.11665953700139653,
+      0.08004739000170957,
+      0.06859789900772739,
+      0.09907866100547835,
+      0.13132044600206427
+    ]
+  },
+  "sample_counts": {
+    "acceleration": 100020,
+    "angular_velocity": 49980
+  },
+  "raw_duration_s": {
+    "acceleration": 59.999400119976,
+    "angular_velocity": 59.998799519807925
+  },
+  "peak_rss_bytes": 228999168,
+  "python": "3.11.18",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "cpu_count": 5
+}
