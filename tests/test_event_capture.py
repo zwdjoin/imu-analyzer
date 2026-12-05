@@ -297,3 +297,21 @@ def test_virtual_iio_cli_records_decoded_scan_without_claiming_measured(tmp_path
     np.testing.assert_allclose(recording.acceleration.x, [0.0, 0.001])
     assert recording.angular_velocity.unit == "deg/s"
     assert recording.temperature is not None
+
+
+def test_virtual_iio_cli_rejects_temperature_not_converted_to_celsius(tmp_path, capsys):
+    from imu_analyzer.cli import run
+
+    scan = tmp_path / "scan.bin"
+    scan.write_bytes(struct.pack("<qhhhhhhf", 0, 0, 0, 0, 0, 0, 0, 293.15))
+    channels = [
+        "timestamp_ns:0:<q:1:0:s",
+        "acc_x:8:<h:0.001:0:g", "acc_y:10:<h:0.001:0:g", "acc_z:12:<h:0.001:0:g",
+        "gyro_x:14:<h:0.01:0:deg/s", "gyro_y:16:<h:0.01:0:deg/s",
+        "gyro_z:18:<h:0.01:0:deg/s", "temperature_c:20:<f:1:0:K",
+    ]
+    args = ["capture-iio-virtual", str(scan), str(tmp_path / "bad.csv"), "--frame-size", "24"]
+    for channel in channels:
+        args.extend(["--channel", channel])
+    assert run(args) == 2
+    assert "must provide values in degC" in capsys.readouterr().err

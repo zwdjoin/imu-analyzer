@@ -49,6 +49,8 @@ class IioChannel:
             raise ValueError("IIO channel scale and offset must be finite")
         if self.role not in {"timestamp_ns", "timestamp_s"} and not self.unit.strip():
             raise ValueError("physical IIO channels require an explicit unit")
+        if self.role == "temperature_c" and self.unit != "degC":
+            raise ValueError("temperature_c IIO channels must provide values in degC")
 
     @property
     def size(self) -> int:
