@@ -52,6 +52,16 @@ def test_event_buffer_preserves_pre_and_post_batches_on_receiver_clock():
     assert capture.batches[1].acceleration_clock == "acc-clock"
 
 
+def test_event_buffer_time_eviction_releases_estimated_byte_budget():
+    buffer = EventCaptureBuffer(pre_seconds=0.1, post_seconds=0.0, max_bytes=5000)
+    buffer.append(_batch(0, 10.0), received_monotonic_s=0.0)
+    first_size = buffer._history_bytes
+    buffer.append(_batch(1, 10.02), received_monotonic_s=1.0)
+    assert buffer._history_bytes == buffer._history[0].payload_bytes
+    assert buffer._history_bytes == first_size
+    assert len(buffer._history) == 1
+
+
 def test_event_buffer_marks_prehistory_post_end_and_resource_truncation():
     early = EventCaptureBuffer(pre_seconds=2.0, post_seconds=1.0)
     early.append(_batch(0, 0.0), received_monotonic_s=0)

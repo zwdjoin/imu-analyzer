@@ -107,7 +107,9 @@ class EventCaptureBuffer:
     def _trim_history(self, now: float) -> None:
         cutoff = now - self.pre_seconds
         while self._history and self._history[0].received_monotonic_s < cutoff:
-            self._history_samples -= self._history.popleft().sample_count
+            removed = self._history.popleft()
+            self._history_samples -= removed.sample_count
+            self._history_bytes -= removed.payload_bytes
         while self._history and (
             len(self._history) > self.max_batches
             or self._history_samples > self.max_samples
