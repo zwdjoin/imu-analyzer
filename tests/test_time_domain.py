@@ -28,6 +28,7 @@ def test_jerk_uses_actual_irregular_times_and_second_order_edges():
 
     assert result.jerk_peak == pytest.approx(np.max(np.abs(expected_jerk)))
     assert result.jerk_rms == pytest.approx(np.sqrt(np.mean(expected_jerk**2)))
+    assert result.jerk_unit == "m/s^3"
 
 
 def test_peak_crest_factor_kurtosis_and_peak_prominence_have_explicit_formulas():

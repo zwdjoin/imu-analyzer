@@ -118,12 +118,24 @@ def _axis_features(
         pearson_kurtosis=(float(np.mean(centered**4) / variance**2) if variance else None),
         jerk_peak=float(np.max(np.abs(jerk))),
         jerk_rms=float(np.sqrt(np.mean(jerk * jerk))),
-        jerk_unit=f"{unit}/s",
+        jerk_unit=_jerk_unit(unit),
         peak_count=int(peak_indices.size),
         duration_s=float(timestamps[-1] - timestamps[0]),
         decay_time_s=_decay_time(values, timestamps),
         unit=unit,
     )
+
+
+def _jerk_unit(unit: str) -> str:
+    normalized = unit.strip().lower().replace("²", "^2")
+    known_units = {
+        "m/s^2": "m/s^3",
+        "m/s2": "m/s^3",
+        "g": "g/s",
+        "deg/s": "deg/s^2",
+        "rad/s": "rad/s^2",
+    }
+    return known_units.get(normalized, f"{unit}/s")
 
 
 def _selected_axis(
