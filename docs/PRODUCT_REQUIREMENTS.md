@@ -377,47 +377,47 @@
 
 ## REQ-IMU-025 Provider 接入 IIO、TCP 与 ASM330 类设备
 
-- 需求状态：APPROVED
+- 需求状态：IMPLEMENTED
 - 来源：`docs/ARCHITECTURE.md` Providers、`docs/ROADMAP.md` M4、`docs/REQUIREMENT_SOURCES.md`「数据来源、采集、存储」。
 - 目标与范围：通过 Provider 接入 Linux IIO buffer、TCP 远程源和实际传感器，优先验证 ASM330 系列；接口不与单一芯片绑定。
 - 验收标准：以实际设备/驱动验证数据、单位、时间戳、配置及错误；模拟/CSV provider 与硬件 provider 能并存。
 - 批准依据：2026-12-05 用户（项目验收主体）在当前 IMU 分析软件 ChatGPT 项目会话明确确认批准 M4 全阶段软件研发范围；历史候选采样率、量程、缓存长度等不自动定案。
 - 实施授权：用户 2026-12-05 独立授权 M4 软件设计、实现、模拟/fake provider、虚拟 IIO、TCP 回环、测试、评审和普通 PR 通过门禁后集成；真实设备连接、配置写入、采集、实车操作及实测验收须按实际环境另行授权。详见 HANDOVER.md。
-- 实现证据：PR #30 提供 `Provider` 生命周期协议、独立 ACC/GYRO/温度 `ProviderBatch`、requested/effective 配置及其状态、显式 gap（批次缺号不伪报样本数）、`RecordingAssembler` 与可读 IIO scan 解码器；当前 feature PR 包含 `capture-iio-virtual` 软件 fixture 路径，以及 `capture-iio DEVICE LAYOUT OUTPUT` 显式只读设备 buffer 适配。该适配不发现设备、不读取/写入 sysfs 或更改 buffer 状态；调用方提供 layout，read-only 打开指定 path，并要求 buffer 已由外部预先启用。requested 配置随录制保留，effective 保持 unknown；设备路径来源固定为 unspecified，provider 不能自行声明 simulated/measured。虚拟 IIO fixture 来源为 simulated。规范化 layout JSON 与 SHA-256 存入 sidecar，保留重放解码所需格式；frame 限 65,536 bytes、批次读上限 1 MiB、`frames_per_batch` 限 1–256，避免畸大 layout 导致内存耗尽。ACC/GYRO 三轴单位须一致；temperature channel 必须已转换并声明为 `degC`，不将 K/°F 误当摄氏。目标设备驱动、ABI/layout、配置、真实来源、ODR及物理采样仍未验证。
-- 集成证据：provider 核心由 PR #30（merge `d85e50d92d8e7ede5734658bb16cf32e7e41cd00`）集成；TCP/连续录制切片由 PR #31 集成；IIO read-only provider、layout traceability 和 capture integration 随 PR #33（head `f0813b7d669ebf3e706b6a8e6631b4795f05bdec`，merge `ed0e866ea72056fbcb35b587430e0953c32f1351`）集成。当前授权 PR 补齐 CLI 来源声明/核验依据与录制构建身份追溯；目标硬件/驱动仍未验证。
-- 测试证据：`tests/test_providers.py` 覆盖独立时钟、IIO binary scan 物理缩放、配置 unknown、gap、批次元数据、CSV 往返及错误拒绝；OS pipe 回归核验只读非阻塞 flags、EAGAIN 后部分 scan 保留及超限帧拒绝。`tests/test_event_capture.py` 覆盖虚拟 IIO CLI、来源分类、layout sidecar JSON/hash 及本批 source/build provenance。当前分支全量回归 175 项通过；`tests/test_tcp_provider.py` 与 `tests/test_streaming.py` 用本地 loopback 覆盖协议解析、重连/gap、超时、CLI、增量写盘、来源分类、温度/时钟追溯与中断文件；仅属软件验证，不构成设备或网络部署验收。
-- 验收证据：无；模拟器不能替代实采。
-- 状态依据：IIO 数据解码和 provider 软件核心已有测试；实际设备发现、驱动/配置、实际 ODR/scale/bandwidth/FIFO 与来源仍待目标设备实测。真实设备操作另行授权。
+- 实现证据：PR #30 提供 `Provider` 生命周期协议、独立 ACC/GYRO/温度 `ProviderBatch`、requested/effective 配置及其状态、显式 gap（批次缺号不伪报样本数）、`RecordingAssembler` 与 IIO scan 解码器。当前 IIO 软件切片支持虚拟 fixture 及 `capture-iio DEVICE LAYOUT OUTPUT` 显式只读 buffer 读取；layout JSON 可定义 scan 解码、单位和缩放。没有设备发现器；不会读取或校验 sysfs scan layout，不启用/重配 buffer；调用方需提供设备路径和 layout，且 buffer 须由外部预先启用。规范化 layout JSON 与 SHA-256 存入 sidecar。设备来源固定为 unspecified；声明/核验依据由操作者提供且未独立审计。真实 IIO 配置值和有效采样率未读取，effective 配置为 unknown。虚拟 IIO fixture 始终标为 simulated。frame 限 65,536 bytes、批次读上限 1 MiB、`frames_per_batch` 限 1–256；ACC/GYRO 三轴单位须一致，温度通道须声明为已换算的 `degC`。
+- 集成证据：provider 核心由 PR #30（merge `d85e50d92d8e7ede5734658bb16cf32e7e41cd00`）集成；TCP/连续录制切片由 PR #31 集成；只读 IIO provider、虚拟 IIO 与事件采集由 PR #33（head `f0813b7d669ebf3e706b6a8e6631b4795f05bdec`，merge `ed0e866ea72056fbcb35b587430e0953c32f1351`）集成；来源声明、核验依据及构建追溯由 PR #34（head `edb43407ba64e89b117062e4a7ae243f648879f4`，merge `f90d52572b8e5e436b43eccae615a144921b1730`）集成。
+- 测试证据：`tests/test_providers.py` 覆盖独立时钟、IIO binary scan 物理缩放、配置 unknown、gap、批次元数据、CSV 往返及错误拒绝；OS pipe 回归核验只读非阻塞 flags、EAGAIN 后部分 scan 保留及超限帧拒绝。`tests/test_event_capture.py` 覆盖虚拟 IIO CLI、来源分类、layout sidecar JSON/hash 及本批 source/build provenance。PR #34 最终 head 的既有全量回归为 177 项通过；`tests/test_tcp_provider.py` 与 `tests/test_streaming.py` 用本地 loopback 覆盖协议解析、重连/gap、超时、CLI、增量写盘、来源分类、温度/时钟追溯与中断文件；仅属软件验证，不构成设备或网络部署验收。
+- 验收证据：本次独立需求核对建议仅确认已有软件交付范围，不构成正式验收或真实设备验收；见 `docs/M4_SOFTWARE_ACCEPTANCE.md`。PR #34 精确 head CI run `47531440034` 的 Python 3.11/3.12 均 SUCCESS，独立评审无阻断；本地 177 项回归复用既有记录。
+- 状态依据：升为 IMPLEMENTED 是因为已有可定位、已集成并有测试覆盖的 IIO/TCP Provider 软件实现；此状态不表示 ASM330 或任一真实设备已验收。设备发现、驱动与 sysfs scan-layout 核对、有效配置读取、实际 ODR 与来源独立审计均为明确缺口，原真实设备验收标准不变。
 
 
 ## REQ-IMU-026 连续流、断连恢复和实时录制
 
-- 需求状态：APPROVED
+- 需求状态：IMPLEMENTED
 - 来源：`docs/ROADMAP.md` M4、`docs/REQUIREMENT_SOURCES.md`「数据来源、采集、存储」「界面与操作」。
 - 目标与范围：连续采集、连接中断/恢复、事件触发录制、采集配置、实时/离线复用核心分析；明确丢包和数据缺口。
 - 验收标准：断连恢复、时间戳连续性、取消、数据完整性和资源边界均在真实流源测试。
 - 批准依据：2026-12-05 用户（项目验收主体）在当前 IMU 分析软件 ChatGPT 项目会话明确确认批准 M4 全阶段软件研发范围；历史候选采样率、量程、缓存长度等不自动定案。
 - 实施授权：用户 2026-12-05 独立授权 M4 软件设计、实现、模拟/fake provider、虚拟 IIO、TCP 回环、测试、评审和普通 PR 通过门禁后集成；真实设备连接、配置写入、采集、实车操作及实测验收须按实际环境另行授权。详见 HANDOVER.md。
 - 实现证据：PR #31 增加 `capture-tcp HOST PORT OUTPUT`、可配置连接/读取超时与有限重连、逐批增量 CSV + sidecar/capture-log 写入；EOF 和传输 reset 显式记录并尝试恢复，远端序号缺失显式记录，恢复后继续录制。CLI 要求时长/批次上限，或显式 `--unbounded` 并提示存储可持续增长；Ctrl-C 可结束采集。本批有界事件缓存与阈值触发 CSV 窗口现可用于 TCP 和 IIO CLI；配置原始轴绝对峰值、释放滞回、前/后窗口及批次数/样本数/估算字节上限。事件批次接收单调时间在 provider read 返回后立即采样，再执行主录制写盘。窗口保存完整 provider 批次，不裁剪传感器时间戳；元数据标明请求/实际覆盖、截断及资源限制。GUI 增加 TCP 实时采集、工作线程、停止操作和最近 10 秒原始波形显示，事件窗口可选配置原始阈值、前/后秒数及 ACC/GYRO source；完成后回读主 CSV 并显示独立事件文件列表。连接/读超时为默认停止延迟边界。尚无真实设备长流、实测取消延迟/资源门槛或目标速率完整性验收。
-- 集成证据：基础连续流随 PR #31 集成；有界事件触发窗口、Linux IIO 入口及 GUI 实时 TCP 事件捕获随 PR #33（head `f0813b7d669ebf3e706b6a8e6631b4795f05bdec`，merge `ed0e866ea72056fbcb35b587430e0953c32f1351`）集成。当前授权 PR 补齐 CLI 来源声明/核验依据及 sidecar build metadata；真实流源验收未完成。
-- 测试证据：`tests/test_tcp_provider.py`、`tests/test_streaming.py` 验证 loopback EOF/reset 重连、显式批次 gap、超时、CLI 输出和开环录制选择、限制批次/取消停止、完整/中断文件、分块哈希、大日志低内存路径、不同传感器时间戳及不覆盖现有文件；`tests/test_event_capture.py` 覆盖触发迟滞、前后批次窗口、独立时钟/gap 保留、提前结束、资源上限、拒绝超大批次、事件 CSV/sidecar 及来源/构建元数据；GUI 测试核对各自 sensor clock 波形、可选事件参数传入 bounded recorder 及界面启用状态。当前分支全量软件回归 175 项通过。仅软件 fake/回环验证，不能替代真实流源验收。
-- 验收证据：无。
-- 状态依据：既有需求的软件研发范围已获批准及实施授权；实现、集成和验收待实际证据。原硬件/真实流验收标准不变，真实设备操作另行授权。
+- 集成证据：基础连续流随 PR #31 集成；有界事件触发窗口、Linux IIO 入口及 GUI 实时 TCP 事件捕获随 PR #33 集成；来源和 build metadata 随 PR #34（head `edb43407ba64e89b117062e4a7ae243f648879f4`，merge `f90d52572b8e5e436b43eccae615a144921b1730`）集成。真实流源验收未完成。
+- 测试证据：`tests/test_tcp_provider.py`、`tests/test_streaming.py` 验证 loopback EOF/reset 重连、显式批次 gap、超时、CLI 输出和开环录制选择、限制批次/取消停止、完整/中断文件、分块哈希、大日志低内存路径、不同传感器时间戳及不覆盖现有文件；`tests/test_event_capture.py` 覆盖触发迟滞、前后批次窗口、独立时钟/gap 保留、提前结束、资源上限、拒绝超大批次、事件 CSV/sidecar 及来源/构建元数据；GUI 测试核对各自 sensor clock 波形、可选事件参数传入 bounded recorder 及界面启用状态。PR #34 最终 head 的既有全量软件回归为 177 项通过。仅软件 fake/回环验证，不能替代真实流源验收。
+- 验收证据：本次独立需求核对建议仅确认连续 TCP 接入/GUI 实时呈现/限量录制/有限重连的已集成软件范围；真实流源条件下的验收未完成，见 `docs/M4_SOFTWARE_ACCEPTANCE.md`。PR #34 CI run `47531440034` 的 3.11/3.12 均 SUCCESS；独立评审无阻断；复用已有 177 项回归记录。
+- 状态依据：升为 IMPLEMENTED 是因为 CLI/GUI 连续采集、有限重连、增量录制、中断/gap 标记、停止与资源边界均有代码、回归及集成证据。不得以 loopback/fake 结果替代真实设备/流源验收；原要求的真实时间戳连续性、数据完整性、取消延迟及资源门槛不变。
 
 
 ## REQ-IMU-027 事件前后缓存与触发式录制
 
-- 需求状态：APPROVED
+- 需求状态：IMPLEMENTED
 - 来源：`docs/REQUIREMENT_SOURCES.md`「数据来源、采集、存储」「采样实验建议」。
 - 目标与范围：连续环形缓冲保留事件前后数据；历史建议为事件前 2 秒、后 3 秒，不能假设芯片 FIFO 容量足够。
 - 验收标准：在目标 ODR/通道数下验证缓冲覆盖、触发延迟、溢出及写盘完整性；原始时钟不被截断/伪造。
 - 批准依据：2026-12-05 用户（项目验收主体）在当前 IMU 分析软件 ChatGPT 项目会话明确确认批准 M4 全阶段软件研发范围；历史候选采样率、量程、缓存长度等不自动定案。
 - 实施授权：用户 2026-12-05 独立授权 M4 软件设计、实现、模拟/fake provider、虚拟 IIO、TCP 回环、测试、评审和普通 PR 通过门禁后集成；真实设备连接、配置写入、采集、实车操作及实测验收须按实际环境另行授权。详见 HANDOVER.md。
 - 实现证据：有界接收时钟 ring buffer 保存完整独立 ACC/GYRO/温度 provider 批次，并以 caller-supplied raw-axis peak threshold/hysteresis 触发窗口；TCP 和 IIO CLI 使用现有 CSV/JSON sidecar/capture-log 格式，IIO event 文件保留规范化 layout/hash。GUI TCP capture 可选设置 ACC/GYRO threshold 和前/后窗口，运行期间锁定配置，并分别呈现关闭、未触发或已保存事件文件。边界批次完整保留并标记实际覆盖、截断及资源限制；不补造样本、改 sensor clock 或推断行为。默认窗口不采纳历史 2/3 秒候选。目标 ODR 下的缓冲覆盖/触发延迟/溢出仍待目标硬件实测。
-- 集成证据：TCP 事件触发纵切片随 PR #31 集成；Linux IIO 与 GUI event-window 扩展随 PR #33（head `f0813b7d669ebf3e706b6a8e6631b4795f05bdec`，merge `ed0e866ea72056fbcb35b587430e0953c32f1351`）集成。当前授权 PR 补齐事件窗口来源声明/核验依据和构建元数据追溯；目标 ODR 下的硬件覆盖仍待实测。
+- 集成证据：TCP 事件触发随 PR #31 集成；Linux IIO 与 GUI event-window 扩展随 PR #33 集成；来源和构建元数据追溯随 PR #34（head `edb43407ba64e89b117062e4a7ae243f648879f4`，merge `f90d52572b8e5e436b43eccae615a144921b1730`）集成。目标 ODR 下硬件覆盖仍待实测。
 - 测试证据：`tests/test_event_capture.py` 验证 TCP 与 IIO CLI 的前后窗触发和事件落盘、IIO layout JSON/hash 保留、独立 sensor clocks/gaps、预历史不足、流结束截断、资源限制、滞回和错误诊断；`tests/test_events_gui.py` 覆盖 GUI 参数传递、运行时锁定和禁用/未触发结果区分。fake provider 始终为 simulated。
-- 验收证据：无。
-- 状态依据：既有需求的软件研发范围已获批准及实施授权；实现、集成和验收待实际证据。原硬件/真实流验收标准不变，真实设备操作另行授权。
+- 验收证据：本次独立需求核对建议仅确认已有 software ring-buffer、触发滞回、前后窗口写盘和边界/资源诊断实现范围，见 `docs/M4_SOFTWARE_ACCEPTANCE.md`。PR #34 CI run `47531440034` 的 3.11/3.12 均 SUCCESS，独立评审无阻断；复用 177 项回归记录。
+- 状态依据：升为 IMPLEMENTED 是因为 TCP/IIO CLI 和 GUI TCP 工作流已有实现、集成和测试证据。实际 ODR/通道数下的覆盖时长、溢出、触发延迟和写盘完整性仍需授权后的目标硬件验证，不能据此标为 VERIFIED。
 
 
 ## REQ-IMU-028 采样率、量程、带宽与 FIFO 配置验证
