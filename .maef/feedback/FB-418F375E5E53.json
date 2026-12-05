@@ -1,0 +1,9 @@
+{
+  "created": "2026-12-05T15:37:49+00:00",
+  "evidence": "/tmp/maef-allowed-paths-feedback.md",
+  "id": "FB-418F375E5E53",
+  "kind": "gap",
+  "source_project": "imu-analyzer",
+  "status": "PROPOSED",
+  "summary": "Recovery uses allowed_paths for stale invalidation as well as scope authorization, creating false stale tasks/tests"
+}

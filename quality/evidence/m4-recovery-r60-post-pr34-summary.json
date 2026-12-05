@@ -1,0 +1,455 @@
+{
+  "tool": "MAEF 0.2.3",
+  "command": "maef progress recover --project . --remote --pr 33 --pr 34 --summary",
+  "recorded_at": "2026-12-05",
+  "ledger_revision": 60,
+  "recover_head": "edb43407ba64e89b117062e4a7ae243f648879f4",
+  "current_main": "f90d52572b8e5e436b43eccae615a144921b1730",
+  "recover_head_tree": "54fa6a6882c3444cef5544b26f77e2ccc362099a",
+  "main_tree": "54fa6a6882c3444cef5544b26f77e2ccc362099a",
+  "status": "NEEDS_REVALIDATION",
+  "exit_code": 1,
+  "ready_to_resume": false,
+  "stale_task_count": 22,
+  "stale_task_ids": [
+    "M1-GUI-FILE-FLOW",
+    "M1-GUI-SELECTION-BOUNDS",
+    "M1-PERFORMANCE-BASELINE",
+    "M1-RECORDING-PLAYBACK",
+    "M1-RESIDUAL-FIXES",
+    "M1-REVIEW-FIXES",
+    "M1-SIGNAL-CORE",
+    "M1-TXT-DIAGNOSTIC",
+    "M2-ANALYSIS-WORKFLOW-018",
+    "M2-CALIBRATION-013",
+    "M2-CALIBRATION-FIT-013",
+    "M2-FREQUENCY-016",
+    "M2-SAMPLING-017",
+    "M2-SAMPLING-017-ANTI-ALIAS",
+    "M2-TEMPERATURE-COMP-013",
+    "M2-TEMPERATURE-SERIES-013",
+    "M2-TIME-DOMAIN-015",
+    "M3-BASELINE-SEGMENTATION",
+    "M3-EVENT-WORKFLOW",
+    "M3-INTENSITY-MORPHOLOGY",
+    "M4-PROVIDER-CORE",
+    "M4-STREAM-RECORDER"
+  ],
+  "stale_test_count": 115,
+  "test_evidence_status_counts": {
+    "HISTORICAL_UNRESOLVED": 44,
+    "REQUIRED_STALE": 71,
+    "SUPERSEDED": 2,
+    "REQUIRED_CURRENT": 2
+  },
+  "matched_path_counts_per_task_overlap": {
+    "product_source": 114,
+    "test_source": 86,
+    "process_documentation": 34,
+    "requirement_contract": 7,
+    "historical_evidence": 525
+  },
+  "task_path_classification": {
+    "M1-GUI-FILE-FLOW": {
+      "implementation_commit": "070a6e2a71056eea0b4f261c5bd470f4cac65a7a",
+      "matched_paths_by_kind": {
+        "product_source": 1,
+        "test_source": 1
+      },
+      "examples": {
+        "product_source": [
+          "src/imu_analyzer/csv_io.py"
+        ],
+        "test_source": [
+          "tests/test_data_core.py"
+        ]
+      }
+    },
+    "M1-GUI-SELECTION-BOUNDS": {
+      "implementation_commit": "fa7f894f0a2dda569b9f3e84241332753d972572",
+      "matched_paths_by_kind": {
+        "product_source": 1,
+        "test_source": 1
+      },
+      "examples": {
+        "product_source": [
+          "src/imu_analyzer/ui.py"
+        ],
+        "test_source": [
+          "tests/test_data_core.py"
+        ]
+      }
+    },
+    "M1-PERFORMANCE-BASELINE": {
+      "implementation_commit": "ad67e8fb54b1a5ddd2747bbb8acab675437ae7a9",
+      "matched_paths_by_kind": {
+        "process_documentation": 1,
+        "requirement_contract": 1,
+        "historical_evidence": 81
+      },
+      "examples": {
+        "requirement_contract": [
+          "docs/PRODUCT_REQUIREMENTS.md"
+        ],
+        "process_documentation": [
+          "docs/MVP_ACCEPTANCE.md"
+        ],
+        "historical_evidence": [
+          "quality/evidence/m1-performance-reproduction-check.md"
+        ]
+      }
+    },
+    "M1-RECORDING-PLAYBACK": {
+      "implementation_commit": "781b3c56522c6dfd936342e308cdf519e5cba3f0",
+      "matched_paths_by_kind": {
+        "product_source": 1
+      },
+      "examples": {
+        "product_source": [
+          "src/imu_analyzer/ui.py"
+        ]
+      }
+    },
+    "M1-RESIDUAL-FIXES": {
+      "implementation_commit": "99ea1f324661345a87dcb9566b327f2a3a214b0b",
+      "matched_paths_by_kind": {
+        "product_source": 1,
+        "test_source": 1
+      },
+      "examples": {
+        "product_source": [
+          "src/imu_analyzer/ui.py"
+        ],
+        "test_source": [
+          "tests/test_data_core.py"
+        ]
+      }
+    },
+    "M1-REVIEW-FIXES": {
+      "implementation_commit": "3c18d66903d9e5ffbe90d2e168b7209dd5b589b4",
+      "matched_paths_by_kind": {
+        "product_source": 19,
+        "test_source": 16
+      },
+      "examples": {
+        "product_source": [
+          "src/imu_analyzer/analysis.py"
+        ],
+        "test_source": [
+          "tests/test_analysis_workflow.py"
+        ]
+      }
+    },
+    "M1-SIGNAL-CORE": {
+      "implementation_commit": "5195340e2b0a03aaf0d105a6f7397119a4ff920f",
+      "matched_paths_by_kind": {
+        "product_source": 19,
+        "test_source": 16
+      },
+      "examples": {
+        "product_source": [
+          "src/imu_analyzer/analysis.py"
+        ],
+        "test_source": [
+          "tests/test_analysis_workflow.py"
+        ]
+      }
+    },
+    "M1-TXT-DIAGNOSTIC": {
+      "implementation_commit": "c1337b74250e8d8548109065b6ab82353eb55466",
+      "matched_paths_by_kind": {
+        "requirement_contract": 1,
+        "historical_evidence": 85,
+        "product_source": 1
+      },
+      "examples": {
+        "product_source": [
+          "src/imu_analyzer/csv_io.py"
+        ],
+        "requirement_contract": [
+          "docs/PRODUCT_REQUIREMENTS.md"
+        ],
+        "historical_evidence": [
+          "quality/evidence/m1-performance-baseline.md"
+        ]
+      }
+    },
+    "M2-ANALYSIS-WORKFLOW-018": {
+      "implementation_commit": "fa7f894f0a2dda569b9f3e84241332753d972572",
+      "matched_paths_by_kind": {
+        "process_documentation": 7,
+        "requirement_contract": 1,
+        "historical_evidence": 95,
+        "product_source": 15,
+        "test_source": 12
+      },
+      "examples": {
+        "product_source": [
+          "src/imu_analyzer/calibration.py"
+        ],
+        "test_source": [
+          "tests/test_analysis_workflow.py"
+        ],
+        "requirement_contract": [
+          "docs/PRODUCT_REQUIREMENTS.md"
+        ],
+        "process_documentation": [
+          "README.md"
+        ],
+        "historical_evidence": [
+          "quality/evidence/m1-performance-baseline.md"
+        ]
+      }
+    },
+    "M2-CALIBRATION-013": {
+      "implementation_commit": "21ec87a87672f7c438cd46402f8ae3c60efcd3e1",
+      "matched_paths_by_kind": {
+        "product_source": 1,
+        "test_source": 1
+      },
+      "examples": {
+        "product_source": [
+          "src/imu_analyzer/calibration.py"
+        ],
+        "test_source": [
+          "tests/test_calibration.py"
+        ]
+      }
+    },
+    "M2-CALIBRATION-FIT-013": {
+      "implementation_commit": "54c91ca162b2fd7902cb4791b2bb9a8888878892",
+      "matched_paths_by_kind": {
+        "process_documentation": 7,
+        "requirement_contract": 1,
+        "historical_evidence": 91,
+        "product_source": 15,
+        "test_source": 12
+      },
+      "examples": {
+        "product_source": [
+          "src/imu_analyzer/calibration.py"
+        ],
+        "test_source": [
+          "tests/test_analysis_workflow.py"
+        ],
+        "requirement_contract": [
+          "docs/PRODUCT_REQUIREMENTS.md"
+        ],
+        "process_documentation": [
+          "README.md"
+        ],
+        "historical_evidence": [
+          "quality/evidence/m1-performance-baseline.md"
+        ]
+      }
+    },
+    "M2-FREQUENCY-016": {
+      "implementation_commit": "dc44a5c482b9acbec3f0409ae001f49854b965bb",
+      "matched_paths_by_kind": {
+        "process_documentation": 1,
+        "product_source": 1,
+        "test_source": 1
+      },
+      "examples": {
+        "product_source": [
+          "src/imu_analyzer/spectral.py"
+        ],
+        "test_source": [
+          "tests/test_spectral.py"
+        ],
+        "process_documentation": [
+          "docs/SIGNAL_ANALYSIS.md"
+        ]
+      }
+    },
+    "M2-SAMPLING-017": {
+      "implementation_commit": "8176199da571da356e39c43ece37b2561200043b",
+      "matched_paths_by_kind": {
+        "process_documentation": 1
+      },
+      "examples": {
+        "process_documentation": [
+          "docs/SIGNAL_ANALYSIS.md"
+        ]
+      }
+    },
+    "M2-SAMPLING-017-ANTI-ALIAS": {
+      "implementation_commit": "8176199da571da356e39c43ece37b2561200043b",
+      "matched_paths_by_kind": {
+        "process_documentation": 1
+      },
+      "examples": {
+        "process_documentation": [
+          "docs/SIGNAL_ANALYSIS.md"
+        ]
+      }
+    },
+    "M2-TEMPERATURE-COMP-013": {
+      "implementation_commit": "d37152327e3196bc9445776c801d5fe33253de47",
+      "matched_paths_by_kind": {
+        "process_documentation": 7,
+        "requirement_contract": 1,
+        "historical_evidence": 89,
+        "product_source": 15,
+        "test_source": 12
+      },
+      "examples": {
+        "product_source": [
+          "src/imu_analyzer/calibration.py"
+        ],
+        "test_source": [
+          "tests/test_analysis_workflow.py"
+        ],
+        "requirement_contract": [
+          "docs/PRODUCT_REQUIREMENTS.md"
+        ],
+        "process_documentation": [
+          "README.md"
+        ],
+        "historical_evidence": [
+          "quality/evidence/m1-performance-baseline.md"
+        ]
+      }
+    },
+    "M2-TEMPERATURE-SERIES-013": {
+      "implementation_commit": "db511d701f31ce7f0a62a7e5eb8840fddc5c60b7",
+      "matched_paths_by_kind": {
+        "process_documentation": 7,
+        "requirement_contract": 1,
+        "historical_evidence": 78,
+        "product_source": 13,
+        "test_source": 8
+      },
+      "examples": {
+        "product_source": [
+          "src/imu_analyzer/cli.py"
+        ],
+        "test_source": [
+          "tests/test_analysis_workflow.py"
+        ],
+        "requirement_contract": [
+          "docs/PRODUCT_REQUIREMENTS.md"
+        ],
+        "process_documentation": [
+          "README.md"
+        ],
+        "historical_evidence": [
+          "quality/evidence/m2-software-acceptance-progress-check.json"
+        ]
+      }
+    },
+    "M2-TIME-DOMAIN-015": {
+      "implementation_commit": "a4bc4d502c2437c4f8d8ff004d0217d8aa665ae9",
+      "matched_paths_by_kind": {
+        "process_documentation": 1
+      },
+      "examples": {
+        "process_documentation": [
+          "docs/SIGNAL_ANALYSIS.md"
+        ]
+      }
+    },
+    "M3-BASELINE-SEGMENTATION": {
+      "implementation_commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+      "matched_paths_by_kind": {
+        "product_source": 2,
+        "test_source": 1
+      },
+      "examples": {
+        "product_source": [
+          "src/imu_analyzer/cli.py"
+        ],
+        "test_source": [
+          "tests/test_events_gui.py"
+        ]
+      }
+    },
+    "M3-EVENT-WORKFLOW": {
+      "implementation_commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+      "matched_paths_by_kind": {
+        "product_source": 2,
+        "test_source": 1
+      },
+      "examples": {
+        "product_source": [
+          "src/imu_analyzer/cli.py"
+        ],
+        "test_source": [
+          "tests/test_events_gui.py"
+        ]
+      }
+    },
+    "M3-INTENSITY-MORPHOLOGY": {
+      "implementation_commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+      "matched_paths_by_kind": {
+        "product_source": 2,
+        "test_source": 1
+      },
+      "examples": {
+        "product_source": [
+          "src/imu_analyzer/cli.py"
+        ],
+        "test_source": [
+          "tests/test_events_gui.py"
+        ]
+      }
+    },
+    "M4-PROVIDER-CORE": {
+      "implementation_commit": "541c17e395cda3faef12748620a1119392219332",
+      "matched_paths_by_kind": {
+        "product_source": 2,
+        "test_source": 1
+      },
+      "examples": {
+        "product_source": [
+          "src/imu_analyzer/providers/__init__.py"
+        ],
+        "test_source": [
+          "tests/test_providers.py"
+        ]
+      }
+    },
+    "M4-STREAM-RECORDER": {
+      "implementation_commit": "81abd5b56f272dead37ae5ef787f5d6fbb40c272",
+      "matched_paths_by_kind": {
+        "process_documentation": 1,
+        "requirement_contract": 1,
+        "historical_evidence": 6,
+        "product_source": 3,
+        "test_source": 1
+      },
+      "examples": {
+        "product_source": [
+          "src/imu_analyzer/cli.py"
+        ],
+        "test_source": [
+          "tests/test_event_capture.py"
+        ],
+        "requirement_contract": [
+          "docs/PRODUCT_REQUIREMENTS.md"
+        ],
+        "process_documentation": [
+          "HANDOVER.md"
+        ],
+        "historical_evidence": [
+          "quality/evidence/m4-iio-recovery-r60.json"
+        ]
+      }
+    }
+  },
+  "checkpoint_next_action_before_revision61": "Restore GitHub write access and push the current authorized M4 branch; then obtain exact remote-head CI and independent PR review and integrate through existing quality gates. Do not mark M4 accepted from local tests or review alone.",
+  "resolved_github_blocker_count": 2,
+  "pr_33": {
+    "state": "MERGED",
+    "head": "f0813b7d669ebf3e706b6a8e6631b4795f05bdec",
+    "merge": "ed0e866ea72056fbcb35b587430e0953c32f1351",
+    "ci_run": "47529433060"
+  },
+  "pr_34": {
+    "state": "MERGED",
+    "head": "edb43407ba64e89b117062e4a7ae243f648879f4",
+    "merge": "f90d52572b8e5e436b43eccae615a144921b1730",
+    "ci_run": "47531440034"
+  },
+  "note": "Path counts overlap across task allowlists. A matching path marks a task stale, then associated tests can be marked stale. Stale does not mean the historical command failed. Task examples are capped at one path per category."
+}

@@ -1,0 +1,14 @@
+{
+  "command": "maef requirement check --registry docs/PRODUCT_REQUIREMENTS.md",
+  "status": "VALID",
+  "exit_code": 0,
+  "requirement_count": 43,
+  "state_counts": {
+    "APPROVED": 4,
+    "VERIFIED": 14,
+    "IMPLEMENTED": 10,
+    "PROPOSED": 15
+  },
+  "issues": [],
+  "notice": "只检查记录格式和字段存在；不校验证据内容/真实性，不认证批准人，不代表正式产品验收。"
+}
