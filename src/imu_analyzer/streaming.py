@@ -10,13 +10,16 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Self
+from typing import TYPE_CHECKING, Self
 
 import numpy as np
 
 from .csv_io import REQUIRED_COLUMNS, _number
 from .models import RecordingKind
 from .providers.core import CaptureConfiguration, Provider, ProviderBatch, ProviderGap
+
+if TYPE_CHECKING:
+    from .event_capture import EventTriggeredRecorder
 
 
 def _gap_dict(gap: ProviderGap) -> dict[str, object]:
@@ -460,6 +463,8 @@ def capture_stream(
     max_batches: int | None = None,
     stop_event=None,
     on_batch: Callable[[ProviderBatch], None] | None = None,
+    event_recorder: EventTriggeredRecorder | None = None,
+    receiver_clock: Callable[[], float] = time.monotonic,
     metadata: tuple[tuple[str, str], ...] = (),
 ) -> CaptureRunResult:
     """Pull until a limit, cancellation, end of stream, or provider error."""
@@ -469,6 +474,7 @@ def capture_stream(
         raise ValueError("max_batches must be positive")
     started_provider = False
     writer: StreamingCsvWriter | None = None
+    event_recorder_finished = False
     started = time.monotonic()
     batch_count = 0
     try:
@@ -488,6 +494,8 @@ def capture_stream(
             ),
             metadata=metadata,
         )
+        if event_recorder is not None:
+            event_recorder.start(provider.source, provider.source_kind, effective)
         while True:
             if stop_event is not None and stop_event.is_set():
                 break
@@ -501,10 +509,16 @@ def capture_stream(
                 continue
             if batch is None:
                 break
+            received_monotonic_s = receiver_clock()
             writer.append(batch)
             batch_count += 1
+            if event_recorder is not None:
+                event_recorder.on_batch(batch, received_monotonic_s=received_monotonic_s)
             if on_batch is not None:
                 on_batch(batch)
+        if event_recorder is not None:
+            event_recorder.finish()
+            event_recorder_finished = True
         if not writer.has_sensor_samples:
             writer.abort()
             raise ValueError("capture ended before both ACC and GYRO samples were received")
@@ -519,6 +533,15 @@ def capture_stream(
             time.monotonic() - started,
         )
     except Exception as exc:
+        if event_recorder is not None and not event_recorder_finished:
+            event_recorder_finished = True
+            try:
+                event_recorder.finish()
+            except (OSError, RuntimeError, ValueError) as finalize_exc:
+                # Keep the provider/stream failure as the primary error while
+                # retaining any event-window write failure for diagnosis.
+                if hasattr(exc, "add_note"):
+                    exc.add_note(f"event-window finalization also failed: {finalize_exc!r}")
         if writer is not None:
             if writer.has_sensor_samples and not writer._closed:
                 writer.mark_interrupted(str(exc))

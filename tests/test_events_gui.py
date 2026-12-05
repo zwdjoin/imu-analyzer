@@ -40,3 +40,30 @@ def test_gui_lists_marks_and_navigates_detected_events(qtbot):
     window.event_sigma_input.setValue(7)
     assert not window.export_report_button.isEnabled()
     assert window.events_table.rowCount() == 0
+
+
+def test_gui_renders_live_provider_batches_with_independent_sensor_clocks(qtbot):
+    from imu_analyzer.models import SensorAxis
+    from imu_analyzer.providers import ProviderBatch
+    from imu_analyzer.ui import MainWindow
+
+    window = MainWindow()
+    qtbot.addWidget(window)
+    acc_times = np.array([100.0, 100.01, 100.02])
+    gyro_times = np.array([50.0, 50.02])
+    batch = ProviderBatch(
+        0,
+        SensorAxis(acc_times, [1, 2, 3], [4, 5, 6], [7, 8, 9], "g"),
+        SensorAxis(gyro_times, [10, 11], [12, 13], [14, 15], "deg/s"),
+        acceleration_clock="acc-clock",
+        angular_velocity_clock="gyro-clock",
+    )
+    window._update_live_capture(batch)
+    x_values, y_values = window.curves[0].getData()
+    np.testing.assert_allclose(x_values, acc_times)
+    np.testing.assert_allclose(y_values, [1, 2, 3])
+    window.sensor_selector.setCurrentIndex(1)
+    window._update_live_capture(batch)
+    x_values, y_values = window.curves[0].getData()
+    np.testing.assert_allclose(x_values, gyro_times)
+    np.testing.assert_allclose(y_values, [10, 11])

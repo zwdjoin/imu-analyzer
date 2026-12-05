@@ -49,6 +49,8 @@ class IioChannel:
             raise ValueError("IIO channel scale and offset must be finite")
         if self.role not in {"timestamp_ns", "timestamp_s"} and not self.unit.strip():
             raise ValueError("physical IIO channels require an explicit unit")
+        if self.role == "temperature_c" and self.unit != "degC":
+            raise ValueError("temperature_c IIO channels must provide values in degC")
 
     @property
     def size(self) -> int:
@@ -59,8 +61,8 @@ class IioChannel:
 class IioScanLayout:
     frame_size: int
     channels: tuple[IioChannel, ...]
-    acceleration_unit: str = "m/s^2"
-    angular_velocity_unit: str = "deg/s"
+    acceleration_unit: str | None = None
+    angular_velocity_unit: str | None = None
     temperature_clock: str = "iio_scan_timestamp"
 
     def __post_init__(self) -> None:
@@ -86,6 +88,22 @@ class IioScanLayout:
             present = group.intersection(roles)
             if present and present != group:
                 raise ValueError(f"IIO {prefix} channels must include x, y and z together")
+            if present:
+                units = {channel.unit for channel in self.channels if channel.role in group}
+                if len(units) != 1:
+                    raise ValueError(f"IIO {prefix} axis channels must declare one consistent unit")
+                channel_unit = units.pop()
+                field = "acceleration_unit" if prefix == "acc" else "angular_velocity_unit"
+                layout_unit = getattr(self, field)
+                if layout_unit is not None and layout_unit != channel_unit:
+                    raise ValueError(
+                        f"IIO {prefix} layout unit {layout_unit!r} differs from channel unit {channel_unit!r}"
+                    )
+                object.__setattr__(self, field, channel_unit)
+        if self.acceleration_unit is None:
+            object.__setattr__(self, "acceleration_unit", "m/s^2")
+        if self.angular_velocity_unit is None:
+            object.__setattr__(self, "angular_velocity_unit", "deg/s")
 
 
 class IioBufferProvider:
@@ -208,3 +226,13 @@ class IioBufferProvider:
 
     def stop(self) -> None:
         self._running = False
+
+
+class VirtualIioProvider(IioBufferProvider):
+    """Software-only IIO scan provider for fixtures and decoder integration tests."""
+
+    def __init__(self, stream: BinaryIO, layout: IioScanLayout, *, frames_per_batch: int = 64) -> None:
+        super().__init__(
+            stream, layout, source="virtual-iio:injected-scan-stream",
+            frames_per_batch=frames_per_batch,
+        )
