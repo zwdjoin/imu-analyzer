@@ -4,6 +4,7 @@ Project base: 2501ef93a96d8b1584c1930f7c90398372558edb
 MAEF upstream main: 5abd39e04d87739d3448189e8b72b8b802c9d4be (maef-core 0.1.0)
 Installed isolated CLI: /workspace/.imu-analyzer-tools/maef-878b505-venv/bin/maef
 Installed editable source after safe refresh: /tmp/maef-main-5abd
+No `maef` executable was present on shell PATH. A separate legacy /workspace/.imu-analyzer-tools/venv remains at the earlier 5932470… install with its older bundled Skill; it was not selected or modified.
 
 Source checks
 -------------
@@ -52,3 +53,13 @@ Captured JSON outputs compared byte-for-byte equal (cmp exit=0); registry SHA-25
 Scope note
 ----------
 The MAEF checker validates heading/state syntax and presence of selected evidence fields. It does not authenticate approvers, inspect evidence semantics or content, validate paths/commits, or perform product acceptance. M2-M6 remain PROPOSED and unauthorized.
+
+GitHub delivery and recovery checkpoint
+----------------------------------------
+- IMU Analyzer PR #6: https://github.com/zwdjoin/imu-analyzer/pull/6
+- PR head: 45c54e783302328f34ae03821b3d5a559052d983; squash merge: f576733d19a80bca50c7586b006016285f4ee422.
+- CI run 47480084416: checks (3.11)=SUCCESS, checks (3.12)=SUCCESS.
+- GitHub PR formal review: none requested/recorded. The author reviewed the diff and command evidence; no human intervention was requested.
+- Post-merge exact registry check on main: VALID, 43 requirements, process exit 0.
+- Existing MAEF progress checkpoint updated by `maef progress record` from revision 12 to 13, retaining all 5 tasks and 18 historical test records. `progress check` returned VALID/exit 0, execution INCOMPLETE, acceptance NOT_ASSESSED. `progress recover` returned NEEDS_REVALIDATION/exit 1 and listed M1-SIGNAL-CORE, M1-RECORDING-PLAYBACK, and M1-GUI-FILE-FLOW because later changes touched their allowed implementation paths. No M1 tasks, tests, or product acceptance states were changed.
+- Token usage and exact active engineering time were unavailable from host telemetry; not estimated.
