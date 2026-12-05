@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "project_id": "imu-analyzer",
-  "revision": 22,
+  "revision": 24,
   "history": [
     {
       "revision": 1,
@@ -10252,6 +10252,1932 @@
           "blockers": [
             "Windows/macOS 实机验收按用户决定延期，不阻塞 M2。",
             "当前工作批尚待 GitHub CI 与 PR 集成。"
+          ]
+        }
+      }
+    },
+    {
+      "revision": 23,
+      "note": "PR17 的分析工作流已合并且双版本 CI 与独立审查通过，正式完成该 MAEF 执行任务；继续 REQ-IMU-013 多姿态拟合，温度补偿因无温度输入保持未实现。",
+      "snapshot": {
+        "changes": {
+          "CHG-M1-AUTO": {
+            "title": "用户授权的 M1 自动持续研发",
+            "source_ref": "用户消息：2026-12-04 关于 IMU Analyzer M1 自动持续研发及普通 PR 门禁授权",
+            "status": "AUTHORIZED"
+          },
+          "CHG-M2-AUTO": {
+            "title": "用户授权的 M2 全阶段自动持续研发",
+            "source_ref": "PR #8 授权提交 c401266a2872a9e612d751a0f7c478b0a849bf4f；用户 2026-12-05 明确授权 M2 全阶段自动研发及普通 PR 门禁合并",
+            "status": "AUTHORIZED"
+          }
+        },
+        "tasks": {
+          "M1-SIGNAL-CORE": {
+            "title": "六轴数据模型、确定性模拟、CSV 导入与区间统计",
+            "change_ids": [
+              "CHG-M1-AUTO"
+            ],
+            "dependencies": [],
+            "allowed_paths": [
+              "src/imu_analyzer/**",
+              "tests/**"
+            ],
+            "owner": "codex-cloud",
+            "run_id": "imu-analyzer-2026-12-04-r1",
+            "stage": "DONE",
+            "implementation_commit": "5195340e2b0a03aaf0d105a6f7397119a4ff920f",
+            "required_tests": [
+              "TEST-M1-CORE-REVALIDATE-519",
+              "TEST-M1-CORE-RUFF-519"
+            ]
+          },
+          "M1-RECORDING-PLAYBACK": {
+            "title": "记录播放、暂停、定位与异步时间轴保存往返",
+            "change_ids": [
+              "CHG-M1-AUTO"
+            ],
+            "dependencies": [],
+            "allowed_paths": [
+              "src/imu_analyzer/ui.py"
+            ],
+            "owner": "codex-cloud",
+            "run_id": "imu-analyzer-2026-12-04-r1",
+            "stage": "DONE",
+            "implementation_commit": "781b3c56522c6dfd936342e308cdf519e5cba3f0",
+            "required_tests": [
+              "TEST-M1-PLAYBACK-FULL-781B",
+              "TEST-M1-PLAYBACK-RUFF-781B",
+              "TEST-M1-PLAYBACK-CI-781B"
+            ]
+          },
+          "M1-GUI-FILE-FLOW": {
+            "title": "GUI 文件打开、保存与元数据往返集成验证",
+            "change_ids": [
+              "CHG-M1-AUTO"
+            ],
+            "dependencies": [],
+            "allowed_paths": [
+              "src/imu_analyzer/csv_io.py",
+              "tests/test_data_core.py"
+            ],
+            "owner": "codex-cloud",
+            "run_id": "imu-analyzer-2026-12-04-r1",
+            "stage": "DONE",
+            "implementation_commit": "070a6e2a71056eea0b4f261c5bd470f4cac65a7a",
+            "required_tests": [
+              "TEST-M1-GUI-FLOW-FULL-070",
+              "TEST-M1-GUI-FLOW-RUFF-070",
+              "TEST-M1-GUI-FLOW-CI-070"
+            ]
+          },
+          "M1-REVIEW-FIXES": {
+            "title": "修复独立评审发现的 M1 输入与选区缺陷",
+            "change_ids": [
+              "CHG-M1-AUTO"
+            ],
+            "dependencies": [],
+            "allowed_paths": [
+              "src/imu_analyzer/**",
+              "tests/**"
+            ],
+            "owner": "codex-cloud",
+            "run_id": "imu-analyzer-2026-12-05-r2",
+            "stage": "DONE",
+            "implementation_commit": "3c18d66903d9e5ffbe90d2e168b7209dd5b589b4",
+            "required_tests": [
+              "TEST-M1-REVIEW-FULL-3C18",
+              "TEST-M1-REVIEW-RUFF-3C18"
+            ]
+          },
+          "M1-PLATFORM-ACCEPTANCE": {
+            "title": "Windows 与 macOS 实机及原生文件对话框验收",
+            "change_ids": [
+              "CHG-M1-AUTO"
+            ],
+            "dependencies": [],
+            "allowed_paths": [
+              "tests/**",
+              "quality/evidence/**",
+              "docs/**"
+            ],
+            "owner": "codex-cloud",
+            "run_id": "imu-analyzer-2026-12-05-r2",
+            "stage": "BLOCKED",
+            "implementation_commit": null,
+            "required_tests": []
+          },
+          "M1-RESIDUAL-FIXES": {
+            "title": "M1 时间定位、空选区统计与 TXT 路径诊断修复",
+            "change_ids": [
+              "CHG-M1-AUTO"
+            ],
+            "dependencies": [],
+            "allowed_paths": [
+              "src/imu_analyzer/ui.py",
+              "tests/test_data_core.py"
+            ],
+            "owner": "codex-cloud",
+            "run_id": "imu-analyzer-2026-12-05-m2-resume",
+            "stage": "DONE",
+            "implementation_commit": "99ea1f324661345a87dcb9566b327f2a3a214b0b",
+            "required_tests": [
+              "TEST-M1-RESIDUAL-FULL-99EA",
+              "TEST-M1-RESIDUAL-CI-99EA"
+            ]
+          },
+          "M2-SAMPLING-017": {
+            "title": "非均匀采样诊断与显式重采样策略",
+            "change_ids": [
+              "CHG-M2-AUTO"
+            ],
+            "dependencies": [],
+            "allowed_paths": [
+              "src/imu_analyzer/sampling.py",
+              "tests/test_sampling.py",
+              "docs/SIGNAL_ANALYSIS.md"
+            ],
+            "owner": "codex-cloud-m2",
+            "run_id": "imu-analyzer-2026-12-05-m2-resume",
+            "stage": "DONE",
+            "implementation_commit": "8176199da571da356e39c43ece37b2561200043b",
+            "required_tests": [
+              "TEST-M2-SAMPLING-CORRECTION-LOCAL-817",
+              "TEST-M2-SAMPLING-CORRECTION-CI-817"
+            ]
+          },
+          "M2-CALIBRATION-013": {
+            "title": "显式零偏校正、坐标变换与动态分量",
+            "change_ids": [
+              "CHG-M2-AUTO"
+            ],
+            "dependencies": [],
+            "allowed_paths": [
+              "src/imu_analyzer/calibration.py",
+              "tests/test_calibration.py"
+            ],
+            "owner": "codex-cloud-m2",
+            "run_id": "imu-analyzer-2026-12-05-m2-resume",
+            "stage": "DONE",
+            "implementation_commit": "21ec87a87672f7c438cd46402f8ae3c60efcd3e1",
+            "required_tests": [
+              "TEST-M2-CALIBRATION-LOCAL-21EC",
+              "TEST-M2-CALIBRATION-CI-21EC"
+            ]
+          },
+          "M2-FILTERING-014": {
+            "title": "可配置低通、高通与带通滤波及原始对照",
+            "change_ids": [
+              "CHG-M2-AUTO"
+            ],
+            "dependencies": [
+              "M2-SAMPLING-017"
+            ],
+            "allowed_paths": [
+              "src/imu_analyzer/filtering.py",
+              "tests/test_filtering.py",
+              "pyproject.toml",
+              "uv.lock"
+            ],
+            "owner": "codex-cloud-m2",
+            "run_id": "imu-analyzer-2026-12-05-m2-resume",
+            "stage": "DONE",
+            "implementation_commit": "8176199da571da356e39c43ece37b2561200043b",
+            "required_tests": [
+              "TEST-M2-FILTERING-LOCAL-817",
+              "TEST-M2-FILTERING-CI-817"
+            ]
+          },
+          "M2-SAMPLING-017-ANTI-ALIAS": {
+            "title": "在完整规则栅格上抗混叠并校验累计时钟漂移",
+            "change_ids": [
+              "CHG-M2-AUTO"
+            ],
+            "dependencies": [
+              "M2-SAMPLING-017"
+            ],
+            "allowed_paths": [
+              "src/imu_analyzer/sampling.py",
+              "src/imu_analyzer/filtering.py",
+              "tests/test_sampling.py",
+              "tests/test_filtering.py",
+              "docs/SIGNAL_ANALYSIS.md"
+            ],
+            "owner": "codex-cloud-m2",
+            "run_id": "imu-analyzer-2026-12-05-m2-resume",
+            "stage": "DONE",
+            "implementation_commit": "8176199da571da356e39c43ece37b2561200043b",
+            "required_tests": [
+              "TEST-M2-ANTIALIAS-LOCAL-817",
+              "TEST-M2-ANTIALIAS-CI-817"
+            ]
+          },
+          "M2-TIME-DOMAIN-015": {
+            "title": "M2 时域振动特征计算与参考测试",
+            "change_ids": [
+              "CHG-M2-AUTO"
+            ],
+            "dependencies": [
+              "M2-CALIBRATION-013",
+              "M2-SAMPLING-017"
+            ],
+            "allowed_paths": [
+              "src/imu_analyzer/analysis.py",
+              "tests/test_time_domain.py",
+              "docs/SIGNAL_ANALYSIS.md"
+            ],
+            "owner": "codex-cloud-m2",
+            "run_id": "imu-analyzer-2026-12-05-m2-resume",
+            "stage": "DONE",
+            "implementation_commit": "a4bc4d502c2437c4f8d8ff004d0217d8aa665ae9",
+            "required_tests": [
+              "TEST-M2-TIME-DOMAIN-LOCAL-A4BC"
+            ]
+          },
+          "M2-FREQUENCY-016": {
+            "title": "FFT、Welch PSD 与 STFT 核心分析",
+            "change_ids": [
+              "CHG-M2-AUTO"
+            ],
+            "dependencies": [
+              "M2-SAMPLING-017"
+            ],
+            "allowed_paths": [
+              "src/imu_analyzer/spectral.py",
+              "tests/test_spectral.py",
+              "docs/SIGNAL_ANALYSIS.md"
+            ],
+            "owner": "codex-cloud-m2",
+            "run_id": "imu-analyzer-2026-12-05-m2-resume",
+            "stage": "DONE",
+            "implementation_commit": "dc44a5c482b9acbec3f0409ae001f49854b965bb",
+            "required_tests": [
+              "TEST-M2-FREQUENCY-LOCAL-DC44A5C"
+            ]
+          },
+          "M2-ANALYSIS-WORKFLOW-018": {
+            "title": "配置化分析工作流、GUI/CLI报告和可视化",
+            "change_ids": [
+              "CHG-M2-AUTO"
+            ],
+            "dependencies": [
+              "M2-TIME-DOMAIN-015",
+              "M2-FREQUENCY-016",
+              "M2-SAMPLING-017"
+            ],
+            "allowed_paths": [
+              "src/imu_analyzer/**",
+              "tests/**",
+              "README.md",
+              "docs/**",
+              "quality/evidence/**"
+            ],
+            "owner": "codex-cloud",
+            "run_id": "imu-analyzer-2026-12-05-m2-resume",
+            "stage": "DONE",
+            "implementation_commit": "fa7f894f0a2dda569b9f3e84241332753d972572",
+            "required_tests": [
+              "TEST-M2-ANALYSIS-WORKFLOW-LOCAL-FA7"
+            ]
+          },
+          "M1-GUI-SELECTION-BOUNDS": {
+            "title": "传感器切换时同步 GUI 选择区边界",
+            "change_ids": [
+              "CHG-M1-AUTO"
+            ],
+            "dependencies": [],
+            "allowed_paths": [
+              "src/imu_analyzer/ui.py",
+              "tests/test_data_core.py"
+            ],
+            "owner": "codex-cloud",
+            "run_id": "imu-analyzer-2026-12-05-m2-resume",
+            "stage": "DONE",
+            "implementation_commit": "fa7f894f0a2dda569b9f3e84241332753d972572",
+            "required_tests": [
+              "TEST-M1-GUI-BOUNDS-FA7"
+            ]
+          },
+          "M2-CALIBRATION-FIT-013": {
+            "title": "多姿态传感器标定拟合与误差报告",
+            "change_ids": [
+              "CHG-M2-AUTO"
+            ],
+            "dependencies": [
+              "M2-CALIBRATION-013"
+            ],
+            "allowed_paths": [
+              "src/imu_analyzer/**",
+              "tests/**",
+              "README.md",
+              "docs/**",
+              "quality/evidence/**"
+            ],
+            "owner": "codex-cloud",
+            "run_id": "imu-analyzer-2026-12-05-m2-resume",
+            "stage": "IN_PROGRESS",
+            "implementation_commit": null,
+            "required_tests": []
+          }
+        },
+        "tests": {
+          "TEST-M1-FULL-781B": {
+            "task_ids": [
+              "M1-SIGNAL-CORE"
+            ],
+            "commit": "781b3c56522c6dfd936342e308cdf519e5cba3f0",
+            "command": [
+              "env -u DISPLAY -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": ".maef/evidence/m1-playback-tests-781b3c5.txt",
+              "sha256": "ff169c35cd854c7d79af0ac737af62e2557b290d50f2ea2bbcad9cccfa86c88a"
+            }
+          },
+          "TEST-M1-RUFF-781B": {
+            "task_ids": [
+              "M1-SIGNAL-CORE"
+            ],
+            "commit": "781b3c56522c6dfd936342e308cdf519e5cba3f0",
+            "command": [
+              ".venv/bin/ruff check src tests"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": ".maef/evidence/m1-playback-ruff-781b3c5.txt",
+              "sha256": "f08bdda4e29585b184a7de565669337094d783aee0e7c6c64433c32ccf809250"
+            }
+          },
+          "TEST-M1-PLAYBACK-FULL-781B": {
+            "task_ids": [
+              "M1-RECORDING-PLAYBACK"
+            ],
+            "commit": "781b3c56522c6dfd936342e308cdf519e5cba3f0",
+            "command": [
+              "env -u DISPLAY -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-playback-tests-781b3c5.txt",
+              "sha256": "ff169c35cd854c7d79af0ac737af62e2557b290d50f2ea2bbcad9cccfa86c88a"
+            }
+          },
+          "TEST-M1-PLAYBACK-RUFF-781B": {
+            "task_ids": [
+              "M1-RECORDING-PLAYBACK"
+            ],
+            "commit": "781b3c56522c6dfd936342e308cdf519e5cba3f0",
+            "command": [
+              ".venv/bin/ruff check src tests"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-playback-ruff-781b3c5.txt",
+              "sha256": "f08bdda4e29585b184a7de565669337094d783aee0e7c6c64433c32ccf809250"
+            }
+          },
+          "TEST-M1-PLAYBACK-CI-781B": {
+            "task_ids": [
+              "M1-RECORDING-PLAYBACK"
+            ],
+            "commit": "781b3c56522c6dfd936342e308cdf519e5cba3f0",
+            "command": [
+              "gh api repos/zwdjoin/imu-analyzer/actions/runs/47309632285/jobs"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-core-ci-781b3c5.json",
+              "sha256": "c72daae8cc65cd9f0e690c386084b124ba1deac3de331bafcf7af879ad908d0b"
+            }
+          },
+          "TEST-M1-CORE-FULL-6BB": {
+            "task_ids": [
+              "M1-SIGNAL-CORE"
+            ],
+            "commit": "6bb6f8e3bda062815b6fa2e4cbde85782a4922f3",
+            "command": [
+              "env -u DISPLAY -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-core-tests-6bb6f8e.txt",
+              "sha256": "11c04379913662c520ee3c983834170afdac4043760b62c9f44862b1cd309377"
+            }
+          },
+          "TEST-M1-CORE-RUFF-6BB": {
+            "task_ids": [
+              "M1-SIGNAL-CORE"
+            ],
+            "commit": "6bb6f8e3bda062815b6fa2e4cbde85782a4922f3",
+            "command": [
+              ".venv/bin/ruff check src tests"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-core-ruff-6bb6f8e.txt",
+              "sha256": "f08bdda4e29585b184a7de565669337094d783aee0e7c6c64433c32ccf809250"
+            }
+          },
+          "TEST-M1-CORE-CI-6BB": {
+            "task_ids": [
+              "M1-SIGNAL-CORE"
+            ],
+            "commit": "6bb6f8e3bda062815b6fa2e4cbde85782a4922f3",
+            "command": [
+              "gh api repos/zwdjoin/imu-analyzer/actions/runs/47310597816/jobs"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-core-ci-6bb6f8e.json",
+              "sha256": "95389ff703533cde7578387ea2e605fe5f6e0e1948e068d24fb7e3f48aee1557"
+            }
+          },
+          "TEST-M1-CORE-FULL-070": {
+            "task_ids": [
+              "M1-SIGNAL-CORE"
+            ],
+            "commit": "070a6e2a71056eea0b4f261c5bd470f4cac65a7a",
+            "command": [
+              "env -u DISPLAY -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-gui-flow-tests-070a6e2.txt",
+              "sha256": "ec17fac9b38d59dfe014b249ae61400edfa7d387ee6b373afe9d4793782ddcf7"
+            }
+          },
+          "TEST-M1-CORE-RUFF-070": {
+            "task_ids": [
+              "M1-SIGNAL-CORE"
+            ],
+            "commit": "070a6e2a71056eea0b4f261c5bd470f4cac65a7a",
+            "command": [
+              ".venv/bin/ruff check src tests"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-gui-flow-ruff-070a6e2.txt",
+              "sha256": "f08bdda4e29585b184a7de565669337094d783aee0e7c6c64433c32ccf809250"
+            }
+          },
+          "TEST-M1-CORE-CI-070": {
+            "task_ids": [
+              "M1-SIGNAL-CORE"
+            ],
+            "commit": "070a6e2a71056eea0b4f261c5bd470f4cac65a7a",
+            "command": [
+              "gh api repos/zwdjoin/imu-analyzer/actions/runs/47311172454/jobs"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-gui-flow-ci-070a6e2.json",
+              "sha256": "e75bb377cf2d7ee7d3b8a4aece11e5694e58371f9c7c0b285feb32e6f548135b"
+            }
+          },
+          "TEST-M1-GUI-FLOW-FULL-070": {
+            "task_ids": [
+              "M1-GUI-FILE-FLOW"
+            ],
+            "commit": "070a6e2a71056eea0b4f261c5bd470f4cac65a7a",
+            "command": [
+              "env -u DISPLAY -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-gui-flow-tests-070a6e2.txt",
+              "sha256": "ec17fac9b38d59dfe014b249ae61400edfa7d387ee6b373afe9d4793782ddcf7"
+            }
+          },
+          "TEST-M1-GUI-FLOW-RUFF-070": {
+            "task_ids": [
+              "M1-GUI-FILE-FLOW"
+            ],
+            "commit": "070a6e2a71056eea0b4f261c5bd470f4cac65a7a",
+            "command": [
+              ".venv/bin/ruff check src tests"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-gui-flow-ruff-070a6e2.txt",
+              "sha256": "f08bdda4e29585b184a7de565669337094d783aee0e7c6c64433c32ccf809250"
+            }
+          },
+          "TEST-M1-GUI-FLOW-CI-070": {
+            "task_ids": [
+              "M1-GUI-FILE-FLOW"
+            ],
+            "commit": "070a6e2a71056eea0b4f261c5bd470f4cac65a7a",
+            "command": [
+              "gh api repos/zwdjoin/imu-analyzer/actions/runs/47311172454/jobs"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-gui-flow-ci-070a6e2.json",
+              "sha256": "e75bb377cf2d7ee7d3b8a4aece11e5694e58371f9c7c0b285feb32e6f548135b"
+            }
+          },
+          "TEST-M1-REVIEW-FULL-3C18": {
+            "task_ids": [
+              "M1-REVIEW-FIXES"
+            ],
+            "commit": "3c18d66903d9e5ffbe90d2e168b7209dd5b589b4",
+            "command": [
+              ".venv/bin/pytest -q"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-review-local-verification.txt",
+              "sha256": "fe17035f1d9b3a0a9ba1b457f79e0096ba4846f0d18dbf2cd3685f66b0828a95"
+            }
+          },
+          "TEST-M1-REVIEW-RUFF-3C18": {
+            "task_ids": [
+              "M1-REVIEW-FIXES"
+            ],
+            "commit": "3c18d66903d9e5ffbe90d2e168b7209dd5b589b4",
+            "command": [
+              ".venv/bin/ruff check src tests"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-review-local-verification.txt",
+              "sha256": "fe17035f1d9b3a0a9ba1b457f79e0096ba4846f0d18dbf2cd3685f66b0828a95"
+            }
+          },
+          "TEST-M1-REVIEW-MAIN-CI-311-AB5E": {
+            "task_ids": [
+              "M1-REVIEW-FIXES"
+            ],
+            "commit": "ab5e55aede9d4501e85e97de51105851f440e832",
+            "command": [
+              "gh api repos/zwdjoin/imu-analyzer/actions/runs/47475054336/jobs (checks Python 3.11)"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-review-main-ci-ab5e55a.json",
+              "sha256": "0da43b38e8c6e9bd09f19e7d333b06e7f85bbc5fc145d2c7820fe9dea1110afe"
+            }
+          },
+          "TEST-M1-REVIEW-MAIN-CI-312-AB5E": {
+            "task_ids": [
+              "M1-REVIEW-FIXES"
+            ],
+            "commit": "ab5e55aede9d4501e85e97de51105851f440e832",
+            "command": [
+              "gh api repos/zwdjoin/imu-analyzer/actions/runs/47475054336/jobs (checks Python 3.12)"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-review-main-ci-ab5e55a.json",
+              "sha256": "0da43b38e8c6e9bd09f19e7d333b06e7f85bbc5fc145d2c7820fe9dea1110afe"
+            }
+          },
+          "TEST-M1-RESIDUAL-FULL-99EA": {
+            "task_ids": [
+              "M1-RESIDUAL-FIXES"
+            ],
+            "commit": "99ea1f324661345a87dcb9566b327f2a3a214b0b",
+            "command": [
+              "pytest",
+              "-q",
+              "tests/test_data_core.py"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-residual-validation.md",
+              "sha256": "2f3eddf12acc8efb8200099a9e4384e697b64f874d9e3edf54f1d166cffe1c09"
+            }
+          },
+          "TEST-M1-RESIDUAL-CI-99EA": {
+            "task_ids": [
+              "M1-RESIDUAL-FIXES"
+            ],
+            "commit": "99ea1f324661345a87dcb9566b327f2a3a214b0b",
+            "command": [
+              "GitHub Actions run 47484289186; Python 3.11 and 3.12"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-residual-validation.md",
+              "sha256": "2f3eddf12acc8efb8200099a9e4384e697b64f874d9e3edf54f1d166cffe1c09"
+            }
+          },
+          "TEST-M2-SAMPLING-LOCAL-E28": {
+            "task_ids": [
+              "M2-SAMPLING-017"
+            ],
+            "commit": "e28e73d78bf8609e964cca418dc1c05750b81e77",
+            "command": [
+              "QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q tests/test_sampling.py; full suite"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m2-sampling-validation.md",
+              "sha256": "590fc4e8b61a297a532fcd545ab63120ef94e384dcf3a708a66135a31ed0e748"
+            }
+          },
+          "TEST-M2-CALIBRATION-LOCAL-21EC": {
+            "task_ids": [
+              "M2-CALIBRATION-013"
+            ],
+            "commit": "21ec87a87672f7c438cd46402f8ae3c60efcd3e1",
+            "command": [
+              "pytest",
+              "-q",
+              "tests/test_calibration.py"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m2-calibration-validation.md",
+              "sha256": "46033d752ffeab84afa18caf647c4022a3cc8d1f98e42e07ecfc4c549d891b70"
+            }
+          },
+          "TEST-M2-CALIBRATION-CI-21EC": {
+            "task_ids": [
+              "M2-CALIBRATION-013"
+            ],
+            "commit": "21ec87a87672f7c438cd46402f8ae3c60efcd3e1",
+            "command": [
+              "GitHub Actions run 47484637850; Python 3.11 and 3.12"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m2-calibration-validation.md",
+              "sha256": "46033d752ffeab84afa18caf647c4022a3cc8d1f98e42e07ecfc4c549d891b70"
+            }
+          },
+          "TEST-M2-FEATURES-LOCAL-ED0": {
+            "task_ids": [
+              "M2-FILTERING-014"
+            ],
+            "commit": "ed0bd89fcb29f941176a03a54af858bc999c95e9",
+            "command": [
+              "QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q; .venv/bin/ruff check src tests; git diff --check"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m2-feature-batch-local-ed0bd89.txt",
+              "sha256": "ecdd127221593a4cd45de401a9e6215725419c682a3d1b7b58ff55dbba412910"
+            }
+          },
+          "TEST-M2-FILTERING-CI-0715": {
+            "task_ids": [
+              "M2-FILTERING-014"
+            ],
+            "commit": "0715ec430fe020f1f4184cfde1068b4c55bfa8df",
+            "command": [
+              "GitHub Actions run 47485646907; PR #14 Python 3.11/3.12 check conclusions"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m2-filtering-ci-0715.md",
+              "sha256": "363325f4a9d80ea032512bce0c6c1155ad7a6643e91ab585b1acb92ef182e1cb"
+            }
+          },
+          "TEST-M1-CORE-REVALIDATE-519": {
+            "task_ids": [
+              "M1-SIGNAL-CORE"
+            ],
+            "commit": "5195340e2b0a03aaf0d105a6f7397119a4ff920f",
+            "command": [
+              "QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-signal-core-revalidation-5195340.md",
+              "sha256": "581ef2a1af101085e0b98038f9ee94394d940b260099ac9c999fb1ce60ad364e"
+            }
+          },
+          "TEST-M1-CORE-RUFF-519": {
+            "task_ids": [
+              "M1-SIGNAL-CORE"
+            ],
+            "commit": "5195340e2b0a03aaf0d105a6f7397119a4ff920f",
+            "command": [
+              ".venv/bin/ruff check src tests"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-signal-core-revalidation-5195340.md",
+              "sha256": "581ef2a1af101085e0b98038f9ee94394d940b260099ac9c999fb1ce60ad364e"
+            }
+          },
+          "TEST-M2-FILTERING-LOCAL-817": {
+            "task_ids": [
+              "M2-FILTERING-014"
+            ],
+            "commit": "8176199da571da356e39c43ece37b2561200043b",
+            "command": [
+              "QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q tests/test_sampling.py tests/test_filtering.py",
+              "QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q",
+              ".venv/bin/ruff check .",
+              "git diff --check"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m2-pr14-final-validation-8176199.md",
+              "sha256": "5bf7fd3d09dc07bdbe1833cf18dc9dc79fa9520dafc348b14d3f75a4ee90276d"
+            }
+          },
+          "TEST-M2-FILTERING-CI-817": {
+            "task_ids": [
+              "M2-FILTERING-014"
+            ],
+            "commit": "8176199da571da356e39c43ece37b2561200043b",
+            "command": [
+              "GitHub Actions run 47487873546; Python 3.11/3.12"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m2-pr14-ci-8176199.json",
+              "sha256": "9c16137c9cd8cf292dd8293406a122f0b6c39edf1ddabb3b5041f6a0dcda2da0"
+            }
+          },
+          "TEST-M2-ANTIALIAS-LOCAL-817": {
+            "task_ids": [
+              "M2-SAMPLING-017-ANTI-ALIAS"
+            ],
+            "commit": "8176199da571da356e39c43ece37b2561200043b",
+            "command": [
+              "QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q tests/test_sampling.py tests/test_filtering.py",
+              "QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m2-pr14-final-validation-8176199.md",
+              "sha256": "5bf7fd3d09dc07bdbe1833cf18dc9dc79fa9520dafc348b14d3f75a4ee90276d"
+            }
+          },
+          "TEST-M2-ANTIALIAS-CI-817": {
+            "task_ids": [
+              "M2-SAMPLING-017-ANTI-ALIAS"
+            ],
+            "commit": "8176199da571da356e39c43ece37b2561200043b",
+            "command": [
+              "GitHub Actions run 47487873546; Python 3.11/3.12"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m2-pr14-ci-8176199.json",
+              "sha256": "9c16137c9cd8cf292dd8293406a122f0b6c39edf1ddabb3b5041f6a0dcda2da0"
+            }
+          },
+          "TEST-M2-SAMPLING-CORRECTION-LOCAL-817": {
+            "task_ids": [
+              "M2-SAMPLING-017"
+            ],
+            "commit": "8176199da571da356e39c43ece37b2561200043b",
+            "command": [
+              "QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q tests/test_sampling.py tests/test_filtering.py",
+              "QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m2-pr14-final-validation-8176199.md",
+              "sha256": "5bf7fd3d09dc07bdbe1833cf18dc9dc79fa9520dafc348b14d3f75a4ee90276d"
+            }
+          },
+          "TEST-M2-SAMPLING-CORRECTION-CI-817": {
+            "task_ids": [
+              "M2-SAMPLING-017"
+            ],
+            "commit": "8176199da571da356e39c43ece37b2561200043b",
+            "command": [
+              "GitHub Actions run 47487873546; Python 3.11/3.12"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m2-pr14-ci-8176199.json",
+              "sha256": "9c16137c9cd8cf292dd8293406a122f0b6c39edf1ddabb3b5041f6a0dcda2da0"
+            }
+          },
+          "TEST-M2-TIME-DOMAIN-LOCAL-A4BC": {
+            "task_ids": [
+              "M2-TIME-DOMAIN-015"
+            ],
+            "commit": "a4bc4d502c2437c4f8d8ff004d0217d8aa665ae9",
+            "command": [
+              "QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q tests/test_time_domain.py",
+              "QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q",
+              ".venv/bin/ruff check src tests",
+              "git diff --check"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m2-time-domain-local-a4bc4d5.md",
+              "sha256": "311d78bf449c992ad582bc11671df669eebf4d715fa2d4fec9d3b36f600b9e5b"
+            }
+          },
+          "TEST-M2-FREQUENCY-LOCAL-D911": {
+            "task_ids": [
+              "M2-FREQUENCY-016"
+            ],
+            "commit": "d9119649b73ed69e831fbeba688fb72201ff4f40",
+            "command": [
+              "QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q tests/test_spectral.py",
+              "QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q",
+              ".venv/bin/ruff check src tests",
+              "git diff --check"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m2-frequency-local-d911964.md",
+              "sha256": "0d259f3c4b5229c45bb95b77da8886df1b37b904a0dddf86c7995e25a212d56e"
+            }
+          },
+          "TEST-M2-FREQUENCY-LOCAL-DC44A5C": {
+            "task_ids": [
+              "M2-FREQUENCY-016"
+            ],
+            "commit": "dc44a5c482b9acbec3f0409ae001f49854b965bb",
+            "command": [
+              "QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q tests/test_spectral.py",
+              "QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q",
+              ".venv/bin/ruff check src tests",
+              "git diff --check"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m2-frequency-local-dc44a5c.md",
+              "sha256": "8181359a0cb8a80874ad01be62381a81a5015f2af00a9d70f8acce6731012858"
+            }
+          },
+          "TEST-M2-ANALYSIS-WORKFLOW-LOCAL-FA7": {
+            "task_ids": [
+              "M2-ANALYSIS-WORKFLOW-018"
+            ],
+            "commit": "fa7f894f0a2dda569b9f3e84241332753d972572",
+            "command": [
+              ".venv/bin/pytest -q",
+              ".venv/bin/ruff check src tests",
+              "git diff --check"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m2-analysis-workflow-local-fa7f894.md",
+              "sha256": "f19a9ad55e55a2f8ae608d6fa1f35421e227fc64d064a561a42160d8145f31a5"
+            }
+          },
+          "TEST-M1-GUI-BOUNDS-FA7": {
+            "task_ids": [
+              "M1-GUI-SELECTION-BOUNDS"
+            ],
+            "commit": "fa7f894f0a2dda569b9f3e84241332753d972572",
+            "command": [
+              ".venv/bin/pytest -q",
+              ".venv/bin/ruff check src tests",
+              "git diff --check"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m2-analysis-workflow-local-fa7f894.md",
+              "sha256": "f19a9ad55e55a2f8ae608d6fa1f35421e227fc64d064a561a42160d8145f31a5"
+            }
+          },
+          "TEST-M2-WORKFLOW-CI-17": {
+            "task_ids": [
+              "M2-ANALYSIS-WORKFLOW-018"
+            ],
+            "commit": "a17d996c1dc0c5c0803ad629a0f6692a7e1441f0",
+            "command": [
+              "GitHub Actions run 47494545842; Python 3.11 and 3.12"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m2-pr17-integration-a17d996.md",
+              "sha256": "ecfd0d9e4109ead55b1c061f80b8492f8177cc12aed91edbfb3ee59672bd2646"
+            }
+          }
+        },
+        "checkpoint": {
+          "coordinator": "codex-cloud",
+          "run_id": "imu-analyzer-2026-12-05-m2-resume",
+          "head_commit": "3b0b5a7f13b85a54087409bd8bfcb229b3448999",
+          "current_task": "M2-CALIBRATION-FIT-013",
+          "next_action": "完成已知非共面静态姿态均值到参考向量的三轴仿射标定拟合 CLI；验证重建偏置/坐标变换和逐姿态残差，标记温度通道缺失限制。随后继续 M2 未完成验收/测试，PR 通过双版本 CI 与独立审查后集成。",
+          "blockers": [
+            "Windows/macOS 实机验收按用户决定延期，不阻塞 M2。"
+          ]
+        }
+      }
+    },
+    {
+      "revision": 24,
+      "note": "完成 M2-013 多姿态标定拟合 CLI；21 项针对性测试、87 项全量回归、Ruff 通过，官方 MAEF 任务已 DONE；需求仍 IMPLEMENTED，缺真实数据与正式验收。",
+      "snapshot": {
+        "changes": {
+          "CHG-M1-AUTO": {
+            "title": "用户授权的 M1 自动持续研发",
+            "source_ref": "用户消息：2026-12-04 关于 IMU Analyzer M1 自动持续研发及普通 PR 门禁授权",
+            "status": "AUTHORIZED"
+          },
+          "CHG-M2-AUTO": {
+            "title": "用户授权的 M2 全阶段自动持续研发",
+            "source_ref": "PR #8 授权提交 c401266a2872a9e612d751a0f7c478b0a849bf4f；用户 2026-12-05 明确授权 M2 全阶段自动研发及普通 PR 门禁合并",
+            "status": "AUTHORIZED"
+          }
+        },
+        "tasks": {
+          "M1-SIGNAL-CORE": {
+            "title": "六轴数据模型、确定性模拟、CSV 导入与区间统计",
+            "change_ids": [
+              "CHG-M1-AUTO"
+            ],
+            "dependencies": [],
+            "allowed_paths": [
+              "src/imu_analyzer/**",
+              "tests/**"
+            ],
+            "owner": "codex-cloud",
+            "run_id": "imu-analyzer-2026-12-04-r1",
+            "stage": "DONE",
+            "implementation_commit": "5195340e2b0a03aaf0d105a6f7397119a4ff920f",
+            "required_tests": [
+              "TEST-M1-CORE-REVALIDATE-519",
+              "TEST-M1-CORE-RUFF-519"
+            ]
+          },
+          "M1-RECORDING-PLAYBACK": {
+            "title": "记录播放、暂停、定位与异步时间轴保存往返",
+            "change_ids": [
+              "CHG-M1-AUTO"
+            ],
+            "dependencies": [],
+            "allowed_paths": [
+              "src/imu_analyzer/ui.py"
+            ],
+            "owner": "codex-cloud",
+            "run_id": "imu-analyzer-2026-12-04-r1",
+            "stage": "DONE",
+            "implementation_commit": "781b3c56522c6dfd936342e308cdf519e5cba3f0",
+            "required_tests": [
+              "TEST-M1-PLAYBACK-FULL-781B",
+              "TEST-M1-PLAYBACK-RUFF-781B",
+              "TEST-M1-PLAYBACK-CI-781B"
+            ]
+          },
+          "M1-GUI-FILE-FLOW": {
+            "title": "GUI 文件打开、保存与元数据往返集成验证",
+            "change_ids": [
+              "CHG-M1-AUTO"
+            ],
+            "dependencies": [],
+            "allowed_paths": [
+              "src/imu_analyzer/csv_io.py",
+              "tests/test_data_core.py"
+            ],
+            "owner": "codex-cloud",
+            "run_id": "imu-analyzer-2026-12-04-r1",
+            "stage": "DONE",
+            "implementation_commit": "070a6e2a71056eea0b4f261c5bd470f4cac65a7a",
+            "required_tests": [
+              "TEST-M1-GUI-FLOW-FULL-070",
+              "TEST-M1-GUI-FLOW-RUFF-070",
+              "TEST-M1-GUI-FLOW-CI-070"
+            ]
+          },
+          "M1-REVIEW-FIXES": {
+            "title": "修复独立评审发现的 M1 输入与选区缺陷",
+            "change_ids": [
+              "CHG-M1-AUTO"
+            ],
+            "dependencies": [],
+            "allowed_paths": [
+              "src/imu_analyzer/**",
+              "tests/**"
+            ],
+            "owner": "codex-cloud",
+            "run_id": "imu-analyzer-2026-12-05-r2",
+            "stage": "DONE",
+            "implementation_commit": "3c18d66903d9e5ffbe90d2e168b7209dd5b589b4",
+            "required_tests": [
+              "TEST-M1-REVIEW-FULL-3C18",
+              "TEST-M1-REVIEW-RUFF-3C18"
+            ]
+          },
+          "M1-PLATFORM-ACCEPTANCE": {
+            "title": "Windows 与 macOS 实机及原生文件对话框验收",
+            "change_ids": [
+              "CHG-M1-AUTO"
+            ],
+            "dependencies": [],
+            "allowed_paths": [
+              "tests/**",
+              "quality/evidence/**",
+              "docs/**"
+            ],
+            "owner": "codex-cloud",
+            "run_id": "imu-analyzer-2026-12-05-r2",
+            "stage": "BLOCKED",
+            "implementation_commit": null,
+            "required_tests": []
+          },
+          "M1-RESIDUAL-FIXES": {
+            "title": "M1 时间定位、空选区统计与 TXT 路径诊断修复",
+            "change_ids": [
+              "CHG-M1-AUTO"
+            ],
+            "dependencies": [],
+            "allowed_paths": [
+              "src/imu_analyzer/ui.py",
+              "tests/test_data_core.py"
+            ],
+            "owner": "codex-cloud",
+            "run_id": "imu-analyzer-2026-12-05-m2-resume",
+            "stage": "DONE",
+            "implementation_commit": "99ea1f324661345a87dcb9566b327f2a3a214b0b",
+            "required_tests": [
+              "TEST-M1-RESIDUAL-FULL-99EA",
+              "TEST-M1-RESIDUAL-CI-99EA"
+            ]
+          },
+          "M2-SAMPLING-017": {
+            "title": "非均匀采样诊断与显式重采样策略",
+            "change_ids": [
+              "CHG-M2-AUTO"
+            ],
+            "dependencies": [],
+            "allowed_paths": [
+              "src/imu_analyzer/sampling.py",
+              "tests/test_sampling.py",
+              "docs/SIGNAL_ANALYSIS.md"
+            ],
+            "owner": "codex-cloud-m2",
+            "run_id": "imu-analyzer-2026-12-05-m2-resume",
+            "stage": "DONE",
+            "implementation_commit": "8176199da571da356e39c43ece37b2561200043b",
+            "required_tests": [
+              "TEST-M2-SAMPLING-CORRECTION-LOCAL-817",
+              "TEST-M2-SAMPLING-CORRECTION-CI-817"
+            ]
+          },
+          "M2-CALIBRATION-013": {
+            "title": "显式零偏校正、坐标变换与动态分量",
+            "change_ids": [
+              "CHG-M2-AUTO"
+            ],
+            "dependencies": [],
+            "allowed_paths": [
+              "src/imu_analyzer/calibration.py",
+              "tests/test_calibration.py"
+            ],
+            "owner": "codex-cloud-m2",
+            "run_id": "imu-analyzer-2026-12-05-m2-resume",
+            "stage": "DONE",
+            "implementation_commit": "21ec87a87672f7c438cd46402f8ae3c60efcd3e1",
+            "required_tests": [
+              "TEST-M2-CALIBRATION-LOCAL-21EC",
+              "TEST-M2-CALIBRATION-CI-21EC"
+            ]
+          },
+          "M2-FILTERING-014": {
+            "title": "可配置低通、高通与带通滤波及原始对照",
+            "change_ids": [
+              "CHG-M2-AUTO"
+            ],
+            "dependencies": [
+              "M2-SAMPLING-017"
+            ],
+            "allowed_paths": [
+              "src/imu_analyzer/filtering.py",
+              "tests/test_filtering.py",
+              "pyproject.toml",
+              "uv.lock"
+            ],
+            "owner": "codex-cloud-m2",
+            "run_id": "imu-analyzer-2026-12-05-m2-resume",
+            "stage": "DONE",
+            "implementation_commit": "8176199da571da356e39c43ece37b2561200043b",
+            "required_tests": [
+              "TEST-M2-FILTERING-LOCAL-817",
+              "TEST-M2-FILTERING-CI-817"
+            ]
+          },
+          "M2-SAMPLING-017-ANTI-ALIAS": {
+            "title": "在完整规则栅格上抗混叠并校验累计时钟漂移",
+            "change_ids": [
+              "CHG-M2-AUTO"
+            ],
+            "dependencies": [
+              "M2-SAMPLING-017"
+            ],
+            "allowed_paths": [
+              "src/imu_analyzer/sampling.py",
+              "src/imu_analyzer/filtering.py",
+              "tests/test_sampling.py",
+              "tests/test_filtering.py",
+              "docs/SIGNAL_ANALYSIS.md"
+            ],
+            "owner": "codex-cloud-m2",
+            "run_id": "imu-analyzer-2026-12-05-m2-resume",
+            "stage": "DONE",
+            "implementation_commit": "8176199da571da356e39c43ece37b2561200043b",
+            "required_tests": [
+              "TEST-M2-ANTIALIAS-LOCAL-817",
+              "TEST-M2-ANTIALIAS-CI-817"
+            ]
+          },
+          "M2-TIME-DOMAIN-015": {
+            "title": "M2 时域振动特征计算与参考测试",
+            "change_ids": [
+              "CHG-M2-AUTO"
+            ],
+            "dependencies": [
+              "M2-CALIBRATION-013",
+              "M2-SAMPLING-017"
+            ],
+            "allowed_paths": [
+              "src/imu_analyzer/analysis.py",
+              "tests/test_time_domain.py",
+              "docs/SIGNAL_ANALYSIS.md"
+            ],
+            "owner": "codex-cloud-m2",
+            "run_id": "imu-analyzer-2026-12-05-m2-resume",
+            "stage": "DONE",
+            "implementation_commit": "a4bc4d502c2437c4f8d8ff004d0217d8aa665ae9",
+            "required_tests": [
+              "TEST-M2-TIME-DOMAIN-LOCAL-A4BC"
+            ]
+          },
+          "M2-FREQUENCY-016": {
+            "title": "FFT、Welch PSD 与 STFT 核心分析",
+            "change_ids": [
+              "CHG-M2-AUTO"
+            ],
+            "dependencies": [
+              "M2-SAMPLING-017"
+            ],
+            "allowed_paths": [
+              "src/imu_analyzer/spectral.py",
+              "tests/test_spectral.py",
+              "docs/SIGNAL_ANALYSIS.md"
+            ],
+            "owner": "codex-cloud-m2",
+            "run_id": "imu-analyzer-2026-12-05-m2-resume",
+            "stage": "DONE",
+            "implementation_commit": "dc44a5c482b9acbec3f0409ae001f49854b965bb",
+            "required_tests": [
+              "TEST-M2-FREQUENCY-LOCAL-DC44A5C"
+            ]
+          },
+          "M2-ANALYSIS-WORKFLOW-018": {
+            "title": "配置化分析工作流、GUI/CLI报告和可视化",
+            "change_ids": [
+              "CHG-M2-AUTO"
+            ],
+            "dependencies": [
+              "M2-TIME-DOMAIN-015",
+              "M2-FREQUENCY-016",
+              "M2-SAMPLING-017"
+            ],
+            "allowed_paths": [
+              "src/imu_analyzer/**",
+              "tests/**",
+              "README.md",
+              "docs/**",
+              "quality/evidence/**"
+            ],
+            "owner": "codex-cloud",
+            "run_id": "imu-analyzer-2026-12-05-m2-resume",
+            "stage": "DONE",
+            "implementation_commit": "fa7f894f0a2dda569b9f3e84241332753d972572",
+            "required_tests": [
+              "TEST-M2-ANALYSIS-WORKFLOW-LOCAL-FA7"
+            ]
+          },
+          "M1-GUI-SELECTION-BOUNDS": {
+            "title": "传感器切换时同步 GUI 选择区边界",
+            "change_ids": [
+              "CHG-M1-AUTO"
+            ],
+            "dependencies": [],
+            "allowed_paths": [
+              "src/imu_analyzer/ui.py",
+              "tests/test_data_core.py"
+            ],
+            "owner": "codex-cloud",
+            "run_id": "imu-analyzer-2026-12-05-m2-resume",
+            "stage": "DONE",
+            "implementation_commit": "fa7f894f0a2dda569b9f3e84241332753d972572",
+            "required_tests": [
+              "TEST-M1-GUI-BOUNDS-FA7"
+            ]
+          },
+          "M2-CALIBRATION-FIT-013": {
+            "title": "多姿态传感器标定拟合与误差报告",
+            "change_ids": [
+              "CHG-M2-AUTO"
+            ],
+            "dependencies": [
+              "M2-CALIBRATION-013"
+            ],
+            "allowed_paths": [
+              "src/imu_analyzer/**",
+              "tests/**",
+              "README.md",
+              "docs/**",
+              "quality/evidence/**"
+            ],
+            "owner": "codex-cloud",
+            "run_id": "imu-analyzer-2026-12-05-m2-resume",
+            "stage": "DONE",
+            "implementation_commit": "54c91ca162b2fd7902cb4791b2bb9a8888878892",
+            "required_tests": [
+              "TEST-M2-CAL-FIT-LOCAL-54C",
+              "TEST-M2-CAL-FIT-RUFF-54C"
+            ]
+          }
+        },
+        "tests": {
+          "TEST-M1-FULL-781B": {
+            "task_ids": [
+              "M1-SIGNAL-CORE"
+            ],
+            "commit": "781b3c56522c6dfd936342e308cdf519e5cba3f0",
+            "command": [
+              "env -u DISPLAY -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": ".maef/evidence/m1-playback-tests-781b3c5.txt",
+              "sha256": "ff169c35cd854c7d79af0ac737af62e2557b290d50f2ea2bbcad9cccfa86c88a"
+            }
+          },
+          "TEST-M1-RUFF-781B": {
+            "task_ids": [
+              "M1-SIGNAL-CORE"
+            ],
+            "commit": "781b3c56522c6dfd936342e308cdf519e5cba3f0",
+            "command": [
+              ".venv/bin/ruff check src tests"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": ".maef/evidence/m1-playback-ruff-781b3c5.txt",
+              "sha256": "f08bdda4e29585b184a7de565669337094d783aee0e7c6c64433c32ccf809250"
+            }
+          },
+          "TEST-M1-PLAYBACK-FULL-781B": {
+            "task_ids": [
+              "M1-RECORDING-PLAYBACK"
+            ],
+            "commit": "781b3c56522c6dfd936342e308cdf519e5cba3f0",
+            "command": [
+              "env -u DISPLAY -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-playback-tests-781b3c5.txt",
+              "sha256": "ff169c35cd854c7d79af0ac737af62e2557b290d50f2ea2bbcad9cccfa86c88a"
+            }
+          },
+          "TEST-M1-PLAYBACK-RUFF-781B": {
+            "task_ids": [
+              "M1-RECORDING-PLAYBACK"
+            ],
+            "commit": "781b3c56522c6dfd936342e308cdf519e5cba3f0",
+            "command": [
+              ".venv/bin/ruff check src tests"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-playback-ruff-781b3c5.txt",
+              "sha256": "f08bdda4e29585b184a7de565669337094d783aee0e7c6c64433c32ccf809250"
+            }
+          },
+          "TEST-M1-PLAYBACK-CI-781B": {
+            "task_ids": [
+              "M1-RECORDING-PLAYBACK"
+            ],
+            "commit": "781b3c56522c6dfd936342e308cdf519e5cba3f0",
+            "command": [
+              "gh api repos/zwdjoin/imu-analyzer/actions/runs/47309632285/jobs"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-core-ci-781b3c5.json",
+              "sha256": "c72daae8cc65cd9f0e690c386084b124ba1deac3de331bafcf7af879ad908d0b"
+            }
+          },
+          "TEST-M1-CORE-FULL-6BB": {
+            "task_ids": [
+              "M1-SIGNAL-CORE"
+            ],
+            "commit": "6bb6f8e3bda062815b6fa2e4cbde85782a4922f3",
+            "command": [
+              "env -u DISPLAY -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-core-tests-6bb6f8e.txt",
+              "sha256": "11c04379913662c520ee3c983834170afdac4043760b62c9f44862b1cd309377"
+            }
+          },
+          "TEST-M1-CORE-RUFF-6BB": {
+            "task_ids": [
+              "M1-SIGNAL-CORE"
+            ],
+            "commit": "6bb6f8e3bda062815b6fa2e4cbde85782a4922f3",
+            "command": [
+              ".venv/bin/ruff check src tests"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-core-ruff-6bb6f8e.txt",
+              "sha256": "f08bdda4e29585b184a7de565669337094d783aee0e7c6c64433c32ccf809250"
+            }
+          },
+          "TEST-M1-CORE-CI-6BB": {
+            "task_ids": [
+              "M1-SIGNAL-CORE"
+            ],
+            "commit": "6bb6f8e3bda062815b6fa2e4cbde85782a4922f3",
+            "command": [
+              "gh api repos/zwdjoin/imu-analyzer/actions/runs/47310597816/jobs"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-core-ci-6bb6f8e.json",
+              "sha256": "95389ff703533cde7578387ea2e605fe5f6e0e1948e068d24fb7e3f48aee1557"
+            }
+          },
+          "TEST-M1-CORE-FULL-070": {
+            "task_ids": [
+              "M1-SIGNAL-CORE"
+            ],
+            "commit": "070a6e2a71056eea0b4f261c5bd470f4cac65a7a",
+            "command": [
+              "env -u DISPLAY -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-gui-flow-tests-070a6e2.txt",
+              "sha256": "ec17fac9b38d59dfe014b249ae61400edfa7d387ee6b373afe9d4793782ddcf7"
+            }
+          },
+          "TEST-M1-CORE-RUFF-070": {
+            "task_ids": [
+              "M1-SIGNAL-CORE"
+            ],
+            "commit": "070a6e2a71056eea0b4f261c5bd470f4cac65a7a",
+            "command": [
+              ".venv/bin/ruff check src tests"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-gui-flow-ruff-070a6e2.txt",
+              "sha256": "f08bdda4e29585b184a7de565669337094d783aee0e7c6c64433c32ccf809250"
+            }
+          },
+          "TEST-M1-CORE-CI-070": {
+            "task_ids": [
+              "M1-SIGNAL-CORE"
+            ],
+            "commit": "070a6e2a71056eea0b4f261c5bd470f4cac65a7a",
+            "command": [
+              "gh api repos/zwdjoin/imu-analyzer/actions/runs/47311172454/jobs"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-gui-flow-ci-070a6e2.json",
+              "sha256": "e75bb377cf2d7ee7d3b8a4aece11e5694e58371f9c7c0b285feb32e6f548135b"
+            }
+          },
+          "TEST-M1-GUI-FLOW-FULL-070": {
+            "task_ids": [
+              "M1-GUI-FILE-FLOW"
+            ],
+            "commit": "070a6e2a71056eea0b4f261c5bd470f4cac65a7a",
+            "command": [
+              "env -u DISPLAY -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-gui-flow-tests-070a6e2.txt",
+              "sha256": "ec17fac9b38d59dfe014b249ae61400edfa7d387ee6b373afe9d4793782ddcf7"
+            }
+          },
+          "TEST-M1-GUI-FLOW-RUFF-070": {
+            "task_ids": [
+              "M1-GUI-FILE-FLOW"
+            ],
+            "commit": "070a6e2a71056eea0b4f261c5bd470f4cac65a7a",
+            "command": [
+              ".venv/bin/ruff check src tests"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-gui-flow-ruff-070a6e2.txt",
+              "sha256": "f08bdda4e29585b184a7de565669337094d783aee0e7c6c64433c32ccf809250"
+            }
+          },
+          "TEST-M1-GUI-FLOW-CI-070": {
+            "task_ids": [
+              "M1-GUI-FILE-FLOW"
+            ],
+            "commit": "070a6e2a71056eea0b4f261c5bd470f4cac65a7a",
+            "command": [
+              "gh api repos/zwdjoin/imu-analyzer/actions/runs/47311172454/jobs"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-gui-flow-ci-070a6e2.json",
+              "sha256": "e75bb377cf2d7ee7d3b8a4aece11e5694e58371f9c7c0b285feb32e6f548135b"
+            }
+          },
+          "TEST-M1-REVIEW-FULL-3C18": {
+            "task_ids": [
+              "M1-REVIEW-FIXES"
+            ],
+            "commit": "3c18d66903d9e5ffbe90d2e168b7209dd5b589b4",
+            "command": [
+              ".venv/bin/pytest -q"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-review-local-verification.txt",
+              "sha256": "fe17035f1d9b3a0a9ba1b457f79e0096ba4846f0d18dbf2cd3685f66b0828a95"
+            }
+          },
+          "TEST-M1-REVIEW-RUFF-3C18": {
+            "task_ids": [
+              "M1-REVIEW-FIXES"
+            ],
+            "commit": "3c18d66903d9e5ffbe90d2e168b7209dd5b589b4",
+            "command": [
+              ".venv/bin/ruff check src tests"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-review-local-verification.txt",
+              "sha256": "fe17035f1d9b3a0a9ba1b457f79e0096ba4846f0d18dbf2cd3685f66b0828a95"
+            }
+          },
+          "TEST-M1-REVIEW-MAIN-CI-311-AB5E": {
+            "task_ids": [
+              "M1-REVIEW-FIXES"
+            ],
+            "commit": "ab5e55aede9d4501e85e97de51105851f440e832",
+            "command": [
+              "gh api repos/zwdjoin/imu-analyzer/actions/runs/47475054336/jobs (checks Python 3.11)"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-review-main-ci-ab5e55a.json",
+              "sha256": "0da43b38e8c6e9bd09f19e7d333b06e7f85bbc5fc145d2c7820fe9dea1110afe"
+            }
+          },
+          "TEST-M1-REVIEW-MAIN-CI-312-AB5E": {
+            "task_ids": [
+              "M1-REVIEW-FIXES"
+            ],
+            "commit": "ab5e55aede9d4501e85e97de51105851f440e832",
+            "command": [
+              "gh api repos/zwdjoin/imu-analyzer/actions/runs/47475054336/jobs (checks Python 3.12)"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-review-main-ci-ab5e55a.json",
+              "sha256": "0da43b38e8c6e9bd09f19e7d333b06e7f85bbc5fc145d2c7820fe9dea1110afe"
+            }
+          },
+          "TEST-M1-RESIDUAL-FULL-99EA": {
+            "task_ids": [
+              "M1-RESIDUAL-FIXES"
+            ],
+            "commit": "99ea1f324661345a87dcb9566b327f2a3a214b0b",
+            "command": [
+              "pytest",
+              "-q",
+              "tests/test_data_core.py"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-residual-validation.md",
+              "sha256": "2f3eddf12acc8efb8200099a9e4384e697b64f874d9e3edf54f1d166cffe1c09"
+            }
+          },
+          "TEST-M1-RESIDUAL-CI-99EA": {
+            "task_ids": [
+              "M1-RESIDUAL-FIXES"
+            ],
+            "commit": "99ea1f324661345a87dcb9566b327f2a3a214b0b",
+            "command": [
+              "GitHub Actions run 47484289186; Python 3.11 and 3.12"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-residual-validation.md",
+              "sha256": "2f3eddf12acc8efb8200099a9e4384e697b64f874d9e3edf54f1d166cffe1c09"
+            }
+          },
+          "TEST-M2-SAMPLING-LOCAL-E28": {
+            "task_ids": [
+              "M2-SAMPLING-017"
+            ],
+            "commit": "e28e73d78bf8609e964cca418dc1c05750b81e77",
+            "command": [
+              "QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q tests/test_sampling.py; full suite"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m2-sampling-validation.md",
+              "sha256": "590fc4e8b61a297a532fcd545ab63120ef94e384dcf3a708a66135a31ed0e748"
+            }
+          },
+          "TEST-M2-CALIBRATION-LOCAL-21EC": {
+            "task_ids": [
+              "M2-CALIBRATION-013"
+            ],
+            "commit": "21ec87a87672f7c438cd46402f8ae3c60efcd3e1",
+            "command": [
+              "pytest",
+              "-q",
+              "tests/test_calibration.py"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m2-calibration-validation.md",
+              "sha256": "46033d752ffeab84afa18caf647c4022a3cc8d1f98e42e07ecfc4c549d891b70"
+            }
+          },
+          "TEST-M2-CALIBRATION-CI-21EC": {
+            "task_ids": [
+              "M2-CALIBRATION-013"
+            ],
+            "commit": "21ec87a87672f7c438cd46402f8ae3c60efcd3e1",
+            "command": [
+              "GitHub Actions run 47484637850; Python 3.11 and 3.12"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m2-calibration-validation.md",
+              "sha256": "46033d752ffeab84afa18caf647c4022a3cc8d1f98e42e07ecfc4c549d891b70"
+            }
+          },
+          "TEST-M2-FEATURES-LOCAL-ED0": {
+            "task_ids": [
+              "M2-FILTERING-014"
+            ],
+            "commit": "ed0bd89fcb29f941176a03a54af858bc999c95e9",
+            "command": [
+              "QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q; .venv/bin/ruff check src tests; git diff --check"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m2-feature-batch-local-ed0bd89.txt",
+              "sha256": "ecdd127221593a4cd45de401a9e6215725419c682a3d1b7b58ff55dbba412910"
+            }
+          },
+          "TEST-M2-FILTERING-CI-0715": {
+            "task_ids": [
+              "M2-FILTERING-014"
+            ],
+            "commit": "0715ec430fe020f1f4184cfde1068b4c55bfa8df",
+            "command": [
+              "GitHub Actions run 47485646907; PR #14 Python 3.11/3.12 check conclusions"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m2-filtering-ci-0715.md",
+              "sha256": "363325f4a9d80ea032512bce0c6c1155ad7a6643e91ab585b1acb92ef182e1cb"
+            }
+          },
+          "TEST-M1-CORE-REVALIDATE-519": {
+            "task_ids": [
+              "M1-SIGNAL-CORE"
+            ],
+            "commit": "5195340e2b0a03aaf0d105a6f7397119a4ff920f",
+            "command": [
+              "QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-signal-core-revalidation-5195340.md",
+              "sha256": "581ef2a1af101085e0b98038f9ee94394d940b260099ac9c999fb1ce60ad364e"
+            }
+          },
+          "TEST-M1-CORE-RUFF-519": {
+            "task_ids": [
+              "M1-SIGNAL-CORE"
+            ],
+            "commit": "5195340e2b0a03aaf0d105a6f7397119a4ff920f",
+            "command": [
+              ".venv/bin/ruff check src tests"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m1-signal-core-revalidation-5195340.md",
+              "sha256": "581ef2a1af101085e0b98038f9ee94394d940b260099ac9c999fb1ce60ad364e"
+            }
+          },
+          "TEST-M2-FILTERING-LOCAL-817": {
+            "task_ids": [
+              "M2-FILTERING-014"
+            ],
+            "commit": "8176199da571da356e39c43ece37b2561200043b",
+            "command": [
+              "QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q tests/test_sampling.py tests/test_filtering.py",
+              "QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q",
+              ".venv/bin/ruff check .",
+              "git diff --check"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m2-pr14-final-validation-8176199.md",
+              "sha256": "5bf7fd3d09dc07bdbe1833cf18dc9dc79fa9520dafc348b14d3f75a4ee90276d"
+            }
+          },
+          "TEST-M2-FILTERING-CI-817": {
+            "task_ids": [
+              "M2-FILTERING-014"
+            ],
+            "commit": "8176199da571da356e39c43ece37b2561200043b",
+            "command": [
+              "GitHub Actions run 47487873546; Python 3.11/3.12"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m2-pr14-ci-8176199.json",
+              "sha256": "9c16137c9cd8cf292dd8293406a122f0b6c39edf1ddabb3b5041f6a0dcda2da0"
+            }
+          },
+          "TEST-M2-ANTIALIAS-LOCAL-817": {
+            "task_ids": [
+              "M2-SAMPLING-017-ANTI-ALIAS"
+            ],
+            "commit": "8176199da571da356e39c43ece37b2561200043b",
+            "command": [
+              "QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q tests/test_sampling.py tests/test_filtering.py",
+              "QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m2-pr14-final-validation-8176199.md",
+              "sha256": "5bf7fd3d09dc07bdbe1833cf18dc9dc79fa9520dafc348b14d3f75a4ee90276d"
+            }
+          },
+          "TEST-M2-ANTIALIAS-CI-817": {
+            "task_ids": [
+              "M2-SAMPLING-017-ANTI-ALIAS"
+            ],
+            "commit": "8176199da571da356e39c43ece37b2561200043b",
+            "command": [
+              "GitHub Actions run 47487873546; Python 3.11/3.12"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m2-pr14-ci-8176199.json",
+              "sha256": "9c16137c9cd8cf292dd8293406a122f0b6c39edf1ddabb3b5041f6a0dcda2da0"
+            }
+          },
+          "TEST-M2-SAMPLING-CORRECTION-LOCAL-817": {
+            "task_ids": [
+              "M2-SAMPLING-017"
+            ],
+            "commit": "8176199da571da356e39c43ece37b2561200043b",
+            "command": [
+              "QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q tests/test_sampling.py tests/test_filtering.py",
+              "QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m2-pr14-final-validation-8176199.md",
+              "sha256": "5bf7fd3d09dc07bdbe1833cf18dc9dc79fa9520dafc348b14d3f75a4ee90276d"
+            }
+          },
+          "TEST-M2-SAMPLING-CORRECTION-CI-817": {
+            "task_ids": [
+              "M2-SAMPLING-017"
+            ],
+            "commit": "8176199da571da356e39c43ece37b2561200043b",
+            "command": [
+              "GitHub Actions run 47487873546; Python 3.11/3.12"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m2-pr14-ci-8176199.json",
+              "sha256": "9c16137c9cd8cf292dd8293406a122f0b6c39edf1ddabb3b5041f6a0dcda2da0"
+            }
+          },
+          "TEST-M2-TIME-DOMAIN-LOCAL-A4BC": {
+            "task_ids": [
+              "M2-TIME-DOMAIN-015"
+            ],
+            "commit": "a4bc4d502c2437c4f8d8ff004d0217d8aa665ae9",
+            "command": [
+              "QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q tests/test_time_domain.py",
+              "QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q",
+              ".venv/bin/ruff check src tests",
+              "git diff --check"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m2-time-domain-local-a4bc4d5.md",
+              "sha256": "311d78bf449c992ad582bc11671df669eebf4d715fa2d4fec9d3b36f600b9e5b"
+            }
+          },
+          "TEST-M2-FREQUENCY-LOCAL-D911": {
+            "task_ids": [
+              "M2-FREQUENCY-016"
+            ],
+            "commit": "d9119649b73ed69e831fbeba688fb72201ff4f40",
+            "command": [
+              "QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q tests/test_spectral.py",
+              "QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q",
+              ".venv/bin/ruff check src tests",
+              "git diff --check"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m2-frequency-local-d911964.md",
+              "sha256": "0d259f3c4b5229c45bb95b77da8886df1b37b904a0dddf86c7995e25a212d56e"
+            }
+          },
+          "TEST-M2-FREQUENCY-LOCAL-DC44A5C": {
+            "task_ids": [
+              "M2-FREQUENCY-016"
+            ],
+            "commit": "dc44a5c482b9acbec3f0409ae001f49854b965bb",
+            "command": [
+              "QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q tests/test_spectral.py",
+              "QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q",
+              ".venv/bin/ruff check src tests",
+              "git diff --check"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m2-frequency-local-dc44a5c.md",
+              "sha256": "8181359a0cb8a80874ad01be62381a81a5015f2af00a9d70f8acce6731012858"
+            }
+          },
+          "TEST-M2-ANALYSIS-WORKFLOW-LOCAL-FA7": {
+            "task_ids": [
+              "M2-ANALYSIS-WORKFLOW-018"
+            ],
+            "commit": "fa7f894f0a2dda569b9f3e84241332753d972572",
+            "command": [
+              ".venv/bin/pytest -q",
+              ".venv/bin/ruff check src tests",
+              "git diff --check"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m2-analysis-workflow-local-fa7f894.md",
+              "sha256": "f19a9ad55e55a2f8ae608d6fa1f35421e227fc64d064a561a42160d8145f31a5"
+            }
+          },
+          "TEST-M1-GUI-BOUNDS-FA7": {
+            "task_ids": [
+              "M1-GUI-SELECTION-BOUNDS"
+            ],
+            "commit": "fa7f894f0a2dda569b9f3e84241332753d972572",
+            "command": [
+              ".venv/bin/pytest -q",
+              ".venv/bin/ruff check src tests",
+              "git diff --check"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m2-analysis-workflow-local-fa7f894.md",
+              "sha256": "f19a9ad55e55a2f8ae608d6fa1f35421e227fc64d064a561a42160d8145f31a5"
+            }
+          },
+          "TEST-M2-WORKFLOW-CI-17": {
+            "task_ids": [
+              "M2-ANALYSIS-WORKFLOW-018"
+            ],
+            "commit": "a17d996c1dc0c5c0803ad629a0f6692a7e1441f0",
+            "command": [
+              "GitHub Actions run 47494545842; Python 3.11 and 3.12"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m2-pr17-integration-a17d996.md",
+              "sha256": "ecfd0d9e4109ead55b1c061f80b8492f8177cc12aed91edbfb3ee59672bd2646"
+            }
+          },
+          "TEST-M2-CAL-FIT-LOCAL-54C": {
+            "task_ids": [
+              "M2-CALIBRATION-FIT-013"
+            ],
+            "commit": "54c91ca162b2fd7902cb4791b2bb9a8888878892",
+            "command": [
+              ".venv/bin/pytest -q tests/test_calibration.py tests/test_calibration_fit_cli.py",
+              ".venv/bin/pytest -q",
+              "git diff --check"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m2-calibration-fit-local.md",
+              "sha256": "52127ddb8d5fc2b1c537fdb10769eaaa5427a52aa9c304c3dd55ba9af06b67f8"
+            }
+          },
+          "TEST-M2-CAL-FIT-RUFF-54C": {
+            "task_ids": [
+              "M2-CALIBRATION-FIT-013"
+            ],
+            "commit": "54c91ca162b2fd7902cb4791b2bb9a8888878892",
+            "command": [
+              ".venv/bin/ruff check src tests"
+            ],
+            "result": "PASS",
+            "exit_code": 0,
+            "artifact": {
+              "path": "quality/evidence/m2-calibration-fit-local.md",
+              "sha256": "52127ddb8d5fc2b1c537fdb10769eaaa5427a52aa9c304c3dd55ba9af06b67f8"
+            }
+          }
+        },
+        "checkpoint": {
+          "coordinator": "codex-cloud",
+          "run_id": "imu-analyzer-2026-12-05-m2-resume",
+          "head_commit": "54c91ca162b2fd7902cb4791b2bb9a8888878892",
+          "current_task": "M1-PLATFORM-ACCEPTANCE",
+          "next_action": "将 M2-013 多姿态拟合切片推送并创建 PR；对精确最终 head 完成 CI、独立评审及自动合并。合并后复核 M2-013/018 未正式验收项和 M1 已授权遗留缺陷，按有效 MAEF 任务状态继续；Windows/macOS 验收延期，不进入 M3。",
+          "blockers": [
+            "Windows/macOS 实机验收继续延期，不阻塞 M2。",
+            "REQ-IMU-013 无真实标定集、温度输入与正式产品验收，不标 VERIFIED。"
           ]
         }
       }

@@ -1,7 +1,12 @@
 import numpy as np
 import pytest
 
-from imu_analyzer.calibration import Calibration, process_acceleration
+from imu_analyzer.calibration import (
+    Calibration,
+    calibrate_sensor,
+    fit_calibration,
+    process_acceleration,
+)
 from imu_analyzer.models import SensorAxis
 
 
@@ -33,6 +38,25 @@ def test_calibration_bias_rotation_and_dynamic_component_preserve_raw():
     assert result.static_reference == "explicit 3-vector"
 
 
+def test_calibration_accepts_small_invertible_counts_to_si_transform():
+    calibration = Calibration(
+        bias=[0, 0, 0],
+        transform=np.eye(3) * 1e-5,
+        reference="raw-counts-to-si fixture",
+        input_unit="counts",
+        output_unit="m/s^2",
+    )
+
+    np.testing.assert_allclose(calibration.transform, np.eye(3) * 1e-5)
+    sensor = SensorAxis([0], [1000], [2000], [3000], "counts")
+    assert calibrate_sensor(sensor, calibration).unit == "m/s^2"
+    with pytest.raises(ValueError, match="calibration expects counts"):
+        calibrate_sensor(
+            SensorAxis([0], [1], [2], [3], "g"),
+            calibration,
+        )
+
+
 def test_dynamic_separation_accepts_timestamp_aligned_reference_only():
     raw = SensorAxis([0, .1], [1, 2], [0, 0], [0, 0], "m/s^2")
     reference = SensorAxis([0, .1], [1, 1], [0, 0], [0, 0], "m/s^2")
@@ -59,3 +83,47 @@ def test_dynamic_separation_accepts_timestamp_aligned_reference_only():
 def test_calibration_rejects_invalid_explicit_parameters(bias, matrix, reference):
     with pytest.raises(ValueError):
         Calibration(bias, matrix, reference)
+
+
+def test_multi_pose_fit_recovers_bias_transform_and_residuals():
+    expected = 9.80665 * np.vstack((np.eye(3), -np.eye(3)))
+    transform = np.array([[1.02, 0.01, 0.0], [-0.02, 0.98, 0.01], [0.0, 0.03, 1.01]])
+    bias = np.array([0.12, -0.2, 0.4])
+    measured = expected @ np.linalg.inv(transform.T) + bias
+
+    fit = fit_calibration(
+        measured,
+        expected,
+        reference="six-face fixture, 9.80665 m/s^2",
+    )
+
+    np.testing.assert_allclose(fit.calibration.bias, bias, atol=1e-12)
+    np.testing.assert_allclose(fit.calibration.transform, transform, atol=1e-12)
+    assert fit.pose_count == 6
+    assert fit.residual_rms == pytest.approx(0, abs=1e-12)
+    assert fit.maximum_residual == pytest.approx(0, abs=1e-12)
+    assert fit.condition_number < 6
+    np.testing.assert_allclose(fit.residuals, np.zeros((6, 3)), atol=1e-12)
+
+
+@pytest.mark.parametrize(
+    "measured,expected",
+    [
+        (np.ones((3, 3)), np.ones((3, 3))),
+        (np.column_stack((np.arange(4), np.arange(4), np.zeros(4))), np.ones((4, 3))),
+        (np.full((4, 3), np.nan), np.ones((4, 3))),
+        (np.ones((4, 3)), np.ones((5, 3))),
+    ],
+)
+def test_multi_pose_fit_rejects_underdetermined_or_invalid_data(measured, expected):
+    with pytest.raises(ValueError):
+        fit_calibration(measured, expected, reference="fixture")
+
+
+def test_multi_pose_fit_rejects_full_rank_but_ill_conditioned_poses():
+    measured = np.array([[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1e-9]])
+    expected = measured.copy()
+
+    assert np.linalg.matrix_rank(np.column_stack((measured, np.ones(4)))) == 4
+    with pytest.raises(ValueError, match="ill-conditioned"):
+        fit_calibration(measured, expected, reference="ill-conditioned fixture")

@@ -30,6 +30,16 @@ def _parser() -> argparse.ArgumentParser:
     simulate.add_argument("--gyro-rate", type=float, default=80.0, help="angular velocity sample rate in Hz")
     simulate.add_argument("--scenario", choices=[scenario.value for scenario in Scenario], default=Scenario.BACKGROUND.value)
 
+    fit_calibration = commands.add_parser(
+        "fit-calibration", help="fit a 3-axis affine calibration from known pose vectors"
+    )
+    fit_calibration.add_argument(
+        "input",
+        type=Path,
+        help="JSON with sensor, input_unit, unit, reference, measured_means, expected_vectors",
+    )
+    fit_calibration.add_argument("output", type=Path, help="loadable calibration bundle JSON output")
+
     commands.add_parser("gui", help="open the desktop waveform viewer")
 
     analyze = commands.add_parser("analyze", help="analyze selected data and emit raw/derived JSON results")
@@ -66,6 +76,7 @@ def run(arguments: Sequence[str] | None = None) -> int:
         from .analysis import calculate_recording_time_domain_features, calculate_statistics
         from .calibration import (
             calibrate_sensor,
+            fit_calibration,
             load_calibration_bundle,
             separate_dynamic_component,
         )
@@ -94,6 +105,69 @@ def run(arguments: Sequence[str] | None = None) -> int:
                 scenario=Scenario(args.scenario),
             )
             print(json.dumps({"output": str(args.output), "samples": samples}, ensure_ascii=False))
+            return 0
+
+        if args.command == "fit-calibration":
+            if paths_refer_to_same_file(args.input, args.output):
+                raise ValueError("calibration fit output must not overwrite its pose input file")
+            pose_data = json.loads(args.input.read_text(encoding="utf-8"))
+            if not isinstance(pose_data, dict):
+                raise TypeError("pose input JSON must contain an object")
+            expected_fields = {
+                "sensor",
+                "input_unit",
+                "unit",
+                "reference",
+                "measured_means",
+                "expected_vectors",
+            }
+            unknown = set(pose_data) - expected_fields
+            missing = expected_fields - set(pose_data)
+            if unknown or missing:
+                raise ValueError(
+                    f"pose input fields mismatch; missing={sorted(missing)}, unknown={sorted(unknown)}"
+                )
+            sensor_name = pose_data["sensor"]
+            if sensor_name not in {"acceleration", "angular_velocity"}:
+                raise ValueError("sensor must be acceleration or angular_velocity")
+            unit = pose_data["unit"]
+            if not isinstance(unit, str) or not unit.strip():
+                raise ValueError("unit must be a non-empty string")
+            input_unit = pose_data["input_unit"]
+            if not isinstance(input_unit, str) or not input_unit.strip():
+                raise ValueError("input_unit must be a non-empty string")
+            fit = fit_calibration(
+                pose_data["measured_means"],
+                pose_data["expected_vectors"],
+                reference=pose_data["reference"],
+                input_unit=input_unit,
+                output_unit=unit,
+            )
+            diagnostics = {
+                "method": "affine_least_squares_known_pose_vectors_v1",
+                "sensor": sensor_name,
+                "input_unit": input_unit,
+                "unit": unit,
+                "reference": pose_data["reference"],
+                "pose_count": fit.pose_count,
+                "residual_rms": fit.residual_rms,
+                "maximum_residual": fit.maximum_residual,
+                "condition_number": fit.condition_number,
+                "residual_vectors": fit.residuals.tolist(),
+            }
+            calibration = fit.calibration
+            payload = {
+                sensor_name: {
+                    "bias": calibration.bias,
+                    "transform": calibration.transform,
+                    "reference": calibration.reference,
+                    "input_unit": calibration.input_unit,
+                    "unit": calibration.output_unit,
+                },
+                "fit_diagnostics": diagnostics,
+            }
+            write_json_report(args.output, payload)
+            print(json.dumps({"output": str(args.output), **to_json_data(payload)}, ensure_ascii=False, indent=2, allow_nan=False))
             return 0
 
         recording = load_csv(args.input)
