@@ -22,6 +22,7 @@ def _rss_bytes() -> int:
 def _generate(destination: Path) -> None:
     from imu_analyzer.simulator import simulate_csv
 
+    destination.parent.mkdir(parents=True, exist_ok=True)
     samples = simulate_csv(
         destination,
         seed=2026,
