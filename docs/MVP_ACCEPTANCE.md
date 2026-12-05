@@ -22,3 +22,5 @@
 ## M1 验收补充（2026-12-05）
 - 三个轴图中的任意一个区间选择均同步到其余图，并据同一时间范围计算统计；由 `test_main_window_plots_source_timestamps_and_updates_selection_statistics` 回归验证。
 - 模拟时长和采样率必须至少产生 ACC 与 GYRO 各一个样本；否则给出可读输入错误，CLI 返回非零状态且不生成空文件。由模拟器及 CLI 回归验证。
+
+- Linux Cloud 桌面已实测启动并生成样本，三轴波形及统计可见；Windows/macOS 实机与原生文件对话框验收由 `M1-PLATFORM-ACCEPTANCE` 跟踪，当前因无目标桌面环境处于 BLOCKED。

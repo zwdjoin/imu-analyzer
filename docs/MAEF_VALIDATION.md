@@ -24,4 +24,6 @@ MAEF 回放与 GUI 文件流程任务已 DONE。core 任务的 fencing token 过
 - 本次当前会话可见时长记录：从首个该修复会话时间戳 2026-12-05 03:28 UTC 至当前记录约 10 分钟；这是工具事件窗口，不等于净主动编码时间。此前会话的净耗时无遥测可回溯。token 用量不可获取。
 - PR #3：`https://github.com/zwdjoin/imu-analyzer/pull/3`，head `a09817d211c4ffee9b2f485d125624d4a8b3f070`。CI run `47474637587` 在 Python 3.11/3.12 均通过。独立 Reviewer `/root/m1_acceptance_review` 对同一 SHA 只读复核，无阻塞项；结论已写入 PR 评论。无人类介入修复或评审；自动化工具/agent 协作均有记录。普通 squash merge 门禁已满足，合并后仍须核实主线状态。
 - Cloud Linux 桌面端实际启动窗口并生成模拟样本；可见三轴图、source、样本与 Peak/RMS 统计。此为 Linux 原生窗口冒烟，不代表 macOS/Windows 或系统原生文件对话框已验收。
-- MAEF 通用生命周期缺陷的最小复现已保存至 `quality/evidence/maef-verify-expiry-reproduction.txt`，已反馈上游 issue #46：`https://github.com/zwdjoin/maef/issues/46`；没有更改框架源码。未发现 token 用量遥测。当前会话事件窗口约 15 分钟（03:28–03:43 UTC）；这不是净主动工时。未完成 Windows/macOS 桌面和原生对话框验收，不宣布 M1 整体验收完成。M2+ 未启动。
+- squash merge `ab5e55aede9d4501e85e97de51105851f440e832` 后，主线 push CI run `47475054336` 在相同 SHA 上的 Python 3.11/3.12 lint、核心/CLI 与 Qt GUI 检查全部通过；API jobs 证据归档于 `quality/evidence/m1-review-main-ci-ab5e55a.json`。`gh run watch` 曾因仓库现有 actions Node.js 20 弃用注解返回 3，但两个 job 实际结论均为 SUCCESS。
+- MAEF progress 更新至 revision 12；新增 `M1-PLATFORM-ACCEPTANCE` 并置 BLOCKED，明确缺 Windows/macOS 桌面目标环境。历史 stale 测试仍保留原状态，`M1-SIGNAL-CORE` 因 0.1.0 VERIFYING 租约恢复限制仍 VERIFYING；没有将该账本状态等同正式 M1 验收。
+- MAEF 通用生命周期缺陷的最小复现已保存至 `quality/evidence/maef-verify-expiry-reproduction.txt`，已反馈上游 issue #46：`https://github.com/zwdjoin/maef/issues/46`；没有更改框架源码。未发现 token 用量遥测。当前会话事件窗口约 20 分钟（03:28–03:48 UTC）；这不是净主动工时。未完成 Windows/macOS 桌面和原生对话框验收，不宣布 M1 整体验收完成。M2+ 未启动。
