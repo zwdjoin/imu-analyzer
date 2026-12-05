@@ -23,6 +23,7 @@ def test_gui_lists_marks_and_navigates_detected_events(qtbot):
     events = report["events"]["events"]
     assert len(report["events"]["source_fingerprint"]["sha256"]) == 64
     assert report["events"]["recording_kind"] == "unspecified"
+    assert report["source_provenance"]["kind"] == "unspecified"
     assert len(events) == window.events_table.rowCount() == 1
     assert events[0]["raw_waveform"]["component"] == "raw"
     assert events[0]["dynamic_intensity"]["grade"] == "unclassified"

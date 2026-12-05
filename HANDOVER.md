@@ -11,8 +11,8 @@
 
 ## 当前恢复入口（M4）
 
-- 本授权前主线为 PR #28 merge `f008de91e73621b6815132a9796efa498325f3cb`，PR #26–28 已合并。M3 软件交付 PR #25、126 项回归记录与独立评审保留；正式决定和 M4 准备见 `docs/M3_SOFTWARE_ACCEPTANCE.md`，唯一需求权威 `docs/PRODUCT_REQUIREMENTS.md`。
-- MAEF revision 35 旧记录 VALID，22 tasks/64 tests，acceptance NOT_ASSESSED；本地只读恢复历史证据 `quality/evidence/m3-acceptance-recovery-current-main.json` 为 NEEDS_REVALIDATION（59 stale tests、17 stale tasks，缓存 refs 非实时）。核对最新可用 MAEF 版本、Issue #64 和官方恢复结果；不预设已修复，不删历史、不绕过状态机、不改框架源码。优先使用摘要、有效证据复用与必要增量验证。
+- PR #29（授权提交 `1f3610631065498d3cd5b8ef804eb2bd89dd8675`）已合并，main merge `b760d2a6d0ceda881ab31d65d44cfd035efd9fe3`。PR #26–29 已集成；M3 软件证据仍见 `docs/M3_SOFTWARE_ACCEPTANCE.md`，唯一需求权威为 `docs/PRODUCT_REQUIREMENTS.md`。
+- 官方 MAEF 当前上游 main 为 0.2.1（`35e2940bb276bcc53edfc6f0c6927bd53bc4d021`）；宿主原隔离 CLI 是 0.2.0，本轮另在 `/tmp/maef-0.2.1-venv` 安装上游源码版并实跑官方恢复。revision 36 `progress check` 为 VALID/exit 0（23 tasks/64 tests）；`recover` 仍 NEEDS_REVALIDATION/exit 1（59 stale tests、17 stale tasks，`ready_to_resume=false`），旧 checkpoint 已更新到 M4 task。Issue #64 OPEN，0.2.1 代码仍有旧测试 SHA mismatch 判 stale 逻辑。保留所有历史，不绕过状态机、不改 MAEF 源码。
 - 接管从实际最新 main 及本授权 PR 开始。优先完成 IIO/fake provider 最小可运行纵切片、复用 CSV/sidecar、离线分析回读，再逐步完善 TCP、实时 GUI/CLI、录制、缓存及恢复，024 来源/构建追溯随功能同批更新。先核对已有接口再设计，不重复开发。
 - 每个相关产品 PR 同批维护原 REQ 的实现范围、测试、集成引用和剩余缺口；无需求影响的变更不强制改需求文档。合并事实以实时 GitHub 为准，不仅为记录 merge SHA 另开 PR。完成软件交付后逐项报告真实验收缺口，不自动进入 M5/M6。
 

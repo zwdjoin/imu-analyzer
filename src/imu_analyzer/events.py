@@ -26,8 +26,12 @@ def recording_fingerprint(recording: ImuRecording) -> dict[str, str]:
     """Hash canonical source channels, clocks, units, source label, and metadata."""
     digest = hashlib.sha256()
     digest.update(json.dumps({
-        "schema": "imu_recording_f64_v1",
+        "schema": "imu_recording_f64_v2",
         "source": recording.source,
+        "source_kind": recording.source_kind,
+        "source_classification_basis": recording.source_classification_basis,
+        "source_declaration": recording.source_declaration,
+        "source_verification_basis": recording.source_verification_basis,
         "metadata": dict(recording.metadata),
         "acceleration_unit": recording.acceleration.unit,
         "angular_velocity_unit": recording.angular_velocity.unit,
@@ -37,7 +41,14 @@ def recording_fingerprint(recording: ImuRecording) -> dict[str, str]:
             encoded = np.asarray(values, dtype="<f8").tobytes(order="C")
             digest.update(len(encoded).to_bytes(8, "little"))
             digest.update(encoded)
-    return {"method": "sha256_canonical_recording_v1", "sha256": digest.hexdigest()}
+    if recording.temperature is not None:
+        for values in (recording.temperature.timestamps_s, recording.temperature.temperature_c):
+            encoded = np.asarray(values, dtype="<f8").tobytes(order="C")
+            digest.update(len(encoded).to_bytes(8, "little"))
+            digest.update(encoded)
+        digest.update(recording.temperature.source.encode("utf-8"))
+        digest.update(recording.temperature.sha256.encode("ascii"))
+    return {"method": "sha256_canonical_recording_v2", "sha256": digest.hexdigest()}
 
 
 @dataclass(frozen=True, slots=True)

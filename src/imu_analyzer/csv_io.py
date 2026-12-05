@@ -9,7 +9,8 @@ from typing import TextIO
 
 import numpy as np
 
-from .models import ImuRecording, SensorAxis
+from .models import ImuRecording, RecordingKind, SensorAxis
+from .temperature import TemperatureSeries
 
 
 class CsvFormatError(ValueError):
@@ -37,10 +38,13 @@ def _decimal_rows(acceleration: SensorAxis, angular_velocity: SensorAxis):
 REQUIRED_COLUMNS = ("acc_time_s", "acc_x", "acc_y", "acc_z", "gyro_time_s", "gyro_x", "gyro_y", "gyro_z")
 
 
-def _read_metadata(path: Path) -> tuple[str, str, str, tuple[tuple[str, str], ...]]:
+def _read_metadata(path: Path) -> tuple[
+    str, str, str, tuple[tuple[str, str], ...], RecordingKind, str | None, str | None,
+    str, TemperatureSeries | None,
+]:
     metadata_path = path.with_suffix(path.suffix + ".json")
     if not metadata_path.exists():
-        return "m/s^2", "deg/s", str(path), ()
+        return "m/s^2", "deg/s", str(path), (), "unspecified", None, None, "no sidecar", None
     try:
         data = json.loads(metadata_path.read_text(encoding="utf-8"))
         if not isinstance(data, dict):
@@ -49,17 +53,59 @@ def _read_metadata(path: Path) -> tuple[str, str, str, tuple[tuple[str, str], ..
         angular_unit = data["angular_velocity_unit"]
         source = data.get("source", str(path))
         raw_metadata = data.get("metadata", {})
+        raw_kind = data.get("recording_kind")
+        declaration = data.get("source_declaration")
+        verification_basis = data.get("source_verification_basis")
+        classification_basis = data.get("source_classification_basis")
+        raw_temperature = data.get("temperature")
     except (OSError, json.JSONDecodeError, KeyError, TypeError) as exc:
         raise CsvFormatError(f"invalid metadata sidecar {metadata_path}: {exc}") from exc
     if not isinstance(acceleration_unit, str) or not acceleration_unit.strip() or not isinstance(angular_unit, str) or not angular_unit.strip():
         raise CsvFormatError("sidecar sensor units must be non-empty strings")
     if not isinstance(source, str) or not source.strip() or not isinstance(raw_metadata, dict):
         raise CsvFormatError("sidecar source and metadata are invalid")
+    kind = raw_kind if raw_kind is not None else (
+        "simulated" if source.startswith("simulator:") else "unspecified"
+    )
+    if not isinstance(kind, str) or kind not in {"simulated", "measured", "unspecified"}:
+        raise CsvFormatError("sidecar recording_kind must be simulated, measured or unspecified")
+    if declaration is not None and (not isinstance(declaration, str) or not declaration.strip()):
+        raise CsvFormatError("sidecar source_declaration must be a non-empty string or null")
+    if verification_basis is not None and (
+        not isinstance(verification_basis, str) or not verification_basis.strip()
+    ):
+        raise CsvFormatError("sidecar source_verification_basis must be a non-empty string or null")
+    if classification_basis is not None and (
+        not isinstance(classification_basis, str) or not classification_basis.strip()
+    ):
+        raise CsvFormatError("sidecar source_classification_basis must be a non-empty string or null")
+    temperature = None
+    if raw_temperature is not None:
+        if not isinstance(raw_temperature, dict):
+            raise CsvFormatError("sidecar temperature must be an object or null")
+        try:
+            temperature = TemperatureSeries(
+                np.asarray(raw_temperature["timestamps_s"], dtype=np.float64),
+                np.asarray(raw_temperature["temperature_c"], dtype=np.float64),
+                raw_temperature["source"],
+                raw_temperature["sha256"],
+            )
+        except (KeyError, TypeError, ValueError) as exc:
+            raise CsvFormatError(f"invalid sidecar temperature series: {exc}") from exc
     return (
         acceleration_unit,
         angular_unit,
         source,
         tuple(sorted((str(key), str(value)) for key, value in raw_metadata.items())),
+        kind,
+        declaration,
+        verification_basis,
+        classification_basis or (
+            "legacy simulator: source prefix" if raw_kind is None and source.startswith("simulator:")
+            else "no explicit source classification" if raw_kind is None
+            else "explicit recording metadata"
+        ),
+        temperature,
     )
 
 
@@ -130,13 +176,29 @@ def load_csv(source: str | Path) -> ImuRecording:
         if not acc_t:
             raise CsvFormatError("CSV contains no data rows")
 
-    acc_unit, gyro_unit, recording_source, metadata = _read_metadata(path)
+    (
+        acc_unit, gyro_unit, recording_source, metadata, recording_kind,
+        source_declaration, source_verification_basis, source_classification_basis, temperature,
+    ) = _read_metadata(path)
     try:
         acceleration = _sensor_axis(acc_t, acc_channels, acc_unit, "acceleration")
         angular_velocity = _sensor_axis(gyro_t, gyro_channels, gyro_unit, "angular velocity")
     except ValueError as exc:
         raise CsvFormatError(str(exc)) from exc
-    return ImuRecording(acceleration, angular_velocity, recording_source, metadata)
+    try:
+        return ImuRecording(
+            acceleration,
+            angular_velocity,
+            recording_source,
+            metadata,
+            temperature,
+            recording_kind,
+            source_declaration,
+            source_verification_basis,
+            source_classification_basis,
+        )
+    except (TypeError, ValueError) as exc:
+        raise CsvFormatError(f"invalid recording provenance: {exc}") from exc
 
 
 def _write_csv(stream: TextIO, recording: ImuRecording) -> None:
@@ -159,11 +221,25 @@ def save_csv(destination: str | Path, recording: ImuRecording) -> None:
             csv_temporary = Path(stream.name)
             _write_csv(stream, recording)
         document = {
-            "schema_version": 1,
+            "schema_version": 2,
             "source": recording.source,
+            "recording_kind": recording.source_kind,
+            "source_declaration": recording.source_declaration,
+            "source_verification_basis": recording.source_verification_basis,
+            "source_classification_basis": recording.source_classification_basis,
             "acceleration_unit": recording.acceleration.unit,
             "angular_velocity_unit": recording.angular_velocity.unit,
             "metadata": dict(recording.metadata),
+            "temperature": (
+                {
+                    "timestamps_s": recording.temperature.timestamps_s.tolist(),
+                    "temperature_c": recording.temperature.temperature_c.tolist(),
+                    "source": recording.temperature.source,
+                    "sha256": recording.temperature.sha256,
+                }
+                if recording.temperature is not None
+                else None
+            ),
         }
         if len(document["metadata"]) != len(recording.metadata):
             raise ValueError("metadata keys must be unique")

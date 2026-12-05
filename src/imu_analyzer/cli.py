@@ -122,6 +122,7 @@ def run(arguments: Sequence[str] | None = None) -> int:
         from .serialization import (
             calibration_bundle_data,
             paths_refer_to_same_file,
+            recording_provenance_data,
             report_metadata,
             sensor_waveform,
             to_json_data,
@@ -270,6 +271,7 @@ def run(arguments: Sequence[str] | None = None) -> int:
                     raise ValueError("--output must not overwrite the input or calibration file")
         result = {
             "source": recording.source,
+            "source_provenance": recording_provenance_data(recording),
             "metadata": dict(recording.metadata),
             "acceleration": {
                 "unit": recording.acceleration.unit,
@@ -573,7 +575,8 @@ def run(arguments: Sequence[str] | None = None) -> int:
                 event_data.update({
                     "source": recording.source,
                     "source_fingerprint": recording_fingerprint(recording),
-                    "recording_kind": "simulated" if recording.source.startswith("simulator:") else "unspecified",
+                    "recording_kind": recording.source_kind,
+                    "source_provenance": recording_provenance_data(recording),
                     "sensor": name,
                     "analysis_component": (
                         f"filtered_{component_labels[name]}" if name in filtered_sensors else component_labels[name]
