@@ -78,6 +78,28 @@ def test_default_candidate_bands_are_clipped_at_nyquist():
 
     assert result.nyquist_hz == pytest.approx(50)
     assert result.band_energy["x"]["0-5 Hz"] < result.band_energy["x"]["5-20 Hz"]
+
+
+def test_explicit_source_bandwidth_clips_fft_psd_stft_coherence_and_bands():
+    rate = 200.0
+    times = np.arange(800) / rate
+    x = np.sin(2 * np.pi * 25 * times) + np.sin(2 * np.pi * 70 * times)
+    result = calculate_spectral_analysis(
+        axis(times, x, np.sin(2 * np.pi * 25 * times), x),
+        nperseg=128,
+        maximum_frequency_hz=50,
+    )
+
+    assert result.nyquist_hz == pytest.approx(100)
+    assert result.maximum_supported_frequency_hz == pytest.approx(50)
+    for name in "xyz":
+        assert np.max(result.fft[name].frequencies_hz) <= 50
+        assert np.max(result.welch[name].frequencies_hz) <= 50
+        assert np.max(result.stft[name].frequencies_hz) <= 50
+    for coherence in result.coherence.values():
+        assert np.max(coherence.frequencies_hz) <= 50
+    assert result.fft["x"].dominant_frequency_hz == pytest.approx(25)
+    assert all(result.band_energy[name]["50-100 Hz"] == 0 for name in "xyz")
     assert result.band_energy["x"]["100-200 Hz"] == 0
     assert result.band_energy["x"]["200-400 Hz"] == 0
 

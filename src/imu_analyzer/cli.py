@@ -1,8 +1,9 @@
-"""Command-line entry points for the M1 import and statistics workflow."""
+"""Command-line entry points for import, signal analysis, and report export."""
 from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import sys
 from collections.abc import Sequence
@@ -31,11 +32,26 @@ def _parser() -> argparse.ArgumentParser:
 
     commands.add_parser("gui", help="open the desktop waveform viewer")
 
-    analyze = commands.add_parser("analyze", help="print selected raw channel statistics as JSON")
+    analyze = commands.add_parser("analyze", help="analyze selected data and emit raw/derived JSON results")
     analyze.add_argument("input", type=Path)
     analyze.add_argument("--start", type=float, help="inclusive selection start time in seconds")
     analyze.add_argument("--end", type=float, help="inclusive selection end time in seconds")
     analyze.add_argument("--output", type=Path, help="optional path for an unchanged CSV copy with metadata")
+    analyze.add_argument("--features", action="store_true", help="include time-domain vibration features")
+    analyze.add_argument("--spectrum", action="store_true", help="include FFT, Welch PSD, and STFT analysis")
+    analyze.add_argument("--filter", choices=("lowpass", "highpass", "bandpass"), help="analyze a filtered comparison")
+    analyze.add_argument("--cutoff", type=float, nargs="+", help="filter cutoff in Hz; bandpass takes LOW HIGH")
+    analyze.add_argument("--filter-order", type=int, default=4)
+    analyze.add_argument("--resample-rate", type=float, help="explicitly resample both sensors to this uniform rate in Hz")
+    analyze.add_argument("--calibration", type=Path, help="optional explicit calibration JSON file")
+    analyze.add_argument("--peak-prominence", type=float, default=0.0, help="minimum time-domain peak prominence")
+    analyze.add_argument("--window", choices=("hann", "hamming", "blackman", "boxcar"), default="hann")
+    analyze.add_argument("--nperseg", type=int, help="Welch/STFT segment length; default is min(256, samples)")
+    analyze.add_argument("--noverlap", type=int, help="Welch/STFT overlap; default is 50 percent")
+    analyze.add_argument(
+        "--bands", help="optional bands as name=LOW,HIGH;name=LOW,HIGH (Hz); defaults to standard bands"
+    )
+    analyze.add_argument("--report", type=Path, help="write the complete analysis result to JSON")
     return parser
 
 
@@ -47,9 +63,26 @@ def run(arguments: Sequence[str] | None = None) -> int:
             from .ui import main
 
             return main()
-        from .analysis import calculate_statistics
+        from .analysis import calculate_recording_time_domain_features, calculate_statistics
+        from .calibration import (
+            calibrate_sensor,
+            load_calibration_bundle,
+            separate_dynamic_component,
+        )
         from .csv_io import load_csv, save_csv
+        from .filtering import FilterConfig, apply_filter
+        from .models import ImuRecording
+        from .sampling import diagnose_sampling, resample_uniform
+        from .serialization import (
+            calibration_bundle_data,
+            paths_refer_to_same_file,
+            report_metadata,
+            sensor_waveform,
+            to_json_data,
+            write_json_report,
+        )
         from .simulator import Scenario, simulate_csv
+        from .spectral import calculate_spectral_analysis, parse_frequency_bands
 
         if args.command == "simulate":
             samples = simulate_csv(
@@ -68,8 +101,26 @@ def run(arguments: Sequence[str] | None = None) -> int:
             raise ValueError("--end is required when --start is supplied")
         if args.end is not None and args.start is None:
             raise ValueError("--start is required when --end is supplied")
-        if args.output:
-            save_csv(args.output, recording)
+        if not math.isfinite(args.peak_prominence) or args.peak_prominence < 0:
+            raise ValueError("--peak-prominence must be finite and non-negative")
+        if args.filter and args.cutoff is None:
+            raise ValueError("--cutoff is required with --filter")
+        if args.cutoff and not args.filter:
+            raise ValueError("--filter is required with --cutoff")
+        expected_cutoffs = 2 if args.filter == "bandpass" else 1
+        if args.cutoff is not None and len(args.cutoff) != expected_cutoffs:
+            raise ValueError(f"{args.filter} requires {expected_cutoffs} cutoff value(s)")
+        if args.bands and not args.spectrum:
+            raise ValueError("--bands requires --spectrum")
+        custom_bands = parse_frequency_bands(args.bands)
+        if args.report is not None:
+            for protected_path in (args.input, args.output, args.calibration):
+                if protected_path is not None and paths_refer_to_same_file(args.report, protected_path):
+                    raise ValueError("--report must not overwrite the input, calibration, or --output file")
+        if args.output is not None:
+            for protected_path in (args.input, args.calibration):
+                if protected_path is not None and paths_refer_to_same_file(args.output, protected_path):
+                    raise ValueError("--output must not overwrite the input or calibration file")
         result = {
             "source": recording.source,
             "metadata": dict(recording.metadata),
@@ -84,9 +135,246 @@ def run(arguments: Sequence[str] | None = None) -> int:
                 "statistics": {name: stat.to_dict() for name, stat in calculate_statistics(recording.angular_velocity, args.start, args.end).items()},
             },
         }
-        print(json.dumps(result, ensure_ascii=False, indent=2))
+        raw_sensors = {
+            "acceleration": recording.acceleration,
+            "angular_velocity": recording.angular_velocity,
+        }
+        analysis_sensors = dict(raw_sensors)
+        dynamic_acceleration = None
+        calibration_info = None
+        bundle = None
+        if args.calibration is not None:
+            bundle = load_calibration_bundle(args.calibration)
+            if bundle.acceleration is not None:
+                analysis_sensors["acceleration"] = calibrate_sensor(
+                    analysis_sensors["acceleration"], bundle.acceleration
+                )
+            if bundle.angular_velocity is not None:
+                analysis_sensors["angular_velocity"] = calibrate_sensor(
+                    analysis_sensors["angular_velocity"], bundle.angular_velocity
+                )
+            if bundle.static_acceleration_reference is not None:
+                components = separate_dynamic_component(
+                    analysis_sensors["acceleration"],
+                    static_reference=bundle.static_acceleration_reference,
+                )
+                analysis_sensors["acceleration"] = components.dynamic
+                dynamic_acceleration = components.dynamic
+            calibration_info = calibration_bundle_data(bundle)
+            calibration_info.update({
+                "acceleration_reference": (
+                    bundle.acceleration.reference if bundle.acceleration is not None else None
+                ),
+                "angular_velocity_reference": (
+                    bundle.angular_velocity.reference if bundle.angular_velocity is not None else None
+                ),
+                "static_acceleration_reference": (
+                    bundle.static_acceleration_reference.tolist()
+                    if bundle.static_acceleration_reference is not None
+                    else None
+                ),
+            })
+        resampling: dict[str, dict[str, float | bool | None]] = {}
+        if args.resample_rate is not None:
+            for name, sensor in tuple(analysis_sensors.items()):
+                source_rate = diagnose_sampling(sensor).nominal_rate_hz
+                converted = resample_uniform(sensor, args.resample_rate)
+                analysis_sensors[name] = converted.sensor
+                resampling[name] = {
+                    "source_rate_hz": source_rate,
+                    "source_nyquist_hz": source_rate / 2.0,
+                    "requested_rate_hz": converted.requested_rate_hz,
+                    "effective_rate_hz": converted.effective_rate_hz,
+                    "analysis_nyquist_hz": converted.effective_rate_hz / 2.0,
+                    "maximum_supported_frequency_hz": min(source_rate, converted.effective_rate_hz) / 2.0,
+                    "anti_alias_applied": converted.anti_alias_applied,
+                    "cutoff_hz": converted.cutoff_hz,
+                }
+            if dynamic_acceleration is not None:
+                dynamic_acceleration = analysis_sensors["acceleration"]
+        analysis_start, analysis_end = args.start, args.end
+        if args.resample_rate is not None and args.start is not None and args.end is not None:
+            common_start = max(float(sensor.timestamps_s[0]) for sensor in analysis_sensors.values())
+            common_end = min(float(sensor.timestamps_s[-1]) for sensor in analysis_sensors.values())
+            analysis_start = max(args.start, common_start)
+            analysis_end = min(args.end, common_end)
+            if analysis_start > analysis_end:
+                raise ValueError("selected range does not overlap the resampled sensor axes")
+        filtered_sensors = {}
+        filter_parameters = None
+        if args.filter:
+            cutoffs: float | tuple[float, float]
+            cutoffs = (
+                (float(args.cutoff[0]), float(args.cutoff[1]))
+                if args.filter == "bandpass"
+                else float(args.cutoff[0])
+            )
+            filter_parameters = {
+                "kind": args.filter,
+                "cutoff_hz": cutoffs,
+                "order": args.filter_order,
+                "phase": "causal; single-pass; phase-distorting",
+            }
+            for name, sensor in analysis_sensors.items():
+                rate = diagnose_sampling(sensor).nominal_rate_hz
+                filtered_sensors[name] = apply_filter(
+                    sensor, FilterConfig(args.filter, rate, cutoffs, order=args.filter_order)
+                ).sensor
+
+        result["analysis_parameters"] = {
+            "start_s": args.start,
+            "end_s": args.end,
+            "effective_start_s": analysis_start,
+            "effective_end_s": analysis_end,
+            "features": args.features or bool(args.filter),
+            "spectrum": args.spectrum,
+            "peak_prominence": args.peak_prominence,
+            "window": args.window,
+            "nperseg": args.nperseg,
+            "noverlap": args.noverlap,
+            "bands_hz": custom_bands,
+            "resampling": resampling,
+            "calibration": calibration_info,
+            "filter": filter_parameters,
+            "source_sampling": {
+                name: {
+                    "rate_hz": diagnose_sampling(sensor).nominal_rate_hz,
+                    "nyquist_hz": diagnose_sampling(sensor).nominal_rate_hz / 2.0,
+                }
+                for name, sensor in raw_sensors.items()
+            },
+            "analysis_sampling": {
+                name: {
+                    "rate_hz": diagnose_sampling(sensor).nominal_rate_hz,
+                    "nyquist_hz": diagnose_sampling(sensor).nominal_rate_hz / 2.0,
+                    "maximum_supported_frequency_hz": min(
+                        diagnose_sampling(raw_sensors[name]).nominal_rate_hz,
+                        diagnose_sampling(sensor).nominal_rate_hz,
+                    ) / 2.0,
+                }
+                for name, sensor in analysis_sensors.items()
+            },
+        }
+        if args.features or args.filter:
+            result["time_domain"] = to_json_data(
+                calculate_recording_time_domain_features(
+                    ImuRecording(
+                        analysis_sensors["acceleration"],
+                        analysis_sensors["angular_velocity"],
+                        recording.source,
+                        recording.metadata,
+                    ),
+                    analysis_start,
+                    analysis_end,
+                    minimum_peak_prominence=args.peak_prominence,
+                    dynamic_acceleration=dynamic_acceleration,
+                )
+            )
+        if args.spectrum:
+            result["spectral"] = {
+                name: to_json_data(
+                    calculate_spectral_analysis(
+                        sensor,
+                        analysis_start,
+                        analysis_end,
+                        window=args.window,
+                        nperseg=args.nperseg,
+                        noverlap=args.noverlap,
+                        bands_hz=custom_bands,
+                        maximum_frequency_hz=min(
+                            diagnose_sampling(raw_sensors[name]).nominal_rate_hz,
+                            diagnose_sampling(sensor).nominal_rate_hz,
+                        ) / 2.0,
+                    )
+                )
+                for name, sensor in analysis_sensors.items()
+            }
+        if filtered_sensors:
+            filtered_recording = ImuRecording(
+                filtered_sensors["acceleration"],
+                filtered_sensors["angular_velocity"],
+                recording.source,
+                recording.metadata,
+            )
+            filtered_dynamic_acceleration = (
+                filtered_sensors["acceleration"] if dynamic_acceleration is not None else None
+            )
+            if args.features or args.filter:
+                result["filtered_time_domain"] = to_json_data(
+                    calculate_recording_time_domain_features(
+                        filtered_recording,
+                        analysis_start,
+                        analysis_end,
+                        minimum_peak_prominence=args.peak_prominence,
+                        dynamic_acceleration=filtered_dynamic_acceleration,
+                    )
+                )
+            if args.spectrum:
+                result["filtered_spectral"] = {
+                    name: to_json_data(
+                        calculate_spectral_analysis(
+                            sensor,
+                            analysis_start,
+                            analysis_end,
+                            window=args.window,
+                            nperseg=args.nperseg,
+                            noverlap=args.noverlap,
+                            bands_hz=custom_bands,
+                            maximum_frequency_hz=min(
+                                diagnose_sampling(raw_sensors[name]).nominal_rate_hz,
+                                diagnose_sampling(sensor).nominal_rate_hz,
+                            ) / 2.0,
+                        )
+                    )
+                    for name, sensor in filtered_sensors.items()
+                }
+        component_labels = {
+            "acceleration": (
+                "explicit_dynamic"
+                if calibration_info is not None
+                and calibration_info["static_acceleration_reference"] is not None
+                else "calibrated"
+                if calibration_info is not None
+                and calibration_info["acceleration_reference"] is not None
+                else "raw"
+            ),
+            "angular_velocity": (
+                "calibrated"
+                if calibration_info is not None
+                and calibration_info["angular_velocity_reference"] is not None
+                else "raw"
+            ),
+        }
+        result["waveforms"] = to_json_data({
+            name: {
+                "raw": sensor_waveform(raw_sensors[name], args.start, args.end, component="raw"),
+                "analysis": sensor_waveform(
+                    analysis_sensors[name],
+                    analysis_start,
+                    analysis_end,
+                    component=component_labels[name],
+                ),
+                "filtered": (
+                    sensor_waveform(
+                        filtered_sensors[name],
+                        analysis_start,
+                        analysis_end,
+                        component=f"filtered_{component_labels[name]}",
+                    )
+                    if name in filtered_sensors
+                    else None
+                ),
+            }
+            for name in raw_sensors
+        })
+        result["report_metadata"] = report_metadata()
+        if args.output:
+            save_csv(args.output, recording)
+        if args.report:
+            write_json_report(args.report, result)
+        print(json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False))
         return 0
-    except (CsvFormatError, OSError, ValueError) as exc:
+    except (CsvFormatError, OSError, TypeError, ValueError) as exc:
         print(f"imu-analyzer: {exc}", file=sys.stderr)
         return 2
 
