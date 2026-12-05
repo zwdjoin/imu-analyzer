@@ -5,7 +5,9 @@ import argparse
 import json
 import math
 import os
+import signal
 import sys
+import threading
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -29,6 +31,24 @@ def _parser() -> argparse.ArgumentParser:
     simulate.add_argument("--acc-rate", type=float, default=100.0, help="acceleration sample rate in Hz")
     simulate.add_argument("--gyro-rate", type=float, default=80.0, help="angular velocity sample rate in Hz")
     simulate.add_argument("--scenario", choices=[scenario.value for scenario in Scenario], default=Scenario.BACKGROUND.value)
+
+    capture_tcp = commands.add_parser(
+        "capture-tcp", help="capture a remote newline-delimited JSON IMU stream to CSV"
+    )
+    capture_tcp.add_argument("host", help="TCP server host; use 127.0.0.1 for a local stream")
+    capture_tcp.add_argument("port", type=int)
+    capture_tcp.add_argument("output", type=Path, help="new CSV path; existing files are not overwritten")
+    capture_tcp.add_argument("--duration", type=float, help="stop after this many seconds")
+    capture_tcp.add_argument("--max-batches", type=int, help="stop after receiving this many batches")
+    capture_tcp.add_argument(
+        "--unbounded", action="store_true",
+        help="allow capture without a duration/batch limit; output storage can grow until Ctrl-C",
+    )
+    capture_tcp.add_argument("--connect-timeout", type=float, default=3.0)
+    capture_tcp.add_argument("--read-timeout", type=float, default=1.0)
+    capture_tcp.add_argument("--reconnect-attempts", type=int, default=3)
+    capture_tcp.add_argument("--retry-delay", type=float, default=0.25)
+    capture_tcp.add_argument("--max-line-bytes", type=int, default=1_048_576)
 
     fit_calibration = commands.add_parser(
         "fit-calibration", help="fit a 3-axis affine calibration from known pose vectors"
@@ -142,6 +162,60 @@ def run(arguments: Sequence[str] | None = None) -> int:
                 scenario=Scenario(args.scenario),
             )
             print(json.dumps({"output": str(args.output), "samples": samples}, ensure_ascii=False))
+            return 0
+
+        if args.command == "capture-tcp":
+            from .providers import TcpJsonProvider
+            from .streaming import CaptureInterruptedError, capture_stream
+
+            if args.duration is None and args.max_batches is None:
+                if not args.unbounded:
+                    raise ValueError(
+                        "set --duration or --max-batches; pass --unbounded to opt into open-ended disk use"
+                    )
+                print(
+                    "imu-analyzer: open-ended capture can grow until storage is exhausted; press Ctrl-C to stop",
+                    file=sys.stderr,
+                )
+            provider = TcpJsonProvider(
+                args.host,
+                args.port,
+                connect_timeout_s=args.connect_timeout,
+                read_timeout_s=args.read_timeout,
+                reconnect_attempts=args.reconnect_attempts,
+                retry_delay_s=args.retry_delay,
+                max_line_bytes=args.max_line_bytes,
+            )
+            stop_event = threading.Event()
+            previous_sigint = None
+            if threading.current_thread() is threading.main_thread():
+                previous_sigint = signal.getsignal(signal.SIGINT)
+                signal.signal(signal.SIGINT, lambda _signum, _frame: stop_event.set())
+            try:
+                result = capture_stream(
+                    provider,
+                    args.output,
+                    duration_s=args.duration,
+                    max_batches=args.max_batches,
+                    stop_event=stop_event,
+                )
+            except CaptureInterruptedError as exc:
+                print(f"imu-analyzer: {exc}", file=sys.stderr)
+                return 3
+            finally:
+                if previous_sigint is not None:
+                    signal.signal(signal.SIGINT, previous_sigint)
+            print(json.dumps({
+                "output": str(result.output),
+                "source": provider.source,
+                "recording_kind": provider.source_kind,
+                "batches": result.batch_count,
+                "acceleration_samples": result.acceleration_samples,
+                "angular_velocity_samples": result.angular_velocity_samples,
+                "temperature_samples": result.temperature_samples,
+                "gap_count": result.gap_count,
+                "elapsed_s": result.elapsed_s,
+            }, ensure_ascii=False))
             return 0
 
         if args.command == "fit-calibration":

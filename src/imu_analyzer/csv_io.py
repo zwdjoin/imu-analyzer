@@ -58,6 +58,7 @@ def _read_metadata(path: Path) -> tuple[
         verification_basis = data.get("source_verification_basis")
         classification_basis = data.get("source_classification_basis")
         raw_temperature = data.get("temperature")
+        raw_capture_log = data.get("capture_log")
     except (OSError, json.JSONDecodeError, KeyError, TypeError) as exc:
         raise CsvFormatError(f"invalid metadata sidecar {metadata_path}: {exc}") from exc
     if not isinstance(acceleration_unit, str) or not acceleration_unit.strip() or not isinstance(angular_unit, str) or not angular_unit.strip():
@@ -92,6 +93,31 @@ def _read_metadata(path: Path) -> tuple[
             )
         except (KeyError, TypeError, ValueError) as exc:
             raise CsvFormatError(f"invalid sidecar temperature series: {exc}") from exc
+    if raw_capture_log is not None:
+        if not isinstance(raw_capture_log, dict) or set(raw_capture_log) != {"path", "sha256", "records"}:
+            raise CsvFormatError("sidecar capture_log must contain path, sha256 and records")
+        log_path = raw_capture_log["path"]
+        digest = raw_capture_log["sha256"]
+        records = raw_capture_log["records"]
+        if (
+            not isinstance(log_path, str) or not log_path.strip()
+            or Path(log_path).name != log_path or "/" in log_path or "\\" in log_path
+        ):
+            raise CsvFormatError("sidecar capture_log path must be a sibling filename")
+        if (
+            not isinstance(digest, str) or len(digest) != 64
+            or any(character not in "0123456789abcdef" for character in digest)
+        ):
+            raise CsvFormatError("sidecar capture_log sha256 must be lowercase hexadecimal")
+        if not isinstance(records, int) or isinstance(records, bool) or records < 0:
+            raise CsvFormatError("sidecar capture_log records must be a non-negative integer")
+        log_status = "present_not_verified" if (metadata_path.parent / log_path).is_file() else "missing"
+        raw_metadata["capture_log"] = json.dumps({
+            "path": log_path,
+            "sha256": digest,
+            "records": records,
+            "status": log_status,
+        }, sort_keys=True, separators=(",", ":"))
     return (
         acceleration_unit,
         angular_unit,
