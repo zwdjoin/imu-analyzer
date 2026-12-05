@@ -208,3 +208,13 @@ class IioBufferProvider:
 
     def stop(self) -> None:
         self._running = False
+
+
+class VirtualIioProvider(IioBufferProvider):
+    """Software-only IIO scan provider for fixtures and decoder integration tests."""
+
+    def __init__(self, stream: BinaryIO, layout: IioScanLayout, *, frames_per_batch: int = 64) -> None:
+        super().__init__(
+            stream, layout, source="virtual-iio:injected-scan-stream",
+            frames_per_batch=frames_per_batch,
+        )

@@ -2,13 +2,14 @@
 from __future__ import annotations
 
 import sys
+import threading
 import time
 from functools import partial
 from pathlib import Path
 
 import numpy as np
 import pyqtgraph as pg
-from PySide6.QtCore import QRectF, Qt, QTimer
+from PySide6.QtCore import QRectF, Qt, QThread, QTimer, Signal
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
@@ -17,6 +18,7 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QFormLayout,
     QHBoxLayout,
+    QInputDialog,
     QLabel,
     QLineEdit,
     QMainWindow,
@@ -59,6 +61,35 @@ from .spectral import AxisSTFT, calculate_spectral_analysis, parse_frequency_ban
 from .temperature import TemperatureSeries, load_temperature_csv
 
 
+class _LiveCaptureThread(QThread):
+    batch_received = Signal(object)
+    capture_finished = Signal(str)
+    capture_failed = Signal(str)
+
+    def __init__(self, host: str, port: int, destination: Path, duration_s: float) -> None:
+        super().__init__()
+        self.host = host
+        self.port = port
+        self.destination = destination
+        self.duration_s = duration_s
+        self.stop_event = threading.Event()
+
+    def run(self) -> None:
+        from .providers import TcpJsonProvider
+        from .streaming import capture_stream
+
+        provider = TcpJsonProvider(self.host, self.port)
+        try:
+            result = capture_stream(
+                provider, self.destination, duration_s=self.duration_s,
+                stop_event=self.stop_event, on_batch=self.batch_received.emit,
+            )
+        except Exception as exc:  # noqa: BLE001 - surface provider failures to the GUI
+            self.capture_failed.emit(str(exc))
+        else:
+            self.capture_finished.emit(str(result.output))
+
+
 class MainWindow(QMainWindow):
     """Keep plotted data and interaction ranges tied to the source timestamps."""
 
@@ -86,6 +117,9 @@ class MainWindow(QMainWindow):
         self.seed_selector.addItems(["0", "1", "42", "1234"])
         self.load_button = QPushButton("Load CSV")
         self.simulate_button = QPushButton("Generate sample")
+        self.live_capture_button = QPushButton("Start TCP capture")
+        self.stop_capture_button = QPushButton("Stop capture")
+        self.stop_capture_button.setEnabled(False)
         self.save_button = QPushButton("Save CSV")
         self.save_button.setEnabled(False)
         self.analyze_button = QPushButton("Analyze selection")
@@ -175,7 +209,8 @@ class MainWindow(QMainWindow):
         self.playhead.setRange(0, 0)
         self.playhead.setEnabled(False)
         for widget in (self.sensor_selector, self.scenario_selector, self.seed_label, self.seed_selector,
-                       self.load_button, self.simulate_button, self.save_button,
+                       self.load_button, self.simulate_button, self.live_capture_button,
+                       self.stop_capture_button, self.save_button,
                        self.play_button, self.pause_button):
             controls.addWidget(widget)
         layout.addLayout(controls)
@@ -312,6 +347,11 @@ class MainWindow(QMainWindow):
         self.analysis_results.setPlaceholderText("Selected-window features and spectrum will appear here.")
         layout.addWidget(self.analysis_results)
         self._last_analysis_report: dict[str, object] | None = None
+        self._capture_thread: _LiveCaptureThread | None = None
+        self._live_series = {
+            "acceleration": [([], []), ([], []), ([], [])],
+            "angular_velocity": [([], []), ([], []), ([], [])],
+        }
         self.setCentralWidget(central)
 
         self.sensor_selector.currentIndexChanged.connect(self._refresh_view)
@@ -325,6 +365,8 @@ class MainWindow(QMainWindow):
         self._playback_start_time_s = 0.0
         self.load_button.clicked.connect(self._load_dialog)
         self.simulate_button.clicked.connect(self._generate)
+        self.live_capture_button.clicked.connect(self._start_live_capture)
+        self.stop_capture_button.clicked.connect(self._stop_live_capture)
         self.save_button.clicked.connect(self._save_dialog)
         self.analyze_button.clicked.connect(self._analyze_selection)
         self.export_report_button.clicked.connect(self._export_report_dialog)
@@ -1078,6 +1120,104 @@ class MainWindow(QMainWindow):
                 self.status_label.setText(f"Saved raw recording to {destination}")
             except (CsvFormatError, OSError, ValueError) as exc:
                 QMessageBox.critical(self, "Unable to save recording", str(exc))
+
+    def _start_live_capture(self) -> None:
+        if self._capture_thread is not None and self._capture_thread.isRunning():
+            return
+        host, accepted = QInputDialog.getText(self, "TCP capture", "Host", text="127.0.0.1")
+        if not accepted or not host.strip():
+            return
+        port, accepted = QInputDialog.getInt(self, "TCP capture", "Port", value=9100, min=1, max=65535)
+        if not accepted:
+            return
+        duration, accepted = QInputDialog.getDouble(
+            self, "TCP capture", "Duration (seconds)", value=30.0, min=0.1, max=86400.0, decimals=1
+        )
+        if not accepted:
+            return
+        path, _ = QFileDialog.getSaveFileName(
+            self, "Save live capture", "live-capture.csv", "CSV files (*.csv)"
+        )
+        if not path:
+            return
+        destination = Path(path)
+        if destination.suffix.lower() != ".csv":
+            destination = destination.with_suffix(".csv")
+        if destination.exists():
+            QMessageBox.critical(self, "Unable to start capture", "The selected output already exists.")
+            return
+        if self._capture_thread is not None:
+            self._capture_thread.deleteLater()
+        self._live_series = {
+            "acceleration": [([], []), ([], []), ([], [])],
+            "angular_velocity": [([], []), ([], []), ([], [])],
+        }
+        self._capture_thread = _LiveCaptureThread(host.strip(), port, destination, duration)
+        self._capture_thread.batch_received.connect(self._update_live_capture)
+        self._capture_thread.capture_finished.connect(self._live_capture_finished)
+        self._capture_thread.capture_failed.connect(self._live_capture_failed)
+        self.live_capture_button.setEnabled(False)
+        self.stop_capture_button.setEnabled(True)
+        self.status_label.setText(f"Connecting to {host.strip()}:{port}; live data is not yet verified as measured.")
+        self._capture_thread.start()
+
+    def _stop_live_capture(self) -> None:
+        if self._capture_thread is not None and self._capture_thread.isRunning():
+            self._capture_thread.stop_event.set()
+            self.stop_capture_button.setEnabled(False)
+            self.status_label.setText("Stopping capture after the current provider read…")
+
+    def _update_live_capture(self, batch) -> None:
+        sensor_name = self.sensor_selector.currentData()
+        sensor = batch.acceleration if sensor_name == "acceleration" else batch.angular_velocity
+        if sensor is None:
+            return
+        series = self._live_series[sensor_name]
+        last_time = float(sensor.timestamps_s[-1])
+        for axis_index, values in enumerate((sensor.x, sensor.y, sensor.z)):
+            times, amplitudes = series[axis_index]
+            times.extend(float(value) for value in sensor.timestamps_s)
+            amplitudes.extend(float(value) for value in values)
+            cutoff = last_time - 10.0
+            first = next((index for index, value in enumerate(times) if value >= cutoff), len(times))
+            if first:
+                del times[:first]
+                del amplitudes[:first]
+            self.curves[axis_index].setData(times, amplitudes)
+            self.plots[axis_index].setLabel("left", "XYZ"[axis_index], units=sensor.unit)
+            self.plots[axis_index].setLabel("bottom", "Sensor time", units="s")
+            if times:
+                self.plots[axis_index].setXRange(max(times[0], last_time - 10.0), last_time, padding=0.02)
+        self.source_label.setText(f"Live {sensor_name} · {sensor.unit} · source classification unspecified")
+
+    def _live_capture_finished(self, path: str) -> None:
+        self.live_capture_button.setEnabled(True)
+        self.stop_capture_button.setEnabled(False)
+        try:
+            self.set_recording(load_csv(path))
+            self.status_label.setText(f"Live capture saved: {path}")
+        except (CsvFormatError, OSError, ValueError) as exc:
+            self.status_label.setText(f"Capture saved but could not be loaded: {exc}")
+        if self._capture_thread is not None:
+            self._capture_thread.deleteLater()
+            self._capture_thread = None
+
+    def _live_capture_failed(self, message: str) -> None:
+        self.live_capture_button.setEnabled(True)
+        self.stop_capture_button.setEnabled(False)
+        self.status_label.setText(f"Live capture failed: {message}")
+        if self._capture_thread is not None:
+            self._capture_thread.deleteLater()
+            self._capture_thread = None
+
+    def closeEvent(self, event) -> None:
+        if self._capture_thread is not None and self._capture_thread.isRunning():
+            self._capture_thread.stop_event.set()
+            if not self._capture_thread.wait(1500):
+                event.ignore()
+                self.status_label.setText("Waiting for the current TCP read to finish before closing.")
+                return
+        super().closeEvent(event)
 
 
 def main() -> int:

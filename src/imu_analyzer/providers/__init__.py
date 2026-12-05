@@ -10,7 +10,7 @@ from .core import (
     TemperatureBatch,
 )
 from .fake import FakeProvider
-from .iio import IioBufferProvider, IioChannel, IioScanLayout
+from .iio import IioBufferProvider, IioChannel, IioScanLayout, VirtualIioProvider
 from .tcp import TcpJsonProvider
 
 __all__ = [
@@ -26,4 +26,5 @@ __all__ = [
     "RecordingAssembler",
     "TcpJsonProvider",
     "TemperatureBatch",
+    "VirtualIioProvider",
 ]

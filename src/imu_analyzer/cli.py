@@ -49,6 +49,30 @@ def _parser() -> argparse.ArgumentParser:
     capture_tcp.add_argument("--reconnect-attempts", type=int, default=3)
     capture_tcp.add_argument("--retry-delay", type=float, default=0.25)
     capture_tcp.add_argument("--max-line-bytes", type=int, default=1_048_576)
+    capture_tcp.add_argument(
+        "--event-trigger-sensor", choices=("acceleration", "angular_velocity"),
+        help="optionally save separate event windows when raw axis peak crosses a supplied threshold",
+    )
+    capture_tcp.add_argument("--event-trigger-threshold", type=float, help="threshold in the selected sensor's input unit")
+    capture_tcp.add_argument("--event-pre-seconds", type=float, help="requested receiver-time pre-trigger window")
+    capture_tcp.add_argument("--event-post-seconds", type=float, help="requested receiver-time post-trigger window")
+    capture_tcp.add_argument("--event-max-batches", type=int, default=4096)
+    capture_tcp.add_argument("--event-max-samples", type=int, default=1_000_000)
+    capture_tcp.add_argument("--event-max-bytes", type=int, default=64 * 1024 * 1024)
+    capture_tcp.add_argument("--event-release-ratio", type=float, default=0.5)
+
+    capture_iio_virtual = commands.add_parser(
+        "capture-iio-virtual", help="decode a software IIO scan fixture; never opens or configures hardware"
+    )
+    capture_iio_virtual.add_argument("scan", type=Path, help="binary fixture with interleaved IIO scan frames")
+    capture_iio_virtual.add_argument("output", type=Path, help="new CSV path; existing files are not overwritten")
+    capture_iio_virtual.add_argument("--frame-size", type=int, required=True)
+    capture_iio_virtual.add_argument(
+        "--channel", action="append", required=True,
+        help="ROLE:OFFSET:FORMAT:SCALE:OFFSET:UNIT, e.g. timestamp_ns:0:<q:1:0:s",
+    )
+    capture_iio_virtual.add_argument("--max-batches", type=int)
+    capture_iio_virtual.add_argument("--frames-per-batch", type=int, default=64)
 
     fit_calibration = commands.add_parser(
         "fit-calibration", help="fit a 3-axis affine calibration from known pose vectors"
@@ -165,6 +189,11 @@ def run(arguments: Sequence[str] | None = None) -> int:
             return 0
 
         if args.command == "capture-tcp":
+            from .event_capture import (
+                EventCaptureBuffer,
+                EventTriggeredRecorder,
+                PeakThresholdTrigger,
+            )
             from .providers import TcpJsonProvider
             from .streaming import CaptureInterruptedError, capture_stream
 
@@ -176,6 +205,40 @@ def run(arguments: Sequence[str] | None = None) -> int:
                 print(
                     "imu-analyzer: open-ended capture can grow until storage is exhausted; press Ctrl-C to stop",
                     file=sys.stderr,
+                )
+            event_values = (
+                args.event_trigger_sensor,
+                args.event_trigger_threshold,
+                args.event_pre_seconds,
+                args.event_post_seconds,
+            )
+            if any(value is not None for value in event_values) and any(
+                value is None for value in event_values
+            ):
+                raise ValueError(
+                    "event capture requires --event-trigger-sensor, --event-trigger-threshold, "
+                    "--event-pre-seconds and --event-post-seconds together"
+                )
+            event_recorder = None
+            if args.event_trigger_threshold is not None:
+                event_buffer = EventCaptureBuffer(
+                    pre_seconds=args.event_pre_seconds,
+                    post_seconds=args.event_post_seconds,
+                    max_batches=args.event_max_batches,
+                    max_samples=args.event_max_samples,
+                    max_bytes=args.event_max_bytes,
+                )
+                trigger = PeakThresholdTrigger(
+                    sensor=args.event_trigger_sensor,
+                    threshold=args.event_trigger_threshold,
+                    release_ratio=args.event_release_ratio,
+                )
+                event_recorder = EventTriggeredRecorder(
+                    event_buffer,
+                    trigger,
+                    lambda event_id: args.output.with_name(
+                        f"{args.output.stem}.{event_id}{args.output.suffix}"
+                    ),
                 )
             provider = TcpJsonProvider(
                 args.host,
@@ -198,6 +261,7 @@ def run(arguments: Sequence[str] | None = None) -> int:
                     duration_s=args.duration,
                     max_batches=args.max_batches,
                     stop_event=stop_event,
+                    event_recorder=event_recorder,
                 )
             except CaptureInterruptedError as exc:
                 print(f"imu-analyzer: {exc}", file=sys.stderr)
@@ -214,7 +278,36 @@ def run(arguments: Sequence[str] | None = None) -> int:
                 "angular_velocity_samples": result.angular_velocity_samples,
                 "temperature_samples": result.temperature_samples,
                 "gap_count": result.gap_count,
+                "event_outputs": [str(path) for path in event_recorder.saved] if event_recorder else [],
                 "elapsed_s": result.elapsed_s,
+            }, ensure_ascii=False))
+            return 0
+
+        if args.command == "capture-iio-virtual":
+            from .providers import IioChannel, IioScanLayout, VirtualIioProvider
+            from .streaming import capture_stream
+
+            channels = []
+            for item in args.channel:
+                fields = item.split(":", 5)
+                if len(fields) != 6:
+                    raise ValueError("--channel must be ROLE:OFFSET:FORMAT:SCALE:OFFSET:UNIT")
+                role, byte_offset, fmt, scale, offset, unit = fields
+                channels.append(IioChannel(
+                    role, int(byte_offset), fmt, float(scale), float(offset), unit
+                ))
+            layout = IioScanLayout(args.frame_size, tuple(channels))
+            with args.scan.open("rb") as scan_stream:
+                provider = VirtualIioProvider(
+                    scan_stream, layout, frames_per_batch=args.frames_per_batch
+                )
+                result = capture_stream(provider, args.output, max_batches=args.max_batches)
+            print(json.dumps({
+                "output": str(result.output), "batches": result.batch_count,
+                "acceleration_samples": result.acceleration_samples,
+                "angular_velocity_samples": result.angular_velocity_samples,
+                "temperature_samples": result.temperature_samples,
+                "gaps": result.gap_count, "source_kind": "simulated",
             }, ensure_ascii=False))
             return 0
 

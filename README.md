@@ -90,7 +90,22 @@ imu-analyzer capture-tcp 127.0.0.1 9100 capture.csv \
 
 Each JSON line has a non-negative increasing `sequence`, and may contain `acceleration`, `angular_velocity`, `temperature`, `gaps`, and `clock_metadata`. Each sensor object carries its own `timestamps_s`, three channels and explicit `unit` and `clock`; temperature carries `timestamps_s`, `temperature_c`, and `clock`. The provider bounds line and per-batch sample sizes, treats read timeout separately from disconnect, and reports reconnect and sequence gaps without inventing samples. It does not send configuration writes; requested settings therefore remain distinct from unknown effective settings.
 
+To save additional threshold-triggered windows alongside the continuous recording, provide all four trigger settings:
+
+```bash
+imu-analyzer capture-tcp 127.0.0.1 9100 capture.csv \
+  --duration 30 \
+  --event-trigger-sensor acceleration --event-trigger-threshold 0.25 \
+  --event-pre-seconds 0.4 --event-post-seconds 0.8
+```
+
+These values are an example only. The trigger uses the maximum absolute raw axis value in the selected sensor's unit and a release hysteresis; it does not infer event type, collision, or behavior. Each event is a separate sibling CSV named from its trigger sequence, with pre/post coverage, truncation/resource flags, source, units, gap records and batch IDs in the sidecar/log. The ring buffer caps batch count, sample count and estimated payload bytes; it uses receiver monotonic arrival time because sensor clocks may be independent, and stores whole boundary batches without altering their source timestamps. Adjust threshold and windows to the source and task; no universal threshold or window is assumed. The CLI trigger is optional: provide `--event-trigger-sensor`, `--event-trigger-threshold`, `--event-pre-seconds` and `--event-post-seconds` together. Limits can be set with `--event-max-batches`, `--event-max-samples` and `--event-max-bytes`; release hysteresis uses `--event-release-ratio`.
+
 Capture appends sensor rows incrementally to the existing CSV schema, writes the usual JSON sidecar and a sibling `.capture.jsonl` containing per-batch clocks, gaps, temperature samples and sequence metadata. The sidecar records the capture-log filename and SHA-256; the importer reports whether the linked file is present but does not claim to validate its contents. A partial recording after a stream failure is marked `interrupted`; existing outputs are never overwritten. TCP loopback tests validate software behavior only. Live GUI plots, a `/dev/iio` adapter and real-device streaming/throughput acceptance remain incomplete.
+
+For scan-decoder software testing only, `capture-iio-virtual` reads an explicitly supplied binary fixture using an explicit frame/channel layout and passes decoded batches through the same recorder. It labels the source `simulated` and effective device configuration `unknown`; it does not discover, open or configure Linux IIO devices. Example channel syntax is `ROLE:BYTE_OFFSET:STRUCT_FORMAT:SCALE:OFFSET:UNIT`, repeated once per scan channel.
+
+The desktop **Start TCP capture** action asks for host, port, finite duration and a new CSV destination. Capture and disk writes run on a worker thread; **Stop capture** requests a clean stop after the current provider read. The plot displays up to ten seconds of the selected sensor using that sensor's original timestamps. Closing the window requests stop and waits for the current read timeout. The TCP source remains `unspecified`, and this action does not configure remote hardware.
 
 ## R&D references
 - [Architecture](docs/ARCHITECTURE.md)

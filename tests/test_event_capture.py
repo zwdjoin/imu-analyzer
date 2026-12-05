@@ -1,0 +1,258 @@
+from __future__ import annotations
+
+import json
+import struct
+
+import numpy as np
+import pytest
+
+from imu_analyzer.csv_io import load_csv
+from imu_analyzer.event_capture import (
+    EventCaptureBuffer,
+    EventTriggeredRecorder,
+    PeakThresholdTrigger,
+)
+from imu_analyzer.models import SensorAxis
+from imu_analyzer.providers import FakeProvider, ProviderBatch, ProviderGap
+from imu_analyzer.streaming import capture_stream
+
+
+def _axis(time_values, value, unit):
+    times = np.asarray(time_values, dtype=float)
+    x = np.full(times.size, value, dtype=float)
+    return SensorAxis(times, x, x * 0.5, x * -0.25, unit)
+
+
+def _batch(sequence, start, value=0.1, *, gap=False):
+    return ProviderBatch(
+        sequence,
+        _axis([start, start + 0.01], value, "g"),
+        _axis([start + 0.002], value * 10, "deg/s"),
+        gaps=(ProviderGap("stream", "fixture gap", missing_batches=1),) if gap else (),
+        acceleration_clock="acc-clock",
+        angular_velocity_clock="gyro-clock",
+        clock_metadata=(("connection_epoch", "1"),),
+    )
+
+
+def test_event_buffer_preserves_pre_and_post_batches_on_receiver_clock():
+    buffer = EventCaptureBuffer(pre_seconds=1.0, post_seconds=1.0)
+    buffer.append(_batch(0, 10.0), received_monotonic_s=0.0)
+    buffer.append(_batch(1, 10.02, gap=True), received_monotonic_s=0.5)
+    assert buffer.trigger("event_1") is None
+    assert buffer.append(_batch(2, 10.04), received_monotonic_s=1.0) is None
+    capture = buffer.append(_batch(3, 10.06), received_monotonic_s=1.5)
+    assert capture is not None
+    assert [batch.sequence for batch in capture.batches] == [0, 1, 2, 3]
+    assert capture.actual_pre_seconds == pytest.approx(0.5)
+    assert capture.actual_post_seconds == pytest.approx(1.0)
+    assert capture.pre_window_truncated
+    assert not capture.post_window_truncated
+    assert capture.batches[1].gaps[0].missing_samples is None
+    assert capture.batches[1].acceleration_clock == "acc-clock"
+
+
+def test_event_buffer_marks_prehistory_post_end_and_resource_truncation():
+    early = EventCaptureBuffer(pre_seconds=2.0, post_seconds=1.0)
+    early.append(_batch(0, 0.0), received_monotonic_s=0)
+    capture = early.trigger("early")
+    assert capture is None
+    incomplete = early.finish()
+    assert incomplete is not None
+    assert incomplete.pre_window_truncated
+    assert incomplete.post_window_truncated
+    assert incomplete.actual_post_seconds == 0
+
+    limited = EventCaptureBuffer(
+        pre_seconds=1.0, post_seconds=2.0, max_batches=2, max_samples=100
+    )
+    limited.append(_batch(0, 0.0), received_monotonic_s=0)
+    limited.append(_batch(1, 0.02), received_monotonic_s=0.5)
+    limited.trigger("limited")
+    result = limited.append(_batch(2, 0.04), received_monotonic_s=0.75)
+    assert result is not None
+    assert result.resource_limit_reached
+    assert result.post_window_truncated
+    assert [batch.sequence for batch in result.batches] == [0, 1]
+
+    byte_limited = EventCaptureBuffer(
+        pre_seconds=0.0, post_seconds=2.0, max_batches=10, max_samples=100, max_bytes=3000
+    )
+    byte_limited.append(_batch(0, 0.0), received_monotonic_s=0)
+    byte_limited.trigger("byte-limit")
+    result = byte_limited.append(_batch(1, 0.02), received_monotonic_s=0.5)
+    assert result is not None
+    assert result.resource_limit_reached
+    assert [batch.sequence for batch in result.batches] == [0]
+
+
+def test_event_buffer_requires_monotonic_receiver_time_and_sequence():
+    buffer = EventCaptureBuffer(pre_seconds=0.0, post_seconds=0.0)
+    buffer.append(_batch(0, 0.0), received_monotonic_s=1)
+    with pytest.raises(ValueError, match="arrival time must increase"):
+        buffer.append(_batch(1, 0.02), received_monotonic_s=1)
+    with pytest.raises(ValueError, match="sequence must increase"):
+        buffer.append(_batch(0, 0.03), received_monotonic_s=2)
+
+
+def test_rejected_oversized_batch_does_not_advance_buffer_order():
+    buffer = EventCaptureBuffer(pre_seconds=0.0, post_seconds=0.0, max_samples=2)
+    with pytest.raises(ValueError, match="exceeds the event buffer"):
+        buffer.append(_batch(0, 0.0), received_monotonic_s=1)
+    larger_limit = EventCaptureBuffer(pre_seconds=0.0, post_seconds=0.0, max_samples=100)
+    capture = larger_limit.append(_batch(0, 0.1), received_monotonic_s=2)
+    assert capture is None
+
+
+def test_event_finalization_failure_does_not_mask_stream_failure(tmp_path, monkeypatch):
+    buffer = EventCaptureBuffer(pre_seconds=0.0, post_seconds=1.0)
+    recorder = EventTriggeredRecorder(
+        buffer,
+        PeakThresholdTrigger(sensor="acceleration", threshold=1.0),
+        lambda event_id: tmp_path / f"capture.{event_id}.csv",
+    )
+    # Seed one batch to make the event recorder produce an incomplete window;
+    # the stream then fails before any main recording is available to finalize.
+    batches = [_batch(0, 2.0, 2.0)]
+    original_finish = recorder.finish
+
+    def fail_finish():
+        original_finish()
+        raise OSError("event disk failed")
+
+    monkeypatch.setattr(recorder, "finish", fail_finish)
+    # The provider error occurs immediately, so no event capture has been
+    # started; force the failure path after a buffered trigger through a reader.
+    class OneThenBroken(FakeProvider):
+        def __init__(self):
+            super().__init__(batches, source="fake:failure")
+            self._reads = 0
+
+        def read_batch(self):
+            self._reads += 1
+            if self._reads == 1:
+                return super().read_batch()
+            raise OSError("source disconnected")
+
+    from imu_analyzer.streaming import CaptureInterruptedError
+
+    with pytest.raises(CaptureInterruptedError, match="source disconnected") as raised:
+        capture_stream(OneThenBroken(), tmp_path / "main.csv", event_recorder=recorder)
+    assert any(
+        "event-window finalization also failed" in note
+        for note in raised.value.__cause__.__notes__
+    )
+
+
+def test_capture_stream_writes_triggered_event_using_existing_csv_and_metadata(tmp_path):
+    clock_values = iter([0.0, 0.25, 0.5, 0.75])
+    buffer = EventCaptureBuffer(
+        pre_seconds=0.25,
+        post_seconds=0.25,
+        clock=lambda: next(clock_values),
+    )
+    trigger = PeakThresholdTrigger(sensor="acceleration", threshold=1.0)
+    recorder = EventTriggeredRecorder(
+        buffer,
+        trigger,
+        lambda event_id: tmp_path / f"capture.{event_id}.csv",
+    )
+    batches = [
+        _batch(0, 2.0, 0.1),
+        _batch(1, 2.02, 2.0),
+        _batch(2, 2.04, 0.1),
+        _batch(3, 2.06, 0.1),
+    ]
+    result = capture_stream(
+        FakeProvider(batches, source="fake:event"),
+        tmp_path / "continuous.csv",
+        max_batches=4,
+        event_recorder=recorder,
+    )
+    assert result.batch_count == 4
+    assert len(recorder.saved) == 1
+    recording = load_csv(recorder.saved[0])
+    metadata = dict(recording.metadata)
+    event = json.loads(metadata["event_capture"])
+    assert recording.source_kind == "simulated"
+    assert recording.acceleration.sample_count == 6
+    assert event["event_id"] == "threshold-00001"
+    assert event["trigger_sensor"] == "acceleration"
+    assert event["trigger_unit"] == "g"
+    assert event["behavior_inference"] == "unknown/not_inferred"
+    assert event["batch_sequences"] == [0, 1, 2]
+    assert event["window_basis"] == "receiver_monotonic_batch_arrival"
+    assert not event["post_window_truncated"]
+
+
+def test_event_trigger_rearms_only_after_hysteresis_release():
+    trigger = PeakThresholdTrigger(sensor="angular_velocity", threshold=10.0)
+    assert trigger(_batch(0, 0.0, 0.5)) is None
+    assert trigger(_batch(1, 0.02, 2.0)) == "threshold-00001"
+    assert trigger(_batch(2, 0.04, 1.0)) is None
+    assert trigger(_batch(3, 0.06, 0.2)) is None
+    assert trigger(_batch(4, 0.08, 2.0)) == "threshold-00002"
+
+
+def test_event_capture_cli_requires_all_trigger_window_inputs(tmp_path, capsys):
+    from imu_analyzer.cli import run
+
+    result = run([
+        "capture-tcp", "127.0.0.1", "9100", str(tmp_path / "capture.csv"),
+        "--max-batches", "1", "--event-trigger-threshold", "1",
+    ])
+    assert result == 2
+    assert "requires --event-trigger-sensor" in capsys.readouterr().err
+
+
+def test_capture_tcp_cli_saves_separate_triggered_event_window(tmp_path, monkeypatch, capsys):
+    from imu_analyzer import providers
+    from imu_analyzer.cli import run
+
+    batches = [_batch(0, 3.0, 2.0), _batch(1, 3.02, 0.1)]
+    monkeypatch.setattr(
+        providers,
+        "TcpJsonProvider",
+        lambda *_args, **_kwargs: FakeProvider(batches, source="fake:cli-event"),
+    )
+    output = tmp_path / "stream.csv"
+    result = run([
+        "capture-tcp", "127.0.0.1", "9100", str(output), "--max-batches", "2",
+        "--event-trigger-sensor", "acceleration", "--event-trigger-threshold", "1",
+        "--event-pre-seconds", "0", "--event-post-seconds", "0",
+    ])
+    assert result == 0
+    summary = json.loads(capsys.readouterr().out)
+    event_path = tmp_path / "stream.threshold-00001.csv"
+    assert summary["event_outputs"] == [str(event_path)]
+    assert output.exists()
+    event = json.loads(dict(load_csv(event_path).metadata)["event_capture"])
+    assert event["trigger_threshold"] == 1
+    assert event["batch_sequences"] == [0]
+
+
+def test_virtual_iio_cli_records_decoded_scan_without_claiming_measured(tmp_path, capsys):
+    from imu_analyzer.cli import run
+
+    scan = tmp_path / "scan.bin"
+    scan.write_bytes(b"".join(
+        struct.pack("<qhhhhhhf", i * 10_000_000, i, 2, 3, 4, 5, 6, 20.0 + i)
+        for i in range(2)
+    ))
+    channels = [
+        "timestamp_ns:0:<q:1:0:s",
+        "acc_x:8:<h:0.001:0:g", "acc_y:10:<h:0.001:0:g", "acc_z:12:<h:0.001:0:g",
+        "gyro_x:14:<h:0.01:0:deg/s", "gyro_y:16:<h:0.01:0:deg/s",
+        "gyro_z:18:<h:0.01:0:deg/s", "temperature_c:20:<f:1:0:degC",
+    ]
+    args = ["capture-iio-virtual", str(scan), str(tmp_path / "iio.csv"), "--frame-size", "24"]
+    for channel in channels:
+        args.extend(["--channel", channel])
+    assert run(args) == 0
+    summary = json.loads(capsys.readouterr().out)
+    recording = load_csv(tmp_path / "iio.csv")
+    assert summary["source_kind"] == "simulated"
+    assert recording.source_kind == "simulated"
+    assert recording.acceleration.sample_count == 2
+    assert recording.angular_velocity.unit == "deg/s"
+    assert recording.temperature is not None
