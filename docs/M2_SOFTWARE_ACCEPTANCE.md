@@ -40,7 +40,7 @@
 }
 ```
 
-运行 CLI 所需键与限制：`sensor` 为 `acceleration` 或 `angular_velocity`；`measured_means` 和 `expected_vectors` 必须是同形 `N×3` 数组，至少四个非共面姿态；温度字段成对提供，每个姿态一个温度及参考温度。将 JSON 占位说明替换为实采内容后运行：
+运行 CLI 所需键与限制：`sensor` 为 `acceleration` 或 `angular_velocity`；`measured_means` 和 `expected_vectors` 必须是同形 `N×3` 数组。无温度项拟合至少需要四个非共面姿态；温度拟合至少需要五个姿态/温度样本（联合设计矩阵包含三轴、温度差和截距），并且满秩、条件数不高于实现限制。温度字段成对提供，每个姿态一个温度及参考温度。将 JSON 占位说明替换为实采内容后运行：
 
 ```bash
 imu-analyzer fit-calibration poses.json calibration.json
@@ -92,7 +92,7 @@ REQ-013–018 的批准与实施授权记录仍在 `docs/PRODUCT_REQUIREMENTS.md
 ## MAEF 恢复与框架证据
 
 - 当前主线：`dc86960e43195a6f090b910e95952c955300ed87`；PR #22 已集成，CI run `47500050701` 双版本成功；独立技术评审记录在 PR #22 对话中。MAEF CLI 版本为环境虚拟环境中的实际安装版；项目 registry check 结果单独保存于本轮证据。
-- `maef progress check --project .` 返回 `VALID`、exit 0、revision 29、19 tasks/55 tests；执行仍为 INCOMPLETE（Windows/macOS 的 `M1-PLATFORM-ACCEPTANCE`），acceptance 为 `NOT_ASSESSED`。该协调检查不是产品验收。
+- MAEF `progress check` 在本次 checkpoint 记录前为 `VALID`、exit 0、revision 29、19 tasks/55 tests；更新 checkpoint 至 revision 30 后再次检查仍为 `VALID` / exit 0、19 tasks/55 tests。执行仍为 INCOMPLETE（Windows/macOS 的 `M1-PLATFORM-ACCEPTANCE`），acceptance 为 `NOT_ASSESSED`。该协调检查不是产品验收。
 - 官方 `maef progress recover --project . --remote --pr 22 --evidence-path .maef/progress.json --evidence-path quality/evidence` 返回真实 `NEEDS_REVALIDATION`、exit 1；恢复器报告历史任务/测试有 53 个 test records、17 个 task records 需要复核。保留这一结果及主线历史，不改旧测试、租约或 MAEF 源码。
 - MAEF 上游 [Issue #64](https://github.com/zwdjoin/maef/issues/64) 状态为 OPEN，记录“替代的历史测试使恢复持续 NEEDS_REVALIDATION”的独立复现；本项目继续使用合法恢复输出，不绕过状态机。M3–M6 仍为候选/未授权；Windows/macOS 验收继续延期。
 
