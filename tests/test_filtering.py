@@ -69,3 +69,13 @@ def test_highpass_bandpass_and_nonuniform_rejection():
 def test_filter_rejects_invalid_cutoffs(kind, cutoff):
     with pytest.raises(ValueError):
         FilterConfig(kind, 500, cutoff)
+
+
+def test_startup_edge_estimate_tracks_cutoff_pole_decay():
+    source = axis(np.sin(2 * np.pi * 5 * np.arange(5000) / 500), 500)
+
+    low_cutoff = apply_filter(source, FilterConfig("lowpass", 500, 2.0))
+    high_cutoff = apply_filter(source, FilterConfig("lowpass", 500, 40.0, order=4))
+
+    assert low_cutoff.edge_samples_affected > high_cutoff.edge_samples_affected
+    assert high_cutoff.edge_samples_affected > 0

@@ -82,6 +82,22 @@ def test_irregular_sampling_is_regularized_before_anti_alias_filtering():
     assert np.sqrt(np.mean((result.sensor.x[interior] - expected[interior]) ** 2)) < .035
 
 
+def test_irregular_clock_cumulative_drift_is_filtered_on_regular_grid():
+    intervals = np.tile([.0004, .0016], 1000)
+    times = np.concatenate(([0.0], np.cumsum(intervals)))
+    source = sensor_axis(
+        times,
+        1.0 + np.sin(2 * np.pi * 20 * times) + np.sin(2 * np.pi * 400 * times),
+    )
+
+    result = resample_uniform(source, 100, anti_alias_taps=101)
+    expected = 1.0 + np.sin(2 * np.pi * 20 * result.sensor.timestamps_s)
+    interior = slice(10, -10)
+
+    assert not diagnose_sampling(source).is_uniform
+    assert np.sqrt(np.mean((result.sensor.x[interior] - expected[interior]) ** 2)) < .05
+
+
 def test_resampling_rejects_large_gaps_and_invalid_parameters():
     source = sensor_axis([0, .01, .02, .2, .21], np.arange(5.0))
 

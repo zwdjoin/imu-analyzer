@@ -45,6 +45,8 @@ class FilteredSensor:
     sensor: SensorAxis
     config: FilterConfig
     phase: str
+    # Conservative zero-state startup settling estimate: dominant-pole
+    # envelope falls below 0.1%, summed across SOS sections and clipped to N.
     edge_samples_affected: int
 
 
@@ -68,7 +70,7 @@ def _filter_channel(values: np.ndarray, config: FilterConfig) -> tuple[np.ndarra
     sections.extend(tuple(float(coefficient) for coefficient in row) for row in sos)
 
     output = np.asarray(values, dtype=np.float64).copy()
-    edge = 0
+    settling_samples = 0
     for b0, b1, b2, a0, a1, a2 in sections:
         state1 = 0.0
         state2 = 0.0
@@ -79,8 +81,13 @@ def _filter_channel(values: np.ndarray, config: FilterConfig) -> tuple[np.ndarra
             state2 = (b2 * sample - a2 * value) / a0
             filtered[index] = value
         output = filtered
-        edge = max(edge, min(len(output), 3 * (2 + len(sections))))
-    return output, edge
+        poles = np.roots((a0, a1, a2))
+        dominant_radius = float(np.max(np.abs(poles)))
+        if not np.isfinite(dominant_radius) or dominant_radius >= 1:
+            raise ValueError("filter configuration produces unstable poles")
+        if dominant_radius > 0:
+            settling_samples += int(np.ceil(np.log(1e-3) / np.log(dominant_radius)))
+    return output, min(len(output), settling_samples)
 
 
 def apply_filter(sensor: SensorAxis, config: FilterConfig) -> FilteredSensor:
