@@ -119,3 +119,12 @@ def test_live_capture_gui_forwards_optional_bounded_event_window(
     assert recorder.buffer.max_samples == 1_000_000
     assert recorder.buffer.max_bytes == 64 * 1024 * 1024
     assert finished == [(str(destination), ())]
+
+    plain_worker = _LiveCaptureThread("127.0.0.1", 9000, destination, 1.0)
+    plain_finished = []
+    plain_worker.capture_finished.connect(
+        lambda path, event_paths: plain_finished.append((path, event_paths))
+    )
+    plain_worker.run()
+    assert captured["event_recorder"] is None
+    assert plain_finished == [(str(destination), None)]

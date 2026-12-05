@@ -112,7 +112,7 @@ class _LiveCaptureThread(QThread):
         except Exception as exc:  # noqa: BLE001 - surface provider failures to the GUI
             self.capture_failed.emit(str(exc))
         else:
-            event_paths = tuple(str(path) for path in event_recorder.saved) if event_recorder else ()
+            event_paths = tuple(str(path) for path in event_recorder.saved) if event_recorder else None
             self.capture_finished.emit(str(result.output), event_paths)
 
 
@@ -1276,14 +1276,16 @@ class MainWindow(QMainWindow):
                 self.plots[axis_index].setXRange(max(times[0], last_time - 10.0), last_time, padding=0.02)
         self.source_label.setText(f"Live {sensor_name} · {sensor.unit} · source classification unspecified")
 
-    def _live_capture_finished(self, path: str, event_paths: tuple[str, ...]) -> None:
+    def _live_capture_finished(self, path: str, event_paths: tuple[str, ...] | None) -> None:
         self._set_live_capture_active(False)
         try:
             self.set_recording(load_csv(path))
-            event_summary = (
-                f"; {len(event_paths)} event window(s): {', '.join(event_paths)}"
-                if event_paths else "; no event windows triggered"
-            )
+            if event_paths is None:
+                event_summary = "; event windows were disabled"
+            elif event_paths:
+                event_summary = f"; {len(event_paths)} event window(s): {', '.join(event_paths)}"
+            else:
+                event_summary = "; no event windows triggered"
             self.status_label.setText(f"Live capture saved: {path}{event_summary}")
         except (CsvFormatError, OSError, ValueError) as exc:
             self.status_label.setText(f"Capture saved but could not be loaded: {exc}")
