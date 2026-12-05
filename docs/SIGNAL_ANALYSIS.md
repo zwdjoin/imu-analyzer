@@ -9,3 +9,7 @@ M3：背景稳健统计 median+ k*1.4826*MAD，噪声底限、滞回、事件期
 M4 实验建议：ACC 833/1667 Hz、±2/4g；GYRO 416/833 Hz、±250°/s，实际支持与滤波带宽需验证。事件前2秒后3秒为主机环形缓存候选，不假设芯片 FIFO 足够；独立时间戳。低功耗唤醒与正常运行分开验证。
 M5：独立真实标注集，按车辆/采集批次拆分训练和测试，评估混淆矩阵、召回率、误报率及未知类别。覆盖轻微碰撞、剐蹭、正常关门、人员上下车、环境振动；不得由模拟准确率推断实车准确率。单个 IMU 不能保证识别所有轻微接触。
 本文件不是 M2+ 实施授权。
+
+## M2 detail: sampling diagnostics and explicit resampling
+
+The raw `SensorAxis` timestamp vector and channel arrays remain immutable. Sampling diagnostics report the median interval and nominal rate, min/max intervals, and maximum relative interval deviation; the default uniformity tolerance is 1%. Resampling is an explicit analysis operation that returns a derived `SensorAxis` and records its requested/effective rate and anti-alias cutoff. A gap larger than three median intervals is rejected rather than interpolated. When reducing rate, a Hamming-windowed sinc FIR is applied before interpolation to the output grid. No importer, UI view, or raw statistic silently invokes resampling.
