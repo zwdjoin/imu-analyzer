@@ -17,6 +17,7 @@ import numpy as np
 from .csv_io import REQUIRED_COLUMNS, _number
 from .models import RecordingKind
 from .providers.core import CaptureConfiguration, Provider, ProviderBatch, ProviderGap
+from .serialization import report_metadata
 
 if TYPE_CHECKING:
     from .event_capture import EventTriggeredRecorder
@@ -79,6 +80,7 @@ class StreamingCsvWriter:
         source_verification_basis: str | None = None,
         source_classification_basis: str | None = None,
         metadata: tuple[tuple[str, str], ...] = (),
+        provenance_metadata: dict[str, object] | None = None,
         max_gap_entries: int = 512,
     ) -> None:
         self.destination = Path(destination)
@@ -124,6 +126,7 @@ class StreamingCsvWriter:
             if source.startswith("tcp://") else "source classification supplied by capture operator"
         )
         self.metadata = dict(metadata)
+        self.provenance_metadata = dict(provenance_metadata or report_metadata())
         self.max_gap_entries = max_gap_entries
         self._sequence = -1
         self._last_times: dict[str, float] = {}
@@ -336,6 +339,7 @@ class StreamingCsvWriter:
             "sample_gap_history_truncated": str(self._gap_history_truncated).lower(),
             "source_clocks": json.dumps(self._source_clocks, sort_keys=True, separators=(",", ":")),
             "capture_status": self._capture_status,
+            "report_metadata": json.dumps(self.provenance_metadata, sort_keys=True, separators=(",", ":")),
         })
         if self._capture_error is not None:
             metadata["capture_error"] = self._capture_error
@@ -466,6 +470,8 @@ def capture_stream(
     event_recorder: EventTriggeredRecorder | None = None,
     receiver_clock: Callable[[], float] = time.monotonic,
     metadata: tuple[tuple[str, str], ...] = (),
+    source_declaration: str | None = None,
+    source_verification_basis: str | None = None,
 ) -> CaptureRunResult:
     """Pull until a limit, cancellation, end of stream, or provider error."""
     if duration_s is not None and (not np.isfinite(duration_s) or duration_s <= 0):
@@ -494,10 +500,19 @@ def capture_stream(
                 if provider.source_kind == "unspecified" and provider.source.startswith("iio:")
                 else None
             ),
+            source_declaration=source_declaration,
+            source_verification_basis=source_verification_basis,
+            provenance_metadata=(capture_provenance := report_metadata()),
             metadata=metadata,
         )
         if event_recorder is not None:
-            event_recorder.start(provider.source, provider.source_kind, effective)
+            event_recorder.start(
+                provider.source, provider.source_kind, effective,
+                source_declaration=source_declaration,
+                source_verification_basis=source_verification_basis,
+                source_classification_basis=writer.source_classification_basis,
+                provenance_metadata=capture_provenance,
+            )
         while True:
             if stop_event is not None and stop_event.is_set():
                 break

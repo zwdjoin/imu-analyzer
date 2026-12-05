@@ -12,6 +12,7 @@ from pathlib import Path
 
 from .models import RecordingKind
 from .providers.core import CaptureConfiguration, ProviderBatch
+from .serialization import report_metadata
 
 
 def _batch_sample_count(batch: ProviderBatch) -> int:
@@ -285,13 +286,27 @@ class EventTriggeredRecorder:
         self.metadata = dict(metadata)
         self.source: str | None = None
         self.source_kind: RecordingKind | None = None
+        self.source_declaration: str | None = None
+        self.source_verification_basis: str | None = None
+        self.source_classification_basis: str | None = None
+        self.provenance_metadata: dict[str, object] | None = None
         self.configuration = CaptureConfiguration()
         self.saved: list[Path] = []
 
-    def start(self, source: str, source_kind: RecordingKind, configuration: CaptureConfiguration) -> None:
+    def start(
+        self, source: str, source_kind: RecordingKind, configuration: CaptureConfiguration,
+        *, source_declaration: str | None = None,
+        source_verification_basis: str | None = None,
+        source_classification_basis: str | None = None,
+        provenance_metadata: dict[str, object] | None = None,
+    ) -> None:
         self.source = source
         self.source_kind = source_kind
         self.configuration = configuration
+        self.source_declaration = source_declaration
+        self.source_verification_basis = source_verification_basis
+        self.source_classification_basis = source_classification_basis
+        self.provenance_metadata = dict(provenance_metadata or report_metadata())
 
     def _save(self, capture: EventCapture) -> Path:
         from .streaming import StreamingCsvWriter
@@ -302,6 +317,7 @@ class EventTriggeredRecorder:
         metadata = {
             **self.metadata,
             "capture_type": "triggered_event_window",
+            "report_metadata": json.dumps(self.provenance_metadata, sort_keys=True, separators=(",", ":")),
             "event_capture": json.dumps({
                 "event_id": capture.event_id,
                 "window_basis": "receiver_monotonic_batch_arrival",
@@ -326,7 +342,10 @@ class EventTriggeredRecorder:
             source=self.source,
             source_kind=self.source_kind,
             configuration=self.configuration,
-            source_classification_basis=(
+            source_declaration=self.source_declaration,
+            source_verification_basis=self.source_verification_basis,
+            provenance_metadata=self.provenance_metadata,
+            source_classification_basis=self.source_classification_basis or (
                 "software-generated provider stream; not measured"
                 if self.source_kind == "simulated"
                 else "TCP provider source is not independently verified"

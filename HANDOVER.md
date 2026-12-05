@@ -11,6 +11,18 @@
 
 ## 当前恢复入口（M4）
 
+<!-- maef:current -->
+
+- 最新主线为 `ed0e866ea72056fbcb35b587430e0953c32f1351`。PR #33 已合并：PR head `f0813b7d669ebf3e706b6a8e6631b4795f05bdec`，merge `ed0e866ea72056fbcb35b587430e0953c32f1351`，Python 3.11/3.12 CI run `47529433060` 均 SUCCESS；精确 head 独立评审无阻断，评论 `https://github.com/zwdjoin/imu-analyzer/pull/33#issuecomment-7439422452`。`gh auth status` 当前可用。PR #33 的 M4 软件切片已集成；不代表硬件验收或正式需求验收。
+- 新功能分支 `feat/m4-capture-provenance` 从上述 main 开始；PR #34 补齐 REQ-IMU-024：CLI 可录入操作者来源声明与核验依据（不改变 TCP/IIO 的 `unspecified` 类别），连续录制和事件窗口 sidecar 写入软件/构建元数据，事件窗口继承相同来源字段及分类依据。构建元数据在采集开始时只快照一次，保证长时间录制中的连续文件和事件文件引用一致；fake 仍为 `simulated`。原 `feat/m4-linux-iio-provider` 分支和 `81abd5b` 历史保留未改；未访问真实设备。PR 当前 head、CI、评论及合并状态以 GitHub 实时记录为准。
+- 当前代码验证：定向 `.venv/bin/python -m pytest -q tests/test_event_capture.py tests/test_streaming.py` 为 25 passed；完整 `.venv/bin/python -m pytest -q` 为 177 passed；`.venv/bin/ruff check src tests` 与 `git diff --check` 通过。MAEF 0.2.3 `/tmp/maef-0.2.3-venv/bin/maef requirement check --registry docs/PRODUCT_REQUIREMENTS.md` 为 43 requirements VALID、0 issues、exit 0。PR #34 最新 head 的门禁按 GitHub 实时记录核对。
+- MAEF Skill 已在当前会话读取；隔离 CLI 为 0.2.3，上游 main `e760a89e274a881ca820599bb57a066dc2cb0ce4`，Issue #64 实时 CLOSED。`progress check` 仍为 revision60/VALID（24 tasks/119 tests，M4-STREAM-RECORDER IN_PROGRESS）；官方 `progress recover --project . --remote --pr 33` 仍 NEEDS_REVALIDATION/exit 1、`ready_to_resume=false`，最新快照 main 为 `ed0e866...`。恢复器报告 115 stale tests（M1 30、M2 21、M3 12、M4 52；71 REQUIRED_STALE、44 HISTORICAL_UNRESOLVED）和 22 stale tasks（M1 8、M2 9、M3 3、M4 2）。可复现具体原因：恢复器比较任务 implementation SHA 至目标 head 间命中 `allowed_paths` 的变更；M4-STREAM-RECORDER 基线 `81abd5b` 后命中 8 个允许路径（`HANDOVER.md`、`docs/PRODUCT_REQUIREMENTS.md` 和 6 个 `quality/evidence/m4-*` 文件），M4-PROVIDER-CORE 基线 `541c17e` 后命中 `src/imu_analyzer/providers/__init__.py`、`providers/iio.py` 和 `tests/test_providers.py`。M4 旧回归因此随 task stale，而非测试运行失败；M1–M3 的旧实现路径变化同理。Issue #64 的上游修复已合入，但本项目现存提交/证据仍被保守标为 stale；revision60 checkpoint 的 `next_action`/blockers 仍保留旧的“PR #33 未推送/GH_TOKEN 无效”文本，与实时 GitHub 已合并及当前认证相矛盾。保留 revision60、历史 stale 状态与旧证据，不绕过状态机、不修改 MAEF 源码。
+- REQ-IMU-024 仍为 IMPLEMENTED；REQ-IMU-025–028 仍 APPROVED，PR #33 集成了获授权的软件切片，但目标 IIO 驱动/ABI、真实来源核验、设备采样、实测 ODR/量程/带宽/FIFO/缓冲性能均未验证。Windows/macOS 验收延期；REQ-IMU-029/M5/M6 仍未授权。新的来源/构建追溯修复通过完整回归、最新 PR CI 和独立评审之前，不视为集成；之后仍不自动转 VERIFIED。
+
+### 历史交接记录
+
+以下内容按当时 revision 与 PR 状态保留；当前恢复状态以上方 `maef:current` 摘要和 GitHub 实时 PR 为准。
+
 - PR #32 的事件缓存、GUI TCP 录制、虚拟 IIO fixture 已 squash 集成到 main merge `74f43128287d8affdb9f71607fa830cc179d9422`；最终 PR head `9298b12fe3ecdb94ddd90945e3a9fbc38c59f708` 的 3.11/3.12 CI 成功，独立技术评审无阻断（PR 评论 `https://github.com/zwdjoin/imu-analyzer/pull/32#issuecomment-7438612682`）。M4 仍未正式验收。
 - 当前分支 `feat/m4-linux-iio-provider` 基于上述 main；实现提交 `9833185d863f2ff83108c608a71d268d5364fc1b` 增加 `IioDeviceProvider` 与 `capture-iio DEVICE LAYOUT OUTPUT`：仅打开调用方明确选择的 buffer 路径，read-only/nonblocking；不做设备发现、sysfs 读写、配置写入或 buffer 启用，要求外部已预配置；explicit layout JSON 定义 scan ABI。requested 配置可保存到 sidecar，effective 始终 unknown，device source 分类固定 unspecified；TEMP 必须用 degC，fake fixture 走独立 simulated virtual provider。未访问真实硬件。
 - 精确实现提交回归 171 passed，Ruff 通过，MAEF 0.2.3 requirement check 43 项 VALID/exit 0；证据 `quality/evidence/m4-iio-*9833*`。MAEF `progress record` 已到 revision 52；progress check 应保持 VALID，task `M4-STREAM-RECORDER` 仍 IN_PROGRESS。提交/PR/CI/独立评审待本批完成。MAEF 0.2.3 上游为 `e760a89e274a881ca820599bb57a066dc2cb0ce4`，隔离安装 `/tmp/maef-0.2.3-venv`；环境共享 CLI 仍 0.1.0。项目 Skill 副本显式同步到 0.2.3 且摘要匹配；云 Skill 可读，宿主自动发现/加载仍 UNKNOWN。MAEF Issue #64 实时 CLOSED；官方恢复仍 NEEDS_REVALIDATION/exit 1，历史 51 stale tests/17 M1/M2 tasks 保留且不绕过。scope-audit 的 TASK-NNN 与项目 M4-* task ID 不兼容，未造第二 task ID。
