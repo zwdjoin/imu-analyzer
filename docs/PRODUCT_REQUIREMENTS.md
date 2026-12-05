@@ -190,11 +190,11 @@
 - 验收标准：用可复现的标定样本/方法报告坐标、偏置和静态/动态分量误差；真实量程未知时显式标未知。
 - 批准依据：用户 2026-12-05 当前 IMU 分析软件会话明确确认 M2 全阶段自动持续研发，批准本需求的既有 M2 范围。
 - 实施授权：用户 2026-12-05 独立授权 M2 自动持续研发，普通功能 PR 满足质量门禁后可自动合并；授权边界见 `HANDOVER.md`。
-- 实现证据：PR #12 的 `src/imu_analyzer/calibration.py` 支持显式三轴偏置、可逆坐标变换及调用方提供的静态参考扣除；PR #17 支持从明确 JSON 加载标定并在 GUI/CLI 特征分析中应用，保留原始输入值。本工作批新增 `fit_calibration`，可从至少四组非共面已知姿态向量拟合零偏与 3×3 变换；`imu-analyzer fit-calibration` 输出可直接加载的标定包，校验源单位并标记校准结果输出单位，保留姿态残差、拟合 RMS、最大误差与设计矩阵条件数。拟合需用户提供每个静态姿态的测量均值、期望参考向量、输入/输出单位，不自动识别姿态或估计量程。温度补偿因无温度通道仍未实现。
-- 集成证据：基础显式校准 PR #12，merge `c31b67eaeccca5c8d85d9a7af58e37bfaa6e21eb`；拟合 CLI/单位约束/诊断完整性随当前 M2-013 功能 PR 待 CI、评审及合并，合并后补记 PR 与 merge SHA。
-- 测试证据：`tests/test_calibration.py` 覆盖多姿态拟合恢复已知偏置/矩阵、残差及不可辨识姿态拒绝；`tests/test_calibration_fit_cli.py` 覆盖 CLI 生成可加载 bundle、应用结果复算、单位不匹配拒绝、诊断与标定条目一致性及输出覆盖保护。当前本地证据见 `quality/evidence/m2-calibration-fit-local.md`：针对性 18 项、全量 84 项通过，Ruff 与 diff 检查通过。
-- 验收证据：无正式需求级验收；现有拟合误差仅由合成已知参考数据可复现验证，尚无真实标定数据集或实测误差报告，亦未实现温度补偿。
-- 状态依据：显式校准、静态分离、多姿态仿射拟合及误差记录均有实现，需求为 IMPLEMENTED；温度行为和真实标定集验收仍缺证据，不能标为 VERIFIED。
+- 实现证据：PR #12 的 `src/imu_analyzer/calibration.py` 支持显式三轴偏置、可逆坐标变换及调用方提供的静态参考扣除；PR #17 支持从明确 JSON 加载标定并在 GUI/CLI 特征分析中应用，保留原始输入值。PR #18 新增 `fit_calibration` 与 `imu-analyzer fit-calibration`，可从至少四组非共面已知姿态向量拟合零偏与 3×3 变换，并输出可加载标定包及姿态残差、RMS、最大误差和条件数。当前温度补偿切片允许用户另提供每个静态姿态温度及参考温度以拟合线性输入偏置温度系数；CLI `--temperature-c` 与 GUI **Sensor °C** 显式指定整段记录温度。缺失温度时拒绝使用温度模型，不自动估温。当前 PR #19 实施该热偏置切片，尚待 CI、评审及集成。
+- 集成证据：基础显式校准 PR #12，merge `c31b67eaeccca5c8d85d9a7af58e37bfaa6e21eb`；拟合 CLI/单位约束/诊断完整性已集成于 PR #18，merge `c7a1d567c001d05f2931d2236386824cd7b1b5ac`，最终 head `e8c521288149eac6517890cf5bb133529bb7037f` 的 CI run `47495921091` 双版本成功并获独立评审。温度偏置扩展随当前 PR #19 待集成。
+- 测试证据：`tests/test_calibration.py` 覆盖多姿态拟合恢复已知偏置/矩阵、残差及不可辨识姿态拒绝；`tests/test_calibration_fit_cli.py` 覆盖 CLI 生成可加载 bundle、应用结果复算、单位不匹配拒绝、诊断与标定条目一致性及输出覆盖保护。PR #18 本地证据见 `quality/evidence/m2-calibration-fit-local.md`（针对性 21 项、全量 87 项通过）；最终 PR head 的双版本 CI 与评审见 `quality/evidence/m2-pr18-integration-e8c5212.md`。当前温度补偿回归及 PR #19 双版本 CI、独立评审待完成；本地结果见 `quality/evidence/m2-temperature-compensation-local.md`。
+- 验收证据：无正式需求级验收；拟合与温度漂移误差目前仅由合成已知参考数据可复现验证；尚无真实标定数据集、实测温度漂移误差报告或正式需求级验收。温度补偿模型为记录级显式温度参数，不含设备温度采集。
+- 状态依据：显式校准、静态分离、多姿态仿射拟合及误差记录均有实现，需求为 IMPLEMENTED；温度系数拟合仍仅使用合成多温度姿态样本，且没有实测标定集、真实设备温度轨迹或正式需求验收，故继续为 IMPLEMENTED。
 
 ## REQ-IMU-014 可配置数字滤波及原始/滤波对照
 
@@ -222,7 +222,7 @@
 - 集成证据：PR #15，merge commit `45f9d7ca6266951e59a32d8a73e99ab087b835fe`。
 - 测试证据：`tests/test_time_domain.py` 10 项参考测试通过；全量 52 项通过，Ruff 与 `git diff --check` 通过，记录于 `quality/evidence/m2-time-domain-local-a4bc4d5.md`。PR #15 实现 head `0c0419455a3e898fbf64b64622d4d5d4e2c18ca7` 的 CI run `47489970282`（Python 3.11/3.12）通过并获独立审查，证据见 `quality/evidence/m2-pr15-integration-0c04194.md`。
 - 验收证据：无正式需求级验收。
-- 状态依据：算法切片已集成并通过本地合成参考测试、双版本 CI 和独立审查；当前工作批增加了 GUI/CLI 工作流数值对照，但该工作批尚未集成，且无正式需求级验收，故保持 IMPLEMENTED 而非 VERIFIED。
+- 状态依据：算法切片已通过本地合成参考测试、双版本 CI 和独立审查；PR #17 又补充 GUI/CLI 共用工作流数值对照并完成集成。无正式需求级产品验收，故保持 IMPLEMENTED。
 
 ## REQ-IMU-016 频谱及时频分析
 
@@ -236,7 +236,7 @@
 - 集成证据：PR #16，merge commit `e8719e7f7123a3c731289f223483357bcdf505e4`；合并 head `11c724d4a7d7c1eef6d4eadcfa3c61c312842ed2` 的双版本 Actions run `47491225726` 通过，独立评审评论归档于 `quality/evidence/m2-pr16-integration-11c724d.md`。
 - 测试证据：`tests/test_spectral.py` 合成参考测试，包括 Nyquist-only 全功率和短记录 coherence 未定义回归；本地证据见 `quality/evidence/m2-frequency-local-d911964.md`，最终集成 head 的 CI/评审证据见 `quality/evidence/m2-pr16-integration-11c724d.md`。
 - 验收证据：无正式需求级验收。
-- 状态依据：算法核心已合并并通过参考测试与独立评审；本次 GUI/CLI 工作流提供额外集成使用能力但尚未合并，且尚无正式需求级验收，故维持 IMPLEMENTED。
+- 状态依据：算法核心及 PR #17 GUI/CLI 工作流均已集成并通过参考测试、双版本 CI 和独立评审；无正式需求级产品验收，故维持 IMPLEMENTED。
 
 ## REQ-IMU-017 非均匀采样分析策略
 
@@ -261,10 +261,10 @@
 - 批准依据：用户 2026-12-05 当前 IMU 分析软件会话明确确认 M2 全阶段自动持续研发，批准本需求的既有 M2 范围；原历史候选中的事件结果展示不在本次实施范围。
 - 实施授权：用户 2026-12-05 独立授权 M2 自动持续研发，普通功能 PR 满足质量门禁后可自动合并；授权边界见 `HANDOVER.md`。
 - 实现证据：当前 M2 工作流实现见 `src/imu_analyzer/cli.py`、`src/imu_analyzer/ui.py`、`src/imu_analyzer/serialization.py` 和 `src/imu_analyzer/calibration.py`。GUI/CLI 共享分析核心；支持校准 JSON、明确重采样、滤波、时域/频域/时频分析、Raw/处理后波形、统计和版本化 JSON 报告；GUI 绘制三轴 Welch PSD 及 X 轴 STFT。
-- 集成证据：本批待评审与集成的 PR。
-- 测试证据：`tests/test_analysis_workflow.py` 覆盖 CLI/GUI 报告、校准/重采样/滤波/自定义频带组合、非均匀轴显式重采样、上采样带宽裁剪、输入/校准/输出覆盖保护、非法 JSON 参数拒绝、raw/filtered PSD/STFT 可见及相同 ACC 处理下 CLI/GUI 数值一致；`tests/test_spectral.py` 覆盖所有频谱向量源 Nyquist 裁剪，`tests/test_data_core.py` 覆盖传感器切换时所有选区边界更新。当前全量 72 项测试、Ruff 与差异检查通过，待 PR head CI 复核。
+- 集成证据：PR #17，merge `3b0b5a7f13b85a54087409bd8bfcb229b3448999`；最终 head `a17d996c1dc0c5c0803ad629a0f6692a7e1441f0` 的 CI run `47494545842` 双版本通过并获独立评审，详细见 `quality/evidence/m2-pr17-integration-a17d996.md`。
+- 测试证据：`tests/test_analysis_workflow.py` 覆盖 CLI/GUI 报告、校准/重采样/滤波/自定义频带组合、非均匀轴显式重采样、上采样带宽裁剪、输入/校准/输出覆盖保护、非法 JSON 参数拒绝、raw/filtered PSD/STFT 可见及相同 ACC 处理下 CLI/GUI 数值一致；`tests/test_spectral.py` 覆盖所有频谱向量源 Nyquist 裁剪，`tests/test_data_core.py` 覆盖传感器切换时所有选区边界更新。PR #17 本地全量 72 项测试、Ruff 和差异检查通过；最终 PR head 双版本 CI 与独立评审均通过，见 `quality/evidence/m2-pr17-integration-a17d996.md`。
 - 验收证据：无。
-- 状态依据：可定位的 CLI/GUI 工作流已在当前实现分支完成并通过本地回归，故为 IMPLEMENTED；PR 集成、远程 CI/独立评审及用户需求级验收仍待完成，不能标为 VERIFIED。
+- 状态依据：CLI/GUI 工作流已于 PR #17 集成，双版本 CI 和独立评审通过；仍无正式需求级产品验收，故保持 IMPLEMENTED。
 
 ## M3：振动检测、事件切分与规则分类（候选，未获实施授权）
 

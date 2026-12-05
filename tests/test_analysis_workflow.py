@@ -188,11 +188,16 @@ def test_gui_analyzes_calibration_filter_and_exports_report(qtbot, tmp_path, mon
         angular_rate_hz=80,
         scenario=Scenario.PERIODIC,
     )
+    acceleration_calibration = _identity_calibration("acc fixture")
+    acceleration_calibration.update(
+        temperature_coefficient=[0.01, -0.02, 0.005],
+        reference_temperature_c=10.0,
+    )
     calibration_path = tmp_path / "calibration.json"
     calibration_path.write_text(
         json.dumps(
             {
-                "acceleration": _identity_calibration("acc fixture"),
+                "acceleration": acceleration_calibration,
                 "static_acceleration_reference": [0.0, 0.0, 9.80665],
             }
         ),
@@ -216,6 +221,7 @@ def test_gui_analyzes_calibration_filter_and_exports_report(qtbot, tmp_path, mon
     qtbot.addWidget(window)
     window.segment_length.setValue(32)
     window.calibration_button.click()
+    window.temperature_input.setText("20")
     window.resample_rate_input.setText("50")
     window.bands_input.setText("low=0,5;vibration=5,20")
     window.filter_selector.setCurrentIndex(1)
@@ -228,7 +234,8 @@ def test_gui_analyzes_calibration_filter_and_exports_report(qtbot, tmp_path, mon
             "analyze", str(source), "--features", "--spectrum", "--filter", "lowpass",
             "--cutoff", "20", "--resample-rate", "50", "--nperseg", "32",
             "--bands", "low=0,5;vibration=5,20",
-            "--calibration", str(calibration_path), "--report", str(tmp_path / "cli-analysis.json"),
+            "--calibration", str(calibration_path), "--temperature-c", "20",
+            "--report", str(tmp_path / "cli-analysis.json"),
         ]
     )
     assert cli_status == 0
@@ -236,6 +243,7 @@ def test_gui_analyzes_calibration_filter_and_exports_report(qtbot, tmp_path, mon
 
     assert window._last_analysis_report is not None
     assert window._last_analysis_report["parameters"]["component"] == "explicit_dynamic"
+    assert window._last_analysis_report["parameters"]["temperature_c"] == 20.0
     assert window._last_analysis_report["parameters"]["resampling"]["anti_alias_applied"]
     assert window._last_analysis_report["filtered"] is not None
     assert len(window.filtered_curves[0].getData()[0]) < recording.acceleration.sample_count
@@ -260,6 +268,10 @@ def test_gui_analyzes_calibration_filter_and_exports_report(qtbot, tmp_path, mon
     assert gui_analysis["time_domain"]["channels"]["x"]["rms"] == pytest.approx(
         cli_report["time_domain"]["acceleration"]["channels"]["x"]["rms"]
     )
+    assert cli_report["analysis_parameters"]["temperature_c"] == 20.0
+    assert cli_report["analysis_parameters"]["calibration"]["acceleration"][
+        "reference_temperature_c"
+    ] == 10.0
     assert gui_analysis["spectral"]["fft"]["x"]["dominant_frequency_hz"] == pytest.approx(
         cli_report["spectral"]["acceleration"]["fft"]["x"]["dominant_frequency_hz"]
     )

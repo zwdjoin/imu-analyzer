@@ -99,6 +99,8 @@ def calibration_bundle_data(bundle: CalibrationBundle | None) -> dict[str, Any] 
             "reference": calibration.reference,
             "input_unit": calibration.input_unit,
             "unit": calibration.output_unit,
+            "temperature_coefficient": calibration.temperature_coefficient,
+            "reference_temperature_c": calibration.reference_temperature_c,
         }
 
     return to_json_data(

@@ -36,7 +36,7 @@ def _parser() -> argparse.ArgumentParser:
     fit_calibration.add_argument(
         "input",
         type=Path,
-        help="JSON with sensor, input_unit, unit, reference, measured_means, expected_vectors",
+        help="JSON with sensor, input_unit, unit, reference, pose means and known vectors; optional temperatures_c/reference_temperature_c",
     )
     fit_calibration.add_argument("output", type=Path, help="loadable calibration bundle JSON output")
 
@@ -54,6 +54,11 @@ def _parser() -> argparse.ArgumentParser:
     analyze.add_argument("--filter-order", type=int, default=4)
     analyze.add_argument("--resample-rate", type=float, help="explicitly resample both sensors to this uniform rate in Hz")
     analyze.add_argument("--calibration", type=Path, help="optional explicit calibration JSON file")
+    analyze.add_argument(
+        "--temperature-c",
+        type=float,
+        help="explicit constant recording temperature in Celsius for calibrations with thermal bias correction",
+    )
     analyze.add_argument("--peak-prominence", type=float, default=0.0, help="minimum time-domain peak prominence")
     analyze.add_argument("--window", choices=("hann", "hamming", "blackman", "boxcar"), default="hann")
     analyze.add_argument("--nperseg", type=int, help="Welch/STFT segment length; default is min(256, samples)")
@@ -121,7 +126,8 @@ def run(arguments: Sequence[str] | None = None) -> int:
                 "measured_means",
                 "expected_vectors",
             }
-            unknown = set(pose_data) - expected_fields
+            optional_fields = {"temperatures_c", "reference_temperature_c"}
+            unknown = set(pose_data) - expected_fields - optional_fields
             missing = expected_fields - set(pose_data)
             if unknown or missing:
                 raise ValueError(
@@ -142,9 +148,15 @@ def run(arguments: Sequence[str] | None = None) -> int:
                 reference=pose_data["reference"],
                 input_unit=input_unit,
                 output_unit=unit,
+                temperatures_c=pose_data.get("temperatures_c"),
+                reference_temperature_c=pose_data.get("reference_temperature_c"),
             )
             diagnostics = {
-                "method": "affine_least_squares_known_pose_vectors_v1",
+                "method": (
+                    "affine_least_squares_known_pose_vectors_thermal_v1"
+                    if fit.calibration.temperature_coefficient is not None
+                    else "affine_least_squares_known_pose_vectors_v1"
+                ),
                 "sensor": sensor_name,
                 "input_unit": input_unit,
                 "unit": unit,
@@ -156,6 +168,11 @@ def run(arguments: Sequence[str] | None = None) -> int:
                 "residual_vectors": fit.residuals.tolist(),
             }
             calibration = fit.calibration
+            if calibration.temperature_coefficient is not None:
+                diagnostics.update({
+                    "temperature_coefficient": calibration.temperature_coefficient.tolist(),
+                    "reference_temperature_c": calibration.reference_temperature_c,
+                })
             payload = {
                 sensor_name: {
                     "bias": calibration.bias,
@@ -163,6 +180,8 @@ def run(arguments: Sequence[str] | None = None) -> int:
                     "reference": calibration.reference,
                     "input_unit": calibration.input_unit,
                     "unit": calibration.output_unit,
+                    "temperature_coefficient": calibration.temperature_coefficient,
+                    "reference_temperature_c": calibration.reference_temperature_c,
                 },
                 "fit_diagnostics": diagnostics,
             }
@@ -219,13 +238,29 @@ def run(arguments: Sequence[str] | None = None) -> int:
         bundle = None
         if args.calibration is not None:
             bundle = load_calibration_bundle(args.calibration)
+            has_temperature_model = any(
+                calibration is not None and calibration.temperature_coefficient is not None
+                for calibration in (bundle.acceleration, bundle.angular_velocity)
+            )
+            if args.temperature_c is not None and not has_temperature_model:
+                raise ValueError("--temperature-c requires a calibration bundle with a temperature model")
             if bundle.acceleration is not None:
                 analysis_sensors["acceleration"] = calibrate_sensor(
-                    analysis_sensors["acceleration"], bundle.acceleration
+                    analysis_sensors["acceleration"], bundle.acceleration,
+                    temperature_c=(
+                        args.temperature_c
+                        if bundle.acceleration.temperature_coefficient is not None
+                        else None
+                    ),
                 )
             if bundle.angular_velocity is not None:
                 analysis_sensors["angular_velocity"] = calibrate_sensor(
-                    analysis_sensors["angular_velocity"], bundle.angular_velocity
+                    analysis_sensors["angular_velocity"], bundle.angular_velocity,
+                    temperature_c=(
+                        args.temperature_c
+                        if bundle.angular_velocity.temperature_coefficient is not None
+                        else None
+                    ),
                 )
             if bundle.static_acceleration_reference is not None:
                 components = separate_dynamic_component(
@@ -248,6 +283,8 @@ def run(arguments: Sequence[str] | None = None) -> int:
                     else None
                 ),
             })
+        elif args.temperature_c is not None:
+            raise ValueError("--temperature-c requires --calibration")
         resampling: dict[str, dict[str, float | bool | None]] = {}
         if args.resample_rate is not None:
             for name, sensor in tuple(analysis_sensors.items()):
@@ -309,6 +346,7 @@ def run(arguments: Sequence[str] | None = None) -> int:
             "bands_hz": custom_bands,
             "resampling": resampling,
             "calibration": calibration_info,
+            "temperature_c": args.temperature_c,
             "filter": filter_parameters,
             "source_sampling": {
                 name: {
