@@ -1,0 +1,10 @@
+M2 feature batch verification at source state ed0bd89fcb29f941176a03a54af858bc999c95e9
+
+Command: QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q
+Result: 37 passed in 2.39s; exit code 0
+Command: .venv/bin/ruff check src tests
+Result: All checks passed; exit code 0
+Command: git diff --check
+Result: clean; exit code 0
+Coverage includes sampling diagnostics/resampling correction, explicit calibration/dynamic processing, and configurable lowpass/highpass/bandpass filters.
+GitHub CI had passed for preceding PR head 988b6ad but a small cleanup created ed0bd89; CI for ed0bd89 is not yet evidenced here.
