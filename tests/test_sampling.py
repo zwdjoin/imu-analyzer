@@ -55,6 +55,21 @@ def test_downsampling_suppresses_alias_energy_and_retains_dc():
     assert rms_error < .09
 
 
+def test_irregular_sampling_is_regularized_before_anti_alias_filtering():
+    rate = 2000
+    regular_times = np.arange(rate) / rate
+    jitter = 0.00008 * np.sin(2 * np.pi * 7 * regular_times)
+    times = regular_times + jitter
+    times[0] = 0.0
+    source = sensor_axis(times, 1.0 + np.sin(2 * np.pi * 20 * times) + np.sin(2 * np.pi * 400 * times))
+
+    result = resample_uniform(source, 100, anti_alias_taps=101)
+    expected = 1.0 + np.sin(2 * np.pi * 20 * result.sensor.timestamps_s)
+    interior = slice(10, -10)
+
+    assert np.sqrt(np.mean((result.sensor.x[interior] - expected[interior]) ** 2)) < .035
+
+
 def test_resampling_rejects_large_gaps_and_invalid_parameters():
     source = sensor_axis([0, .01, .02, .2, .21], np.arange(5.0))
 
