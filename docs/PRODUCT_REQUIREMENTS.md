@@ -365,9 +365,9 @@
 - 验收标准：事件能回溯原始信号和算法版本；模拟和实测分层存储；数据缺失或未知分类可见。
 - 批准依据：2026-12-05 用户（项目验收主体）在当前 IMU 分析软件 ChatGPT 项目会话明确确认批准 M3 全阶段既有产品需求范围；具体实验阈值、分档、候选字段及真实设备性能目标不因阶段批准自动定案。
 - 实施授权：原 M3 授权继续有效；2026-12-05 用户（项目验收主体）在当前 IMU 分析软件 ChatGPT 项目会话明确确认允许与 M4 同批完善数据来源分类、构建版本和事件追溯缺口，不授权额外真实硬件/实车操作、M5 行为模型或未授权数据公开。
-- 实现证据：事件记录包含 ID、起止索引/时间、时长、Peak、RMS、crest factor、均匀时间轴可得的主频、主轴、强度等级/范围、波形规则、独立行为未知字段、算法参数、raw 起止波形、来源和规范化 SHA-256。PR #30 增加显式 `simulated`/`measured`/`unspecified` 来源类别、声明及核验依据字段；旧 `simulator:` 来源仅按兼容规则判为 simulated，其它旧来源保持 unspecified。显式 measured 必须随录制保存声明及核验依据，但软件记录不等于独立审计。指纹 v2 覆盖来源分类字段和独立温度时间/值。JSON 报告提供包版本、source revision、干净源码树时的构建 commit；构建 commit 不可确认时标 unknown。
-- 集成证据：CLI JSON 报告、GUI 分析报告导出和事件列表最初随 PR #25 集成；来源/构建/温度追溯增补随 PR #30 集成（以实时 GitHub 状态为准）。
-- 测试证据：既有 `tests/test_events.py`、`tests/test_events_cli.py`、`tests/test_events_gui.py` 加 `tests/test_providers.py` 的来源声明必填、旧来源不误判 measured、sidecar 往返和指纹测试。既有 M3 回归仍见 `quality/evidence/m3-event-workflow-r35.md`。
+- 实现证据：事件记录包含 ID、起止索引/时间、时长、Peak、RMS、crest factor、均匀时间轴可得的主频、主轴、强度等级/范围、波形规则、独立行为未知字段、算法参数、raw 起止波形、来源和规范化 SHA-256。M4 provider 批次追加对来源声明/核验依据、独立温度时间轴、每批时钟元数据及 gap 类型保留；旧 `simulator:` 来源仅按兼容规则判为 simulated，其它旧来源保持 unspecified。显式 measured 必须随录制保存声明及核验依据，但软件记录不等于独立审计。指纹 v2 覆盖来源分类字段和独立温度时间/值。JSON 报告提供包版本、source revision、干净源码树时的构建 commit；构建 commit 不可确认时标 unknown。
+- 集成证据：CLI JSON 报告、GUI 分析报告导出和事件列表最初随 PR #25 集成；来源/构建/温度追溯及 provider gap/clock 追溯计划随本 M4 provider PR 集成（以实时 GitHub 状态为准）。
+- 测试证据：既有 `tests/test_events.py`、`tests/test_events_cli.py`、`tests/test_events_gui.py` 加 `tests/test_providers.py` 的来源声明必填、旧来源不误判 measured、sidecar 往返和指纹测试；M4 provider 测试额外覆盖批次间单位/时钟变化拒绝、missing-batch 与 missing-sample 区分及逐批 clock metadata 保留。既有 M3 回归仍见 `quality/evidence/m3-event-workflow-r35.md`。
 - 验收证据：独立核对见 `docs/M3_SOFTWARE_ACCEPTANCE.md`；raw 事件切片、来源指纹及算法参数已有证据，但缺可审计 measured 来源、精确构建提交追溯及完整原始录制/标签关联；真实测量与标注集缺失。用户确认保持 IMPLEMENTED，原标准不变。
 - 状态依据：保持 IMPLEMENTED；本切片已补软件来源/构建/温度追溯字段，但没有 measured 真实设备样本、独立来源审计或人工标签数据。事件到原始录制由事件时间区间及 raw 切片、完整录制指纹关联；本地数据层尚无独立标签库。真实样本缺口不自动验收。
 ## M4：真实传感器接入与实时录制（025–028 软件研发已批准，硬件实测另行授权）
@@ -381,9 +381,9 @@
 - 验收标准：以实际设备/驱动验证数据、单位、时间戳、配置及错误；模拟/CSV provider 与硬件 provider 能并存。
 - 批准依据：2026-12-05 用户（项目验收主体）在当前 IMU 分析软件 ChatGPT 项目会话明确确认批准 M4 全阶段软件研发范围；历史候选采样率、量程、缓存长度等不自动定案。
 - 实施授权：用户 2026-12-05 独立授权 M4 软件设计、实现、模拟/fake provider、虚拟 IIO、TCP 回环、测试、评审和普通 PR 通过门禁后集成；真实设备连接、配置写入、采集、实车操作及实测验收须按实际环境另行授权。详见 HANDOVER.md。
-- 实现证据：PR #30 提供 `Provider` 生命周期协议、独立 ACC/GYRO/温度 `ProviderBatch`、requested/effective 配置及其状态、明确 gap、`RecordingAssembler` 与可读 IIO scan 解码器。fake 与 injectable virtual-IIO stream 可用于纯软件测试；virtual IIO 不发现设备、不打开硬件、不写 sysfs。尚无 Linux `/dev/iio:device*` 适配、TCP provider 或真实硬件接入。
-- 集成证据：待 PR #30 质量门禁及集成。
-- 测试证据：`tests/test_providers.py` 覆盖可变 ACC/GYRO/温度时钟、IIO binary scan 物理缩放、batch、配置 unknown、sequence gap、CSV+sidecar 往返及截断/时间倒退拒绝；不构成硬件或网络验收。
+- 实现证据：本 M4 provider PR 提供 `Provider` 生命周期协议、独立 ACC/GYRO/温度 `ProviderBatch`、requested/effective 配置及其状态、显式 gap（批次缺号不伪报样本数）、`RecordingAssembler` 与可读 IIO scan 解码器。批次间每通道单位与时钟身份必须稳定，批次级时钟元数据逐批保留。fake 与 injectable virtual-IIO stream 可用于纯软件测试；virtual IIO 不发现设备、不打开硬件、不写 sysfs。尚无 Linux `/dev/iio:device*` 适配、TCP provider 或真实硬件接入。
+- 集成证据：待本 M4 provider PR 质量门禁及集成。
+- 测试证据：`tests/test_providers.py` 覆盖 ACC/GYRO/温度独立时钟、时钟身份/单位变更拒绝、IIO binary scan 物理缩放、batch、配置 unknown、missing-batch gap、逐批 clock metadata、CSV+sidecar 往返及截断/时间倒退拒绝；不构成硬件或网络验收。
 - 验收证据：无；模拟器不能替代实采。
 - 状态依据：IIO 数据解码和 provider 软件核心已有测试；实际设备发现、驱动/配置、实际 ODR/scale/bandwidth/FIFO 与来源仍待目标设备实测。真实设备操作另行授权。
 

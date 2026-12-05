@@ -56,6 +56,7 @@ class ProviderGap:
     start_time_s: float | None = None
     end_time_s: float | None = None
     missing_samples: int | None = None
+    missing_batches: int | None = None
 
     def __post_init__(self) -> None:
         if self.sensor not in {"acceleration", "angular_velocity", "temperature", "stream"}:
@@ -69,6 +70,8 @@ class ProviderGap:
             raise ValueError("gap start must not be after gap end")
         if self.missing_samples is not None and self.missing_samples < 0:
             raise ValueError("missing sample count must be non-negative")
+        if self.missing_batches is not None and self.missing_batches < 0:
+            raise ValueError("missing batch count must be non-negative")
 
 
 @dataclass(frozen=True, slots=True)
@@ -116,6 +119,9 @@ class ProviderBatch:
         ):
             if samples is not None and clock is not None and not clock.strip():
                 raise ValueError(f"{name} clock description must not be empty")
+        keys = [key for key, _ in self.clock_metadata]
+        if any(not key.strip() for key in keys) or len(keys) != len(set(keys)):
+            raise ValueError("clock metadata keys must be non-empty and unique per batch")
 
 
 @runtime_checkable
@@ -163,6 +169,8 @@ class RecordingAssembler:
         self._last_sequence = -1
         self._last_times: dict[str, float] = {}
         self._sequence_gaps: list[ProviderGap] = []
+        self._source_clock_names: dict[str, str] = {}
+        self._sensor_units: dict[str, str] = {}
 
     def append(self, batch: ProviderBatch) -> None:
         if batch.sequence <= self._last_sequence:
@@ -179,13 +187,39 @@ class RecordingAssembler:
             if name in self._last_times and timestamps[0] <= self._last_times[name]:
                 raise ValueError(f"{name} timestamps must increase across batches")
             current_times[name] = float(timestamps[-1])
+        current_clocks: dict[str, str] = {}
+        if batch.acceleration is not None:
+            current_clocks["acceleration"] = (
+                batch.acceleration_clock or "provider_timestamp_seconds"
+            )
+        if batch.angular_velocity is not None:
+            current_clocks["angular_velocity"] = (
+                batch.angular_velocity_clock or "provider_timestamp_seconds"
+            )
+        if batch.temperature is not None:
+            current_clocks["temperature"] = batch.temperature.source_clock
+        for name, clock in current_clocks.items():
+            previous_clock = self._source_clock_names.get(name)
+            if previous_clock is not None and clock != previous_clock:
+                raise ValueError(f"{name} source clock cannot change within a recording")
+        for name, samples in (
+            ("acceleration", batch.acceleration),
+            ("angular_velocity", batch.angular_velocity),
+        ):
+            if samples is None:
+                continue
+            previous_unit = self._sensor_units.get(name)
+            if previous_unit is not None and samples.unit != previous_unit:
+                raise ValueError(f"{name} unit cannot change within a recording")
+            self._sensor_units[name] = samples.unit
         if self._last_sequence >= 0 and batch.sequence > self._last_sequence + 1:
             self._sequence_gaps.append(ProviderGap(
                 "stream",
                 "provider batch sequence discontinuity",
-                missing_samples=batch.sequence - self._last_sequence - 1,
+                missing_batches=batch.sequence - self._last_sequence - 1,
             ))
         self._last_times.update(current_times)
+        self._source_clock_names.update(current_clocks)
         self._batches.append(batch)
         self._last_sequence = batch.sequence
 
@@ -218,6 +252,7 @@ class RecordingAssembler:
                 "start_time_s": gap.start_time_s,
                 "end_time_s": gap.end_time_s,
                 "missing_samples": gap.missing_samples,
+                "missing_batches": gap.missing_batches,
             }
             for gap in self._sequence_gaps
         ] + [
@@ -227,6 +262,7 @@ class RecordingAssembler:
                 "start_time_s": gap.start_time_s,
                 "end_time_s": gap.end_time_s,
                 "missing_samples": gap.missing_samples,
+                "missing_batches": gap.missing_batches,
             }
             for batch in self._batches for gap in batch.gaps
         ]
@@ -244,9 +280,10 @@ class RecordingAssembler:
         metadata["capture_configuration"] = json.dumps(settings, sort_keys=True, separators=(",", ":"))
         metadata["sample_gaps"] = json.dumps(gap_data, sort_keys=True, separators=(",", ":"))
         metadata["source_clocks"] = json.dumps(_source_clocks(self._batches), sort_keys=True)
-        clock_metadata: dict[str, str] = {}
-        for batch in self._batches:
-            clock_metadata.update(dict(batch.clock_metadata))
+        clock_metadata = [
+            {"sequence": batch.sequence, "metadata": dict(batch.clock_metadata)}
+            for batch in self._batches if batch.clock_metadata
+        ]
         metadata["source_clock_metadata"] = json.dumps(clock_metadata, sort_keys=True)
         return ImuRecording(
             acceleration,
@@ -262,6 +299,8 @@ class RecordingAssembler:
 
 
 def _join_axes(axes: list[SensorAxis]) -> SensorAxis:
+    if any(axis.unit != axes[0].unit for axis in axes[1:]):
+        raise ValueError("sensor units cannot change within a recording")
     return SensorAxis(
         np.concatenate([axis.timestamps_s for axis in axes]),
         *(np.concatenate([getattr(axis, channel) for axis in axes]) for channel in "xyz"),

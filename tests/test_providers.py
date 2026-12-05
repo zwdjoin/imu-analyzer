@@ -180,7 +180,70 @@ def test_recording_assembler_marks_sequence_gaps_without_filling_samples():
     assert recording.angular_velocity.sample_count == 2
     gap_data = json.loads(dict(recording.metadata)["sample_gaps"])
     assert gap_data[0]["sensor"] == "stream"
-    assert gap_data[0]["missing_samples"] == 2
+    assert gap_data[0]["missing_samples"] is None
+    assert gap_data[0]["missing_batches"] == 2
+
+
+def test_recording_assembler_rejects_unit_changes_between_batches():
+    assembler = RecordingAssembler(
+        source="fake:unit-change",
+        source_kind="simulated",
+        configuration=CaptureConfiguration(),
+    )
+    assembler.append(ProviderBatch(0, _axis([0.0], "g"), _axis([0.001], "deg/s")))
+    with pytest.raises(ValueError, match="acceleration unit cannot change"):
+        assembler.append(
+            ProviderBatch(1, _axis([0.01], "m/s^2"), _axis([0.011], "deg/s"))
+        )
+
+
+def test_recording_assembler_rejects_clock_identity_changes():
+    assembler = RecordingAssembler(
+        source="fake:clock-change",
+        source_kind="simulated",
+        configuration=CaptureConfiguration(),
+    )
+    assembler.append(ProviderBatch(
+        0,
+        _axis([0.0], "g"),
+        _axis([0.001], "deg/s"),
+        acceleration_clock="clock-a",
+        angular_velocity_clock="gyro-clock",
+    ))
+    with pytest.raises(ValueError, match="acceleration source clock cannot change"):
+        assembler.append(ProviderBatch(
+            1,
+            _axis([0.01], "g"),
+            _axis([0.011], "deg/s"),
+            acceleration_clock="clock-b",
+            angular_velocity_clock="gyro-clock",
+        ))
+
+
+def test_clock_metadata_is_preserved_per_batch_without_overwrite():
+    assembler = RecordingAssembler(
+        source="fake:clock-metadata",
+        source_kind="simulated",
+        configuration=CaptureConfiguration(),
+    )
+    assembler.append(ProviderBatch(
+        0,
+        _axis([0.0], "g"),
+        _axis([0.001], "deg/s"),
+        clock_metadata=(("clock_epoch", "epoch-a"),),
+    ))
+    assembler.append(ProviderBatch(
+        1,
+        _axis([0.01], "g"),
+        _axis([0.011], "deg/s"),
+        clock_metadata=(("clock_epoch", "epoch-b"),),
+    ))
+    recording = assembler.finish()
+    metadata = json.loads(dict(recording.metadata)["source_clock_metadata"])
+    assert metadata == [
+        {"sequence": 0, "metadata": {"clock_epoch": "epoch-a"}},
+        {"sequence": 1, "metadata": {"clock_epoch": "epoch-b"}},
+    ]
 
 
 def test_report_metadata_includes_build_identity_or_explicit_unknown(monkeypatch):
