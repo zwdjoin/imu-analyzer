@@ -26,6 +26,6 @@
 - Linux Cloud 桌面已实测启动并生成样本，三轴波形及统计可见；Windows/macOS 实机与原生文件对话框验收由 `M1-PLATFORM-ACCEPTANCE` 跟踪，当前因无目标桌面环境处于 BLOCKED。
 
 ## 当前阶段验收决定（2026-12-05）
-用户明确因环境限制延期 Windows/macOS 实机及原生文件对话框验收，后续补齐；当前 Linux 阶段交付不再等待该项。原跨平台要求仍有效，未执行不等于通过，不宣告 M1 全平台整体验收完成。此决定不授权 M2 实施。
+用户明确因环境限制延期 Windows/macOS 实机及原生文件对话框验收，后续补齐；当前 Linux 阶段交付不再等待该项。原跨平台要求仍有效，未执行不等于通过，不宣告 M1 全平台整体验收完成。此 M1 验收决定本身不代表阶段扩展授权；M2 后续依据 PR #8 单独获得授权，M3 及后续阶段仍未授权。
 
-独立 GitHub 证据核对基线 `fbaa8e57cfacd80c95123af35f5ae1937eb7ae96`：PR #3/#4 已合并，无开放 PR；[主线 CI](https://github.com/zwdjoin/imu-analyzer/actions/runs/47475424267) Python 3.11/3.12 均成功。项目记录的 19 项全量、3 项定向回归、Ruff、Linux 真实桌面启动及生成样本均保留；本次未重跑本地测试或执行目标平台测试。当前结论：M1 已集成核心功能及 Linux 阶段验证成果，跨平台验收延期，MAEF 任务闭环仍有上游缺陷。60 秒负载历史结果见上文；交互响应及内存未补测，不虚构性能结论。
+独立 GitHub 证据核对基线 `fbaa8e57cfacd80c95123af35f5ae1937eb7ae96`：PR #3/#4 已合并，无开放 PR；[主线 CI](https://github.com/zwdjoin/imu-analyzer/actions/runs/47475424267) Python 3.11/3.12 均成功。项目记录的 19 项全量、3 项定向回归、Ruff、Linux 真实桌面启动及生成样本均保留；本次未重跑本地测试或执行目标平台测试。当前结论：M1 已集成核心功能及 Linux 阶段验证成果，跨平台验收延期，MAEF 任务闭环仍有上游缺陷。60 秒负载历史结果见上文；本次补充 Linux Cloud offscreen 基线见 `quality/evidence/m1-performance-baseline.md`：60 秒高频样本导入 1.258 秒，GUI 初始化 0.199 秒，选区响应 median 0.058 秒，进程 peak RSS 218.6 MiB。该单次云环境测量不代表桌面、冷缓存或平台门槛；取消与原生文件对话框仍未测。
