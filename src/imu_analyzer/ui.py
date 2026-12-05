@@ -33,11 +33,15 @@ from .simulator import Scenario, simulate_recording
 class MainWindow(QMainWindow):
     """Keep plotted data and interaction ranges tied to the source timestamps."""
 
+    _MAX_SLIDER_VALUE = 2_147_483_647
+
     def __init__(self, recording: ImuRecording | None = None) -> None:
         super().__init__()
         self.setWindowTitle("IMU Analyzer")
         self.resize(1100, 720)
         self.recording: ImuRecording | None = None
+        self._playhead_start_s = 0.0
+        self._playhead_end_s = 0.0
 
         central = QWidget(self)
         layout = QVBoxLayout(central)
@@ -140,7 +144,11 @@ class MainWindow(QMainWindow):
         self.recording = recording
         self.save_button.setEnabled(True)
         start, end = self._recording_bounds()
-        self.playhead.setRange(round(start * 1000), round(end * 1000))
+        self._playhead_start_s = start
+        self._playhead_end_s = end
+        duration_ms = round((end - start) * 1000)
+        slider_max = min(max(duration_ms, 1) if end > start else 0, self._MAX_SLIDER_VALUE)
+        self.playhead.setRange(0, slider_max)
         self.playhead.setEnabled(True)
         self._set_playhead_time(start)
         for line in self.playhead_lines:
@@ -157,15 +165,31 @@ class MainWindow(QMainWindow):
         return start, end
 
     def _set_playhead_time(self, time_s: float) -> None:
-        value = round(time_s * 1000)
+        value = self._playhead_value_for_time(time_s)
         self.playhead.blockSignals(True)
         self.playhead.setValue(value)
         self.playhead.blockSignals(False)
         for line in self.playhead_lines:
             line.setValue(time_s)
 
-    def _seek_playhead(self, milliseconds: int) -> None:
-        time_s = milliseconds / 1000.0
+    def _playhead_value_for_time(self, time_s: float) -> int:
+        duration = self._playhead_end_s - self._playhead_start_s
+        slider_max = self.playhead.maximum()
+        if duration <= 0 or slider_max <= 0:
+            return 0
+        relative_time = min(max(time_s - self._playhead_start_s, 0.0), duration)
+        return round(relative_time / duration * slider_max)
+
+    def _playhead_time_for_value(self, value: int) -> float:
+        duration = self._playhead_end_s - self._playhead_start_s
+        slider_max = self.playhead.maximum()
+        if duration <= 0 or slider_max <= 0:
+            return self._playhead_start_s
+        bounded_value = min(max(value, 0), slider_max)
+        return self._playhead_start_s + duration * bounded_value / slider_max
+
+    def _seek_playhead(self, slider_value: int) -> None:
+        time_s = self._playhead_time_for_value(slider_value)
         if self.playback_timer.isActive():
             self._playback_start_time_s = time_s
             self._playback_started_at = time.monotonic()
@@ -175,10 +199,9 @@ class MainWindow(QMainWindow):
     def _start_playback(self) -> None:
         if self.recording is None:
             return
-        start, end = self._recording_bounds()
-        if self.playhead.value() >= round(end * 1000):
-            self._set_playhead_time(start)
-        self._playback_start_time_s = self.playhead.value() / 1000.0
+        if self.playhead.value() >= self.playhead.maximum():
+            self._set_playhead_time(self._playhead_start_s)
+        self._playback_start_time_s = self._playhead_time_for_value(self.playhead.value())
         self._playback_started_at = time.monotonic()
         self.playback_timer.start()
         self.play_button.setEnabled(False)
@@ -244,6 +267,8 @@ class MainWindow(QMainWindow):
         try:
             values = calculate_statistics(sensor, start, end)
         except ValueError:
+            for label in (self.x_statistic, self.y_statistic, self.z_statistic):
+                label.setText("No samples in selection")
             return
         for label, axis in zip((self.x_statistic, self.y_statistic, self.z_statistic), "xyz", strict=True):
             result = values[axis]
