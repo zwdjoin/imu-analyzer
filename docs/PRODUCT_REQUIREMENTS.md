@@ -219,24 +219,24 @@
 - 批准依据：用户 2026-12-05 当前 IMU 分析软件会话明确确认 M2 全阶段自动持续研发，批准本需求的既有 M2 范围。
 - 实施授权：用户 2026-12-05 独立授权 M2 自动持续研发，普通功能 PR 满足质量门禁后可自动合并；授权边界见 `HANDOVER.md`。
 - 实现证据：功能分支 `feat/m2-time-domain-features` 提交 `a4bc4d502c2437c4f8d8ff004d0217d8aa665ae9` 在 `src/imu_analyzer/analysis.py` 实现真实时间轴上的多轴 Peak/RMS、crest factor、Pearson kurtosis、jerk、峰数、持续衰减时间、积分能量比、三轴合成幅值、可选显式对齐 dynamic acceleration 及陀螺仪相对姿态角积分；定义见 `docs/SIGNAL_ANALYSIS.md`。算法不自动去重力/偏置或推断碰撞。
-- 集成证据：无；PR 尚未创建。
-- 测试证据：`tests/test_time_domain.py` 10 项参考测试通过；全量 52 项通过，Ruff 与 `git diff --check` 通过，记录于 `quality/evidence/m2-time-domain-local-a4bc4d5.md`；CI/独立评审待完成。
+- 集成证据：PR #15，merge commit `45f9d7ca6266951e59a32d8a73e99ab087b835fe`。
+- 测试证据：`tests/test_time_domain.py` 10 项参考测试通过；全量 52 项通过，Ruff 与 `git diff --check` 通过，记录于 `quality/evidence/m2-time-domain-local-a4bc4d5.md`。PR #15 实现 head `0c0419455a3e898fbf64b64622d4d5d4e2c18ca7` 的 CI run `47489970282`（Python 3.11/3.12）通过并获独立审查，证据见 `quality/evidence/m2-pr15-integration-0c04194.md`。
 - 验收证据：无正式需求级验收。
-- 状态依据：算法层切片已实现并通过本地合成参考测试；集成、CI、工作流接入及需求级验收仍待完成，故为 IMPLEMENTED 而非 VERIFIED。
+- 状态依据：算法层切片已集成并通过本地合成参考测试、双版本 CI 和独立审查；CLI/GUI 工作流接入及正式需求级验收仍待完成，故保持 IMPLEMENTED 而非 VERIFIED。
 
 ## REQ-IMU-016 频谱及时频分析
 
-- 需求状态：APPROVED
+- 需求状态：IMPLEMENTED
 - 来源：`docs/REQUIREMENT_SOURCES.md`「信号分析和算法」、`docs/SIGNAL_ANALYSIS.md`「M2」。
 - 目标与范围：FFT 主频/谐波、窗函数与幅值归一化、Welch PSD、STFT/Spectrogram、三轴关联及频带能量。历史候选频带为 0–5、5–20、20–50、50–100、100–200、200–400 Hz，并按 Nyquist/有效带宽裁剪。
 - 验收标准：用已知正弦/多频信号核对频率与幅值；频率上限不超过采样可支持范围；展示参数和频率分辨率。
 - 批准依据：用户 2026-12-05 当前 IMU 分析软件会话明确确认 M2 全阶段自动持续研发，批准本需求的既有 M2 范围。
 - 实施授权：用户 2026-12-05 独立授权 M2 自动持续研发，普通功能 PR 满足质量门禁后可自动合并；授权边界见 `HANDOVER.md`。
-- 实现证据：未实现。
-- 集成证据：无。
-- 测试证据：无。
-- 验收证据：无。
-- 状态依据：本次用户批准及实施授权已记录；实现、测试、集成与正式验收尚待实际交付。
+- 实现证据：功能分支 `feat/m2-frequency-analysis` 提交 `d9119649b73ed69e831fbeba688fb72201ff4f40` 的 `src/imu_analyzer/spectral.py` 实现一侧幅值归一化 FFT、Welch PSD、PSD scaling STFT、候选频带能量、三轴相关及相干度；拒绝未显式重采样的非均匀时间轴，并返回 Nyquist、FFT/分段频率分辨率及分析参数。公式和限制见 `docs/SIGNAL_ANALYSIS.md`。
+- 集成证据：无；PR 尚未创建。
+- 测试证据：`tests/test_spectral.py` 9 项合成参考测试通过；全量 61 项通过，Ruff 与 `git diff --check` 通过，见 `quality/evidence/m2-frequency-local-d911964.md`；CI/独立评审待完成。
+- 验收证据：无正式需求级验收。
+- 状态依据：频谱算法层已实现并通过本地参考测试；PR 集成、CLI/GUI 工作流及正式需求级验收仍待完成，故为 IMPLEMENTED 而非 VERIFIED。
 
 ## REQ-IMU-017 非均匀采样分析策略
 
