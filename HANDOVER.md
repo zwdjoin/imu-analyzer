@@ -13,11 +13,11 @@
 ## 当前恢复入口（M3）
 
 - 用户最新授权已随 PR #24 合并至 main：merge `119267d8e6e65907e9146cc317ca3da51b15f08e`；M2 REQ-014–018 正式验收，013/跨平台限制和 M3 授权如本页首节。授权与 CI 的实时证据以 GitHub PR #24 为准。
-- 当前 M3 工作分支 `feat/m3-event-baseline` 的软件切片提交为 `457b0e5c29623e0097c9502576bdc4e17053ccf3`，覆盖 REQ-019–024 的 API、CLI、GUI 事件工作流。全量本地回归 124 passed，Ruff、差异空白检查和 MAEF requirement check 通过；具体工件见 `quality/evidence/m3-event-workflow-local.md`。所有六项保持 IMPLEMENTED，不标 VERIFIED。
-- MAEF 上游 main 已为 0.2.0；Issue #64 仍 OPEN。revision 33 的实际 `progress recover --summary` 为 NEEDS_REVALIDATION/exit 1，53 个历史测试和 17 个历史任务 stale；本次 M3 三项 task 与三项 PASS 证据未被标 stale。保留历史、不绕过状态机。`progress check` revision 33 为 VALID/exit 0，22 tasks/58 tests，execution INCOMPLETE 仅受延期的 M1 Windows/macOS 验收影响，acceptance NOT_ASSESSED。详见 `quality/evidence/m3-recovery-r33.json` 与 `quality/evidence/m3-progress-check-r33.json`。云端宿主 Skill 可发现且本会话已加载，但其内容副本比上游 0.2.0 Skill 包旧；按隔离读取的上游 0.2.0 Skill/契约执行，不改 MAEF 源码或项目安装。
-- 当前 `.maef/progress.json` revision 34 已保存 UI 参数修订提交 `7aa7594b3180977bad75e361b3e158d85ed3188a` 及最新全量回归工件；任务 `allowed_paths` 仅列 API/CLI/GUI 代码和专项测试。revision 34 recover 报告 56 stale tests / 17 stale tasks，其中 53 个旧测试/17 个旧任务来自 MAEF #64，另 3 个 M3 测试记录来自被后续 GUI 参数修订替代的 `457b0e5`；当前 `7aa7594` M3 三个测试记录及三项任务均非 stale。当前 MAEF requirement/progress check 均 VALID/exit 0，acceptance NOT_ASSESSED。证据见 `quality/evidence/m3-recovery-r34.json`、`quality/evidence/m3-progress-check-r34.json`。保留 revision 31–34 历史快照。
+- M3 产品实现提交 `77089b2d891480ee9a231c33b33ec8a54917976e` 覆盖 REQ-019–024 的 API、CLI 与 GUI 事件分析；PR #25 开放中，当前分支 `feat/m3-event-baseline`。独立审阅在原 PR head 提出的两点非阻断建议已修复：短时高峰现标作 `short_transient_high_crest` 并在 GUI 显示为实验规则；检测窗与事件 RMS 按真实经过时间梯形加权。126 项全量本地测试及 Ruff 通过，测试工件为 `quality/evidence/m3-event-workflow-r35.md`。六项需求均保持 IMPLEMENTED，不标 VERIFIED。
+- MAEF 上游 main 为 0.2.0，Issue #64 实时状态仍 OPEN。progress revision 35 的 `progress check` 为 VALID/exit 0、22 tasks/64 tests、acceptance NOT_ASSESSED；执行摘要只因延期的 M1 Windows/macOS 实机验收为 INCOMPLETE。官方 `progress recover --summary` 为 NEEDS_REVALIDATION/exit 1，59 stale tests / 17 stale tasks：53 个旧测试/17 个旧任务来自 #64，另 6 个 M3 测试是两个已被后续实现 SHA 取代的历史运行；当前 `77089b2` 三个测试及三项 M3 任务均非 stale。未删除历史或绕过状态机。证据见 `quality/evidence/m3-progress-check-r35.json`、`quality/evidence/m3-recovery-r35.json`。云端宿主 Skill 可发现且本会话已加载，但副本比上游 MAEF 0.2.0 Skill 包旧；按隔离读取的上游规则执行，未修改框架源码或项目安装。
+- 当前 `.maef/progress.json` revision 35 已保存最新 M3 实现及测试结果。质量门禁最终应以 PR #25 最新 head 的 CI 和刷新后的独立审阅为准；PR URL `https://github.com/zwdjoin/imu-analyzer/pull/25`。保留 revision 31–35 历史快照。
 - 新会话从最新 main 与本授权 PR 恢复，先读当前摘要、相关需求及必要证据。执行需求校验及适用 progress recover；按影响范围复用有效测试，不因旧证据警告重复开发或无差别重测。若框架缺陷仍在，记录真实阻塞，继续独立且已授权的 M3 软件切片。
-- 下一步：在最新需求记录/校验和独立审阅准备完成后创建 M3 功能 PR；核对精确 head 的 CI、评审和仓库保护，通过后自动合并。合并后提交逐项验收建议并保留真实标定、真实标签准确率和跨平台缺口；MAEF VALID、CI 成功或任务 DONE 都不等于正式产品验收。无需为填写 merge SHA 单独开状态 PR。
+- 下一步：将 `77089b2` 的 RMS/标签审阅修订推送到 PR #25，针对最终 head 完成 CI 和独立审阅，再按门禁自动合并。随后提交 M3 逐项产品验收建议，并保留真实标定、真实噪声/温度、误报/漏报、真实标签准确率和跨平台缺口；MAEF VALID、CI 成功或任务 DONE 都不等于正式产品验收。无需为填写 merge SHA 单独开状态 PR。
 
 ## 历史初始化授权（2026-12-04）
 
