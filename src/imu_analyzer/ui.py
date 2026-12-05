@@ -103,11 +103,36 @@ class MainWindow(QMainWindow):
         self.event_threshold_input.setDecimals(6)
         self.event_threshold_input.setValue(0.01)
         self.event_threshold_input.setSuffix(" min threshold")
+        self.event_sigma_input = QDoubleSpinBox()
+        self.event_sigma_input.setRange(0.001, 1000)
+        self.event_sigma_input.setDecimals(3)
+        self.event_sigma_input.setValue(6)
+        self.event_sigma_input.setSuffix(" × MAD")
         self.event_rms_window_input = QDoubleSpinBox()
         self.event_rms_window_input.setRange(0.001, 10)
         self.event_rms_window_input.setDecimals(3)
         self.event_rms_window_input.setValue(0.03)
         self.event_rms_window_input.setSuffix(" s RMS")
+        self.event_release_ratio_input = QDoubleSpinBox()
+        self.event_release_ratio_input.setRange(0.001, 0.999)
+        self.event_release_ratio_input.setDecimals(3)
+        self.event_release_ratio_input.setValue(0.5)
+        self.event_release_ratio_input.setSuffix(" release ratio")
+        self.event_release_duration_input = QDoubleSpinBox()
+        self.event_release_duration_input.setRange(0, 3600)
+        self.event_release_duration_input.setDecimals(3)
+        self.event_release_duration_input.setValue(0.04)
+        self.event_release_duration_input.setSuffix(" s release")
+        self.event_minimum_duration_input = QDoubleSpinBox()
+        self.event_minimum_duration_input.setRange(0, 3600)
+        self.event_minimum_duration_input.setDecimals(3)
+        self.event_minimum_duration_input.setValue(0)
+        self.event_minimum_duration_input.setSuffix(" s minimum event")
+        self.event_baseline_update_input = QDoubleSpinBox()
+        self.event_baseline_update_input.setRange(0, 1)
+        self.event_baseline_update_input.setDecimals(3)
+        self.event_baseline_update_input.setValue(0.01)
+        self.event_baseline_update_input.setSuffix(" baseline update")
         self.event_intensity_bins_input = QLineEdit()
         self.event_intensity_bins_input.setMaximumWidth(220)
         self.event_intensity_bins_input.setPlaceholderText("optional grades: low=0,0.1;high=0.1,*")
@@ -171,13 +196,23 @@ class MainWindow(QMainWindow):
         analysis_controls.addWidget(self.temperature_button)
         analysis_controls.addWidget(self.temperature_label)
         analysis_controls.addWidget(self.analyze_button)
-        analysis_controls.addWidget(self.detect_events_checkbox)
-        analysis_controls.addWidget(self.event_baseline_input)
-        analysis_controls.addWidget(self.event_threshold_input)
-        analysis_controls.addWidget(self.event_rms_window_input)
-        analysis_controls.addWidget(self.event_intensity_bins_input)
         analysis_controls.addWidget(self.export_report_button)
         layout.addLayout(analysis_controls)
+        event_controls = QHBoxLayout()
+        for widget in (
+            self.detect_events_checkbox,
+            self.event_baseline_input,
+            self.event_sigma_input,
+            self.event_threshold_input,
+            self.event_rms_window_input,
+            self.event_release_ratio_input,
+            self.event_release_duration_input,
+            self.event_minimum_duration_input,
+            self.event_baseline_update_input,
+            self.event_intensity_bins_input,
+        ):
+            event_controls.addWidget(widget)
+        layout.addLayout(event_controls)
         layout.addLayout(band_controls)
         layout.addWidget(self.playhead)
 
@@ -302,6 +337,18 @@ class MainWindow(QMainWindow):
         self.resample_rate_input.editingFinished.connect(self._invalidate_analysis)
         self.temperature_input.editingFinished.connect(self._invalidate_analysis)
         self.bands_input.editingFinished.connect(self._invalidate_analysis)
+        self.detect_events_checkbox.toggled.connect(self._invalidate_analysis)
+        for parameter in (
+            self.event_baseline_input,
+            self.event_sigma_input,
+            self.event_threshold_input,
+            self.event_rms_window_input,
+            self.event_release_ratio_input,
+            self.event_release_duration_input,
+            self.event_minimum_duration_input,
+            self.event_baseline_update_input,
+        ):
+            parameter.valueChanged.connect(self._invalidate_analysis)
         self.event_intensity_bins_input.editingFinished.connect(self._invalidate_analysis)
         if recording is not None:
             self.set_recording(recording)
@@ -733,7 +780,12 @@ class MainWindow(QMainWindow):
                     event_sensor,
                     EventDetectionConfig(
                         baseline_duration_s=self.event_baseline_input.value(),
+                        threshold_sigma=self.event_sigma_input.value(),
                         minimum_trigger_threshold=self.event_threshold_input.value(),
+                        release_ratio=self.event_release_ratio_input.value(),
+                        release_duration_s=self.event_release_duration_input.value(),
+                        minimum_event_duration_s=self.event_minimum_duration_input.value(),
+                        baseline_update_rate=self.event_baseline_update_input.value(),
                         rms_window_s=self.event_rms_window_input.value(),
                     ),
                     start_s=start,

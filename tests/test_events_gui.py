@@ -34,3 +34,7 @@ def test_gui_lists_marks_and_navigates_detected_events(qtbot):
     selected = window.range_regions[0].getRegion()
     assert selected[0] == events[0]["start_time_s"]
     assert window._playhead_start_s <= events[0]["start_time_s"] <= window._playhead_end_s
+
+    window.event_sigma_input.setValue(7)
+    assert not window.export_report_button.isEnabled()
+    assert window.events_table.rowCount() == 0

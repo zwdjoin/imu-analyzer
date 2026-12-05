@@ -75,7 +75,7 @@ imu-analyzer analyze sample.csv --events \
   --report events.json
 ```
 
-The GUI's **Detect events** option exposes the baseline, RMS window and minimum threshold. Event rows include time bounds, Peak/RMS, crest factor, dominant frequency when available, peak axis and rule-based waveform shape. Clicking a row selects the event and moves the playhead; start/end markers are drawn on the waveforms. JSON records contain raw event waveforms, analysis parameters, simulated/unspecified provenance and a SHA-256 fingerprint of the source recording. Intensity bins are optional and user supplied; without bins the grade remains `unclassified`. Waveform and behavior outputs stay separate, and behavior inference remains `unknown`. A short transient is not labeled a collision.
+The GUI's **Detect events** controls expose the baseline, MAD multiplier, minimum threshold, RMS window, release ratio/duration, minimum event duration and baseline update rate. Event rows include time bounds, Peak/RMS, crest factor, dominant frequency when available, peak axis and rule-based waveform shape. Clicking a row selects the event and moves the playhead; start/end markers are drawn on the waveforms. JSON records contain raw event waveforms, analysis parameters, simulated/unspecified provenance and a SHA-256 fingerprint of the source recording. Intensity bins are optional and user supplied; without bins the grade remains `unclassified`. Waveform and behavior outputs stay separate, and behavior inference remains `unknown`. A short transient is not labeled a collision.
 
 These rules have reproducible synthetic/reference tests only. Real-device noise and temperature, installation calibration, real event/morphology accuracy, and Windows/macOS desktop acceptance remain open.
 

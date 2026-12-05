@@ -1,11 +1,11 @@
 # M3 event analysis local evidence
 
-Recorded 2026-12-05 on branch `feat/m3-event-baseline`, implementation commit `457b0e5c29623e0097c9502576bdc4e17053ccf3`.
+Recorded 2026-12-05 on branch `feat/m3-event-baseline`; implementation commit is recorded in the MAEF revision 34 snapshot and live PR head.
 
 ## Environment and results
 
 - Python `3.12.14`; project virtualenv and installed project dependencies.
-- `QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q`: **124 passed**, exit 0 (`3.25s`). This is one full repository run after the M3 implementation, including API, CLI, GUI, historical M1/M2 and regression tests.
+- `QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q`: **124 passed**, exit 0 (`3.38s`). This is one full repository run after the latest M3 code change, including API, CLI, GUI, historical M1/M2 and regression tests.
 - `.venv/bin/ruff check src tests`: passed, exit 0.
 - `git diff --check`: passed, exit 0.
 - `/tmp/maef-0.2.0-venv/bin/maef requirement check --registry docs/PRODUCT_REQUIREMENTS.md`: `VALID`, 43 requirements, 0 issues, process exit 0. Exact JSON output is [m3-event-requirement-check.json](m3-event-requirement-check.json); the checker explicitly does not validate evidence content or certify product acceptance.
@@ -16,7 +16,7 @@ Recorded 2026-12-05 on branch `feat/m3-event-baseline`, implementation commit `4
 - Event start/end and duration use recorded timestamps; synthetic references cover multiple noise levels, initial quiet-window exclusion, baseline drift/freeze, isolated spikes, pulse merging/splitting, irregular timestamps and end-of-record closure.
 - Optional caller-supplied contiguous intensity bins remain in the analysis unit. No mg bins are silently selected; uncalibrated grades remain `unclassified` and uncertainty remains `not_estimated`.
 - Experimental morphology rules include a deterministic periodic signal and independent 6 Hz dominant-frequency reference; unsupported/ambiguous waveforms stay `unknown`. Behavior inference always stays `unknown/not_inferred`; no collision accuracy is claimed.
-- CLI and Qt offscreen GUI tests cover event results, source fingerprint, raw waveform/time bounds, semantic-field separation, GUI event rows, start/end markers and selection/playhead navigation. The CLI also verifies report-file parity and that source CSV bytes remain unchanged.
+- CLI and Qt offscreen GUI tests cover event results, source fingerprint, raw waveform/time bounds, semantic-field separation, GUI event rows, start/end markers, selection/playhead navigation, full event-parameter controls and stale-report invalidation. The CLI also verifies report-file parity and that source CSV bytes remain unchanged.
 
 ## Scope and remaining evidence
 
