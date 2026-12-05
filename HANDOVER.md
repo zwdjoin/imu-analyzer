@@ -11,6 +11,9 @@
 
 ## 当前恢复入口（M4）
 
+- 最新恢复（MAEF revision 42）：PR #30 已实际合并，main merge `d85e50d92d8e7ede5734658bb16cf32e7e41cd00`；此前“PR #30 已开放/等待集成”段落是 revision 40 历史快照，不再是当前状态。当前工作分支 `feat/m4-stream-recorder` 的实现提交 `c2cff07f43b18513f30b7830b5bbe1ccf10ba64a` 增加有界 TCP JSON provider、`capture-tcp` CLI、断连恢复/批次 gap、增量 CSV/sidecar 与逐批 JSONL trace；fake 保持 simulated，TCP 保持 unspecified，不发送硬件配置写入。`REQ-IMU-025/026/024` 原状态与硬件验收门槛未降低；`REQ-IMU-027` 前后缓存和实时 GUI 仍待后续 M4 软件切片，`REQ-028` 真实有效配置/频响仍待设备验收。
+- revision 42 已由 MAEF 0.2.2 `progress record` 记录当前任务、实现提交和四项匹配验证；`progress check` 为 VALID/exit 0（24 tasks/74 tests），产品全量 150 项通过、Ruff 通过、需求校验 VALID/exit 0。测试和机器输出见 `quality/evidence/m4-tcp-stream-validation.md`、`m4-tcp-requirement-check.json`。最新官方 `progress recover --summary` 结果仍为 NEEDS_REVALIDATION/exit 1、`ready_to_resume=false`：51 项旧测试和 17 项 M1/M2 任务保留为历史阻塞，未删除、未绕过；M4 当前任务 IN_PROGRESS 且本批测试匹配，恢复摘要见 `m4-stream-recovery-r42.json`。Issue #64 仍 CLOSED，MAEF 0.2.2/PR #69 已修复该通用恢复判定问题。
+- 此时 `c2cff07` 为本地实现提交；TCP 切片尚未推送/创建 PR，须继续完成独立评审、PR 最新 head CI 和仓库门禁后按授权集成。下一任务继续 M4：事件前后缓存及 GUI 实时采集/显示，再处理剩余配置工作流。真实 IIO/TCP 实测、配置写入、实车均未执行且仍需按环境单独授权；REQ-029、M5/M6 未授权。
 - PR #29（授权提交 `1f3610631065498d3cd5b8ef804eb2bd89dd8675`）已合并，main merge `b760d2a6d0ceda881ab31d65d44cfd035efd9fe3`。PR #26–29 已集成；M3 软件证据仍见 `docs/M3_SOFTWARE_ACCEPTANCE.md`，唯一需求权威为 `docs/PRODUCT_REQUIREMENTS.md`。
 - MAEF 上游 main 已更新为 0.2.2（`21d5518355ee00856278799b97cc71cd9b126a6e`）；本机另在 `/tmp/maef-0.2.2-venv` 从该上游提交安装隔离 CLI。MAEF PR #69 已合入并关闭 Issue #64，修复了当前必需测试与已被替代历史测试的恢复判定；本轮已用 0.2.2 实际运行 `progress check`/`recover`，旧版本 0.2.1 与 Issue OPEN 的历史描述不再适用。原生 MAEF Skill 包 `maef:maef-native-development` 在本会话可发现并已显式读取；Skill API 不提供与上游 0.2.2 的版本/同步校验信息，故只确认可加载，不声称其内容与 0.2.2 完全同步。没有修改 MAEF 源码。
 - PR #30（`feat/m4-provider-core`）已开放，首个产品 head `8a866a4bb6d70a1d499f407cc4b9f6ca6238cdae`。实现 provider/batch 契约、fake 与虚拟 IIO 纯软件切片、来源/构建/温度追溯以及 gap/时钟/单位保真。138 项全量测试、Ruff、需求校验和独立技术复审均通过；评审提出的单位混用、批次缺失被误报为样本数及按批时钟元数据覆盖问题已经修复。最终 head 与对应 CI/评审以实时 PR 为准。
