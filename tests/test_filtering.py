@@ -77,5 +77,18 @@ def test_startup_edge_estimate_tracks_cutoff_pole_decay():
     low_cutoff = apply_filter(source, FilterConfig("lowpass", 500, 2.0))
     high_cutoff = apply_filter(source, FilterConfig("lowpass", 500, 40.0, order=4))
 
-    assert low_cutoff.edge_samples_affected > high_cutoff.edge_samples_affected
-    assert high_cutoff.edge_samples_affected > 0
+    assert (
+        low_cutoff.startup_transient_estimate_samples
+        > high_cutoff.startup_transient_estimate_samples
+    )
+    assert high_cutoff.startup_transient_estimate_samples > 0
+
+
+def test_startup_transient_estimate_covers_impulse_tail_below_threshold():
+    impulse = axis(np.r_[1.0, np.zeros(4999)], 500)
+    filtered = apply_filter(impulse, FilterConfig("lowpass", 500, 2.0))
+    response = filtered.sensor.x
+    start = filtered.startup_transient_estimate_samples
+
+    assert start < len(response)
+    assert np.max(np.abs(response[start:])) <= 1e-3 * np.max(np.abs(response))

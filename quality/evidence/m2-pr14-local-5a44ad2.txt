@@ -1,0 +1,8 @@
+PR #14 review-fix verification on code tree 5a44ad274c3fcdfe42ecce96a977387326a97532 plus startup transient field naming and impulse-response assertion.
+
+`QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q tests/test_sampling.py tests/test_filtering.py`: 15 passed, exit code 0.
+`QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q`: 42 passed in 1.85s, exit code 0.
+`.venv/bin/ruff check .`: all checks passed, exit code 0.
+`git diff --check`: clean, exit code 0.
+
+Coverage includes cumulative clock drift where repeated/skipped sample-index projection previously treated irregular intervals as uniform, interpolation at/beyond source rate, cutoff-dependent startup settling estimate, and an impulse-tail assertion at the declared 0.1% threshold. This is local evidence; the final pushed head still needs CI and independent review.

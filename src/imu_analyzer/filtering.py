@@ -45,9 +45,8 @@ class FilteredSensor:
     sensor: SensorAxis
     config: FilterConfig
     phase: str
-    # Conservative zero-state startup settling estimate: dominant-pole
-    # envelope falls below 0.1%, summed across SOS sections and clipped to N.
-    edge_samples_affected: int
+    # Pole-envelope startup settling estimate, not an exact count of affected outputs.
+    startup_transient_estimate_samples: int
 
 
 def _filter_channel(values: np.ndarray, config: FilterConfig) -> tuple[np.ndarray, int]:
