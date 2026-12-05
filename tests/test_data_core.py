@@ -101,6 +101,14 @@ def test_csv_reports_invalid_inputs(tmp_path, header, rows, message):
         load_csv(path)
 
 
+def test_csv_reports_unsupported_text_layout_for_txt_path(tmp_path):
+    path = tmp_path / "sensor-export.txt"
+    path.write_text("time x y z\n0 1 2 3\n", encoding="utf-8")
+
+    with pytest.raises(CsvFormatError, match="missing required columns"):
+        load_csv(path)
+
+
 def test_csv_rejects_duplicate_header_and_bad_metadata_sidecar(tmp_path):
     path = tmp_path / "duplicate.csv"
     path.write_text("acc_time_s,acc_time_s\n", encoding="utf-8")
@@ -185,6 +193,13 @@ def test_main_window_plots_source_timestamps_and_updates_selection_statistics(qt
         assert region.getRegion() == pytest.approx((0.0, 0.1))
     assert "2 samples" in window.x_statistic.text()
 
+    window.range_regions[2].setRegion((0.01, 0.02))
+    assert [label.text() for label in (window.x_statistic, window.y_statistic, window.z_statistic)] == [
+        "No samples in selection"
+    ] * 3
+    window.range_regions[0].setRegion((0.0, 0.1))
+    assert "2 samples" in window.x_statistic.text()
+
     window.playhead.setValue(75)
     assert [line.value() for line in window.playhead_lines] == pytest.approx([0.075] * 3)
     window.play_button.click()
@@ -200,6 +215,61 @@ def test_main_window_plots_source_timestamps_and_updates_selection_statistics(qt
     assert not window.playback_timer.isActive()
 
     window.close()
+
+
+def test_main_window_playhead_maps_absolute_timestamps_to_relative_slider(qtbot):
+    pytest.importorskip("pyqtgraph")
+
+    from imu_analyzer.ui import MainWindow
+
+    epoch_s = 1_700_000_000.0
+    recording = simulate_recording(seed=8, duration_s=0.2, acceleration_rate_hz=20, angular_rate_hz=15)
+    acceleration = recording.acceleration
+    angular_velocity = recording.angular_velocity
+    recording = ImuRecording(
+        SensorAxis(
+            epoch_s + acceleration.timestamps_s,
+            acceleration.x,
+            acceleration.y,
+            acceleration.z,
+            acceleration.unit,
+        ),
+        SensorAxis(
+            epoch_s + angular_velocity.timestamps_s,
+            angular_velocity.x,
+            angular_velocity.y,
+            angular_velocity.z,
+            angular_velocity.unit,
+        ),
+        "epoch timestamp test",
+    )
+
+    window = MainWindow(recording)
+    qtbot.addWidget(window)
+    assert window.playhead.minimum() == 0
+    assert window.playhead.maximum() == 150
+    window.playhead.setValue(75)
+    assert [line.value() for line in window.playhead_lines] == pytest.approx([epoch_s + 0.075] * 3)
+
+    window.play_button.click()
+    assert window._playback_start_time_s == pytest.approx(epoch_s + 0.075)
+    window.pause_button.click()
+    window.close()
+
+    long_duration_s = 3_000_000.0
+    long_recording = ImuRecording(
+        SensorAxis([epoch_s, epoch_s + long_duration_s], [1.0, 2.0], [0.0, 0.0], [0.0, 0.0], "m/s^2"),
+        SensorAxis([epoch_s, epoch_s + long_duration_s], [0.1, 0.2], [0.0, 0.0], [0.0, 0.0], "deg/s"),
+        "long epoch timestamp test",
+    )
+    long_window = MainWindow(long_recording)
+    qtbot.addWidget(long_window)
+    assert long_window.playhead.maximum() == MainWindow._MAX_SLIDER_VALUE
+    long_window.playhead.setValue(long_window.playhead.maximum() // 2)
+    assert [line.value() for line in long_window.playhead_lines] == pytest.approx(
+        [epoch_s + long_duration_s / 2] * 3
+    )
+    long_window.close()
 
 
 def test_gui_open_save_and_reload_preserves_recording_data_and_metadata(qtbot, tmp_path, monkeypatch):
