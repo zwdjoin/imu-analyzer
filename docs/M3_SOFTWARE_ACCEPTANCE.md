@@ -65,7 +65,8 @@ M4 现有正式候选为 REQ-IMU-025–028：IIO/TCP provider 与真实器件验
 ## MAEF 版本与恢复问题
 
 - 本宿主隔离可执行文件仍为 MAEF 0.2.0；GitHub 当前 MAEF `main` 为 `35e2940bb276bcc53edfc6f0c6927bd53bc4d021`，上游 `pyproject.toml` 版本已是 0.2.1。上游未发布 latest release（API 404），本轮未升级工具或运行未经验证的新版本。
-- GitHub Issue [#64](https://github.com/zwdjoin/maef/issues/64) 当前仍为 OPEN，报告旧测试被更新实现 SHA 取代后，恢复仍错误列入 stale evidence。本项目上次 MAEF 0.2.0 远程恢复仍为 `NEEDS_REVALIDATION` / exit 1（59 stale tests、17 stale tasks，详情见 `quality/evidence/m3-recovery-r35-remote-pr25.json`）；该恢复证据是合并前 PR head，不能冒充当前 main 的新鲜恢复验证。
+- GitHub Issue [#64](https://github.com/zwdjoin/maef/issues/64) 当前仍为 OPEN。直接检查上游 main `35e2940bb276bcc53edfc6f0c6927bd53bc4d021`（MAEF 0.2.1）的 `src/maef/progress.py::_test_evidence`，仍对每条测试比较 test commit 与任务当前 implementation commit，并把不匹配的非 NOT_RUN 历史测试计入 stale；`tests/test_progress.py::test_old_test_evidence_and_open_pr_are_distinguished` 仍覆盖旧测试被列 stale 的路径。源码检查确认 Issue #64 所述机制仍在；本轮没有在隔离复现仓库重跑回归用例。
+- 本项目上次 MAEF 0.2.0 远程恢复仍为 `NEEDS_REVALIDATION` / exit 1（59 stale tests、17 stale tasks，详情见 `quality/evidence/m3-recovery-r35-remote-pr25.json`）；该恢复证据是合并前 PR head，不能冒充当前 main 的新鲜恢复验证。
 - 不删除或改写旧测试历史，不绕过状态机，不修改 MAEF 源码。M3 产品需求证据与 MAEF 租约/恢复阻塞分开记录；独立软件验收不依赖伪造 MAEF 任务闭环。
 
 ## 恢复检查点

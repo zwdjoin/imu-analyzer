@@ -5,7 +5,7 @@
 - 基于 main merge `d3b9ce25dde2d0e64bbb0ce468c393296243165f` 和 PR #25 实际交付，软件证据与逐项剩余缺口见 [`docs/M3_SOFTWARE_ACCEPTANCE.md`](docs/M3_SOFTWARE_ACCEPTANCE.md)。复用 PR #25 最终 head CI（Python 3.11/3.12 成功）、独立评审及 126 项全量回归；本次未重复回归。
 - REQ-IMU-019–024 均继续保持 `IMPLEMENTED`，等待项目验收主体正式确认。REQ-023 的软件语义分离标准有充分实现/测试证据，行为推断仍为 unknown。REQ-024 的 raw 事件切片、数据指纹、算法 ID/参数存在，但缺显式 measured 来源类别和构建 commit 追溯。真实环境、设备校准、标注数据与准确率均未验证。
 - M4 仅保留方案准备：REQ-IMU-025–028 最小 IIO 纵切片、接口、采集/验证方案均在该报告中；用户本轮明确要求 M4 仍需独立授权。没有开始实现、任务创建、硬件接入或数据采集。
-- MAEF 上游 main 现为 0.2.1（commit `35e2940bb276bcc53edfc6f0c6927bd53bc4d021`），当前隔离 CLI 仍为 0.2.0；Issue #64 仍 OPEN。本次未升级 MAEF，也未重写历史。旧 `r35` recover 是 PR 合并前快照，后续若需 MAEF 任务恢复，应按官方当前版能力刷新并保留 `NEEDS_REVALIDATION` 原状。
+- MAEF 上游 main 现为 0.2.1（commit `35e2940bb276bcc53edfc6f0c6927bd53bc4d021`），当前隔离 CLI 仍为 0.2.0；Issue #64 仍 OPEN。并已直接检查 0.2.1 `src/maef/progress.py::_test_evidence`，确认旧测试 commit 与任务当前实现 SHA 不匹配时仍进 stale_tests；上游对应测试继续断言该路径。本轮未运行隔离复现，也未升级 MAEF或重写历史。旧 `r35` recover 是 PR 合并前快照，后续若需 MAEF 任务恢复，应按官方当前版能力刷新并保留 `NEEDS_REVALIDATION` 原状。
 - 恢复时不要重做已通过的 M3 软件功能。先等待主体确认逐项软件验收建议；补证若涉及真实测量须取得相应独立授权。M4 只有另行授权后从 REQ-IMU-025 起执行。
 
 ## 当前验收决定及实施授权（2026-12-05，M3）
