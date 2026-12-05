@@ -33,11 +33,14 @@ def test_cli_exports_traceable_events_and_keeps_semantic_outputs_separate(tmp_pa
     result = json.loads(output.out)
     assert json.loads(report.read_text(encoding="utf-8")) == result
     assert source.read_bytes() == original
+    assert result["source_provenance"]["kind"] == "unspecified"
+    assert result["source_provenance"]["verification_status"] == "not_applicable"
 
     events = result["events"]["acceleration"]
     assert len(events["source_fingerprint"]["sha256"]) == 64
     assert events["algorithm_version"] == "robust_noise_gate_v1"
     assert events["recording_kind"] == "unspecified"
+    assert events["source_provenance"]["kind"] == "unspecified"
     assert events["thresholds_calibrated_for_hardware"] is False
     assert len(events["events"]) == 1
     event = events["events"][0]

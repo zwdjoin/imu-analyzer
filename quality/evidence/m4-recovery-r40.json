@@ -1,0 +1,49 @@
+{
+  "command": "/tmp/maef-0.2.2-venv/bin/maef progress recover --project . --summary",
+  "maef_version": "0.2.2",
+  "upstream_main_commit": "21d5518355ee00856278799b97cc71cd9b126a6e",
+  "status": "NEEDS_REVALIDATION",
+  "exit_code": 1,
+  "revision": 40,
+  "current_head": "b9da795def65a9ffb0bb76c8c511b043feb88f94",
+  "current_branch": "feat/m4-provider-core",
+  "checkpoint": {
+    "coordinator": "codex-cloud",
+    "run_id": "imu-analyzer-m4-2026-12-05-r40",
+    "head_commit": "b9da795def65a9ffb0bb76c8c511b043feb88f94",
+    "current_task": "M4-PROVIDER-CORE",
+    "next_action": "Push the final PR #30 recovery/evidence clarification and obtain updated CI and exact-head independent review. Integrate when all applicable gates pass, then continue M4-STREAM-RECORDER for TCP loopback, continuous capture, reconnect/gap diagnosis and bounded pre/post event recording.",
+    "blockers": [
+      "Official MAEF 0.2.2 recovery retains 51 stale tests and 17 stale M1/M2 tasks; historical IDs and failed evidence remain preserved. MAEF Issue #64 is fixed and closed by upstream PR #69.",
+      "PR #30 updated-head CI and exact-head independent review are pending.",
+      "Real hardware access, configuration writes and real capture require separate authorization; this batch uses fake/virtual sources only.",
+      "REQ-IMU-029 and M5/M6 remain unauthorized."
+    ]
+  },
+  "stale_tests_count": 51,
+  "stale_tasks_count": 17,
+  "stale_tasks": [
+    "M1-GUI-FILE-FLOW",
+    "M1-GUI-SELECTION-BOUNDS",
+    "M1-PERFORMANCE-BASELINE",
+    "M1-RECORDING-PLAYBACK",
+    "M1-RESIDUAL-FIXES",
+    "M1-REVIEW-FIXES",
+    "M1-SIGNAL-CORE",
+    "M1-TXT-DIAGNOSTIC",
+    "M2-ANALYSIS-WORKFLOW-018",
+    "M2-CALIBRATION-013",
+    "M2-CALIBRATION-FIT-013",
+    "M2-FREQUENCY-016",
+    "M2-SAMPLING-017",
+    "M2-SAMPLING-017-ANTI-ALIAS",
+    "M2-TEMPERATURE-COMP-013",
+    "M2-TEMPERATURE-SERIES-013",
+    "M2-TIME-DOMAIN-015"
+  ],
+  "ready_to_resume": false,
+  "revalidation_required": true,
+  "remote_query": "not requested",
+  "formal_acceptance": "UNKNOWN_NOT_INFERRED",
+  "notice": "Coordination records only; no authenticated approval, test execution, task lease or formal acceptance."
+}

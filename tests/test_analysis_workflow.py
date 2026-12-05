@@ -66,11 +66,15 @@ def test_cli_exports_calibrated_filtered_time_and_spectral_results(tmp_path, cap
     assert exported["waveforms"]["acceleration"]["raw"]["component"] == "raw"
     assert exported["waveforms"]["acceleration"]["analysis"]["component"] == "explicit_dynamic"
     assert len(exported["waveforms"]["acceleration"]["analysis"]["timestamps_s"]) < recording.acceleration.sample_count
-    assert exported["report_metadata"] == {
-        "software": {"name": "imu-analyzer", "version": "0.1.0"},
-        "report_schema_version": 1,
-        "analysis_contract_version": 1,
+    assert exported["report_metadata"]["software"] == {
+        "name": "imu-analyzer",
+        "version": "0.1.0",
     }
+    assert set(exported["report_metadata"]["build"]) == {
+        "package_version", "build_commit", "build_commit_basis", "source_revision", "source_tree_clean"
+    }
+    assert exported["report_metadata"]["report_schema_version"] == 1
+    assert exported["report_metadata"]["analysis_contract_version"] == 1
     assert exported["analysis_parameters"]["calibration"]["acceleration"]["bias"] == [0, 0, 0]
     assert exported["analysis_parameters"]["calibration"]["acceleration"]["transform"] == np.eye(3).tolist()
 

@@ -2,7 +2,11 @@
 from __future__ import annotations
 
 import json
+import os
+import re
+import subprocess
 from dataclasses import fields, is_dataclass
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import Any
 
@@ -13,14 +17,79 @@ from .models import SensorAxis
 
 REPORT_SCHEMA_VERSION = 1
 ANALYSIS_CONTRACT_VERSION = 1
+_COMMIT_PATTERN = re.compile(r"^[0-9a-f]{40,64}$")
+
+
+def _build_information() -> dict[str, Any]:
+    """Report a build commit only when it is explicitly supplied or source is clean."""
+    env_commit = os.environ.get("IMU_ANALYZER_BUILD_COMMIT") or os.environ.get("GITHUB_SHA")
+    if env_commit and not _COMMIT_PATTERN.fullmatch(env_commit):
+        env_commit = None
+    project_root = Path(__file__).resolve().parents[2]
+    source_commit: str | None = None
+    source_clean: bool | None = None
+    try:
+        source_commit = subprocess.run(
+            ["git", "-C", str(project_root), "rev-parse", "HEAD"],
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=1,
+        ).stdout.strip()
+        if not _COMMIT_PATTERN.fullmatch(source_commit):
+            source_commit = None
+        dirty = subprocess.run(
+            ["git", "-C", str(project_root), "status", "--porcelain", "--", "src/imu_analyzer"],
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=1,
+        ).stdout
+        source_clean = not dirty.strip()
+    except (OSError, subprocess.SubprocessError):
+        source_clean = None
+    build_commit = env_commit or (source_commit if source_clean else None)
+    try:
+        package_version = version("imu-analyzer")
+    except PackageNotFoundError:
+        package_version = "0.1.0"
+    return {
+        "package_version": package_version,
+        "build_commit": build_commit,
+        "build_commit_basis": (
+            "IMU_ANALYZER_BUILD_COMMIT/GITHUB_SHA"
+            if env_commit
+            else "clean source worktree"
+            if build_commit
+            else "unknown; source worktree is dirty or Git metadata unavailable"
+        ),
+        "source_revision": source_commit,
+        "source_tree_clean": source_clean,
+    }
 
 
 def report_metadata() -> dict[str, Any]:
     """Versions used to reproduce the interpretation and report structure."""
+    build = _build_information()
     return {
-        "software": {"name": "imu-analyzer", "version": "0.1.0"},
+        "software": {"name": "imu-analyzer", "version": build["package_version"]},
+        "build": build,
         "report_schema_version": REPORT_SCHEMA_VERSION,
         "analysis_contract_version": ANALYSIS_CONTRACT_VERSION,
+    }
+
+
+def recording_provenance_data(recording: Any) -> dict[str, Any]:
+    """Serialize an explicit source claim without asserting it was independently audited."""
+    return {
+        "kind": recording.source_kind,
+        "classification_basis": recording.source_classification_basis,
+        "source_id": recording.source,
+        "declaration": recording.source_declaration,
+        "verification_basis": recording.source_verification_basis,
+        "verification_status": (
+            "recorded_not_independently_audited" if recording.source_kind == "measured" else "not_applicable"
+        ),
     }
 
 

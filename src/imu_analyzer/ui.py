@@ -48,6 +48,7 @@ from .sampling import diagnose_sampling, resample_uniform
 from .serialization import (
     calibration_bundle_data,
     paths_refer_to_same_file,
+    recording_provenance_data,
     report_metadata,
     sensor_waveform,
     to_json_data,
@@ -825,9 +826,8 @@ class MainWindow(QMainWindow):
                     "events": event_rows,
                     "source": self.recording.source,
                     "source_fingerprint": recording_fingerprint(self.recording),
-                    "recording_kind": (
-                        "simulated" if self.recording.source.startswith("simulator:") else "unspecified"
-                    ),
+                    "recording_kind": self.recording.source_kind,
+                    "source_provenance": recording_provenance_data(self.recording),
                     "sensor": sensor_name,
                     "analysis_component": (
                         f"filtered_{analysis_component}" if filtered is not None else analysis_component
@@ -843,6 +843,7 @@ class MainWindow(QMainWindow):
 
             report: dict[str, object] = {
                 "source": self.recording.source,
+                "source_provenance": recording_provenance_data(self.recording),
                 "sensor": sensor_name,
                 "parameters": {
                     "requested_start_s": float(requested_start),

@@ -1,0 +1,25 @@
+{
+  "status": "NEEDS_REVALIDATION",
+  "exit_code": 1,
+  "revision": 36,
+  "current_head": "b760d2a6d0ceda881ab31d65d44cfd035efd9fe3",
+  "current_branch": "feat/m4-provider-core",
+  "stale_test_count": 59,
+  "stale_task_count": 17,
+  "ready_to_resume": false,
+  "revalidation_required": true,
+  "checkpoint": {
+    "current_task": "M4-PROVIDER-CORE",
+    "next_action": "Implement the shared independent-clock batch model and fake/virtual IIO provider slice; preserve revision-35 historical evidence and NEEDS_REVALIDATION blockers. Continue TCP, capture, recovery, buffer, provenance and GUI slices only within M4 software authorization.",
+    "blockers": [
+      "MAEF 0.2.1 recovery still NEEDS_REVALIDATION: 59 stale tests and 17 stale tasks from retained historical evidence (Issue #64 remains open); no history deletion or state-machine bypass.",
+      "Real hardware connection, hardware configuration writes and actual data capture require separate authorization; validate only with fake/virtual IIO/TCP loopback.",
+      "M5/M6 and REQ-IMU-029 low-power/wakeup scope are not authorized."
+    ]
+  },
+  "warnings": [
+    "PR state was not queried; local remote-tracking refs are a cached snapshot.",
+    "Branches and worktrees on other devices cannot be discovered from this repository.",
+    "Formal acceptance is project-specific and is not inferred from commits, tests, sync, or ledger status."
+  ]
+}
