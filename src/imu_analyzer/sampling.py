@@ -80,6 +80,7 @@ def resample_uniform(
     source_rate = diagnostics.nominal_rate_hz
     times = sensor.timestamps_s
     channels = [np.asarray(getattr(sensor, name)) for name in ("x", "y", "z")]
+    filtered_times = times
     downsample = rate_hz < source_rate * (1 - 1e-9)
     cutoff: float | None = None
     if downsample:
@@ -99,7 +100,6 @@ def resample_uniform(
         ]
         padded = [np.pad(values, (half, half), mode="edge") for values in channels]
         channels = [np.convolve(values, taps, mode="valid") for values in padded]
-        filtered_times = times
 
     count = int(np.floor((times[-1] - times[0]) * rate_hz + 1e-9)) + 1
     grid = times[0] + np.arange(count, dtype=np.float64) / rate_hz

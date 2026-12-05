@@ -39,6 +39,18 @@ def test_resampling_uses_uniform_grid_and_preserves_raw_samples():
     assert result.cutoff_hz == pytest.approx(22.5)
 
 
+@pytest.mark.parametrize("rate", [100, 200])
+def test_resampling_at_or_above_source_rate_uses_interpolation(rate):
+    times = np.arange(8, dtype=float) / 100
+    source = sensor_axis(times, 3 * times + 2)
+
+    result = resample_uniform(source, rate)
+
+    np.testing.assert_allclose(result.sensor.x, 3 * result.sensor.timestamps_s + 2)
+    assert not result.anti_alias_applied
+    assert result.cutoff_hz is None
+
+
 def test_downsampling_suppresses_alias_energy_and_retains_dc():
     rate = 2000
     times = np.arange(rate) / rate
