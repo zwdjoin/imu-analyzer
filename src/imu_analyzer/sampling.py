@@ -80,21 +80,30 @@ def resample_uniform(
     source_rate = diagnostics.nominal_rate_hz
     times = sensor.timestamps_s
     channels = [np.asarray(getattr(sensor, name)) for name in ("x", "y", "z")]
+    filtered_times = times
     downsample = rate_hz < source_rate * (1 - 1e-9)
     cutoff: float | None = None
     if downsample:
         cutoff = rate_hz * 0.45
+        # Interpolate the entire source onto a truly uniform median-rate grid
+        # before applying an index-domain FIR. Filtering irregular samples by
+        # index would apply a time-varying cutoff and alias unevenly.
         half = anti_alias_taps // 2
         offsets = np.arange(-half, half + 1, dtype=np.float64)
         window = np.hamming(anti_alias_taps)
         taps = 2 * cutoff / source_rate * np.sinc(2 * cutoff / source_rate * offsets) * window
         taps /= taps.sum()
+        regular_count = int(np.floor((times[-1] - times[0]) * source_rate + 1e-9)) + 1
+        regular_grid = times[0] + np.arange(regular_count, dtype=np.float64) / source_rate
+        channels = [np.interp(regular_grid, times, values) for values in channels]
         padded = [np.pad(values, (half, half), mode="edge") for values in channels]
         channels = [np.convolve(values, taps, mode="valid") for values in padded]
+        filtered_times = regular_grid
 
-    count = int(np.floor((times[-1] - times[0]) * rate_hz + 1e-9)) + 1
+    output_end = float(filtered_times[-1])
+    count = int(np.floor((output_end - times[0]) * rate_hz + 1e-9)) + 1
     grid = times[0] + np.arange(count, dtype=np.float64) / rate_hz
-    sampled = [np.interp(grid, times, values) for values in channels]
+    sampled = [np.interp(grid, filtered_times, values) for values in channels]
     output = SensorAxis(grid, *sampled, sensor.unit)
     return UniformResampling(
         sensor=output,

@@ -39,6 +39,18 @@ def test_resampling_uses_uniform_grid_and_preserves_raw_samples():
     assert result.cutoff_hz == pytest.approx(22.5)
 
 
+@pytest.mark.parametrize("rate", [100, 200])
+def test_resampling_at_or_above_source_rate_uses_interpolation(rate):
+    times = np.arange(8, dtype=float) / 100
+    source = sensor_axis(times, 3 * times + 2)
+
+    result = resample_uniform(source, rate)
+
+    np.testing.assert_allclose(result.sensor.x, 3 * result.sensor.timestamps_s + 2)
+    assert not result.anti_alias_applied
+    assert result.cutoff_hz is None
+
+
 def test_downsampling_suppresses_alias_energy_and_retains_dc():
     rate = 2000
     times = np.arange(rate) / rate
@@ -53,6 +65,37 @@ def test_downsampling_suppresses_alias_energy_and_retains_dc():
     assert result.sensor.sample_count == 100
     assert np.mean(result.sensor.x) == pytest.approx(2.0, abs=.01)
     assert rms_error < .09
+
+
+def test_irregular_sampling_is_regularized_before_anti_alias_filtering():
+    rate = 2000
+    regular_times = np.arange(rate) / rate
+    jitter = 0.00008 * np.sin(2 * np.pi * 7 * regular_times)
+    times = regular_times + jitter
+    times[0] = 0.0
+    source = sensor_axis(times, 1.0 + np.sin(2 * np.pi * 20 * times) + np.sin(2 * np.pi * 400 * times))
+
+    result = resample_uniform(source, 100, anti_alias_taps=101)
+    expected = 1.0 + np.sin(2 * np.pi * 20 * result.sensor.timestamps_s)
+    interior = slice(10, -10)
+
+    assert np.sqrt(np.mean((result.sensor.x[interior] - expected[interior]) ** 2)) < .035
+
+
+def test_irregular_clock_cumulative_drift_is_filtered_on_regular_grid():
+    intervals = np.tile([.0004, .0016], 1000)
+    times = np.concatenate(([0.0], np.cumsum(intervals)))
+    source = sensor_axis(
+        times,
+        1.0 + np.sin(2 * np.pi * 20 * times) + np.sin(2 * np.pi * 400 * times),
+    )
+
+    result = resample_uniform(source, 100, anti_alias_taps=101)
+    expected = 1.0 + np.sin(2 * np.pi * 20 * result.sensor.timestamps_s)
+    interior = slice(10, -10)
+
+    assert not diagnose_sampling(source).is_uniform
+    assert np.sqrt(np.mean((result.sensor.x[interior] - expected[interior]) ** 2)) < .05
 
 
 def test_resampling_rejects_large_gaps_and_invalid_parameters():
