@@ -232,9 +232,9 @@
 - 验收标准：用已知正弦/多频信号核对频率与幅值；频率上限不超过采样可支持范围；展示参数和频率分辨率。
 - 批准依据：用户 2026-12-05 当前 IMU 分析软件会话明确确认 M2 全阶段自动持续研发，批准本需求的既有 M2 范围。
 - 实施授权：用户 2026-12-05 独立授权 M2 自动持续研发，普通功能 PR 满足质量门禁后可自动合并；授权边界见 `HANDOVER.md`。
-- 实现证据：功能分支 `feat/m2-frequency-analysis` 提交 `d9119649b73ed69e831fbeba688fb72201ff4f40` 的 `src/imu_analyzer/spectral.py` 实现一侧幅值归一化 FFT、Welch PSD、PSD scaling STFT、候选频带能量、三轴相关及相干度；拒绝未显式重采样的非均匀时间轴，并返回 Nyquist、FFT/分段频率分辨率及分析参数。公式和限制见 `docs/SIGNAL_ANALYSIS.md`。
+- 实现证据：功能分支 `feat/m2-frequency-analysis` 提交 `dc44a5c482b9acbec3f0409ae001f49854b965bb` 的 `src/imu_analyzer/spectral.py` 实现一侧幅值归一化 FFT、Welch PSD、PSD scaling STFT、候选频带能量、三轴相关及相干度；拒绝未显式重采样的非均匀时间轴，并返回 Nyquist、FFT/分段频率分辨率及分析参数。PSD 总功率/频带能量按完整单边频谱 bin 宽积分；不足两个 Welch 分段时 coherence 明确未定义。公式和限制见 `docs/SIGNAL_ANALYSIS.md`。
 - 集成证据：无；PR 尚未创建。
-- 测试证据：`tests/test_spectral.py` 9 项合成参考测试通过；全量 61 项通过，Ruff 与 `git diff --check` 通过，见 `quality/evidence/m2-frequency-local-d911964.md`；CI/独立评审待完成。
+- 测试证据：`tests/test_spectral.py` 11 项合成参考测试通过；全量 63 项通过，Ruff 与 `git diff --check` 通过，见 `quality/evidence/m2-frequency-local-dc44a5c.md`。新增 Nyquist-only 全功率和短记录 coherence 未定义回归；CI/最终 head 独立复审待完成。
 - 验收证据：无正式需求级验收。
 - 状态依据：频谱算法层已实现并通过本地参考测试；PR 集成、CLI/GUI 工作流及正式需求级验收仍待完成，故为 IMPLEMENTED 而非 VERIFIED。
 
