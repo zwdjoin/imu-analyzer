@@ -41,6 +41,8 @@ def _add_event_capture_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--event-max-samples", type=int, default=1_000_000)
     parser.add_argument("--event-max-bytes", type=int, default=64 * 1024 * 1024)
     parser.add_argument("--event-release-ratio", type=float, default=0.5)
+    parser.add_argument("--source-declaration", help="operator's source statement; does not by itself classify data as measured")
+    parser.add_argument("--source-verification-basis", help="recorded basis for checking the declared source")
 
 
 def _make_event_recorder(args, *, metadata=()):
@@ -292,6 +294,8 @@ def run(arguments: Sequence[str] | None = None) -> int:
                     max_batches=args.max_batches,
                     stop_event=stop_event,
                     event_recorder=event_recorder,
+                    source_declaration=args.source_declaration,
+                    source_verification_basis=args.source_verification_basis,
                 )
             except CaptureInterruptedError as exc:
                 print(f"imu-analyzer: {exc}", file=sys.stderr)
@@ -390,6 +394,8 @@ def run(arguments: Sequence[str] | None = None) -> int:
                     max_batches=args.max_batches, stop_event=stop_event,
                     event_recorder=event_recorder,
                     metadata=_iio_layout_metadata(layout),
+                    source_declaration=args.source_declaration,
+                    source_verification_basis=args.source_verification_basis,
                 )
             finally:
                 if previous_sigint is not None:

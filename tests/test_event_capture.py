@@ -176,13 +176,23 @@ def test_capture_stream_writes_triggered_event_using_existing_csv_and_metadata(t
         max_batches=4,
         event_recorder=recorder,
         receiver_clock=lambda: next(clock_values),
+        source_declaration="synthetic fixture declared by test",
+        source_verification_basis="test fixture generator and seed",
     )
     assert result.batch_count == 4
     assert len(recorder.saved) == 1
     recording = load_csv(recorder.saved[0])
     metadata = dict(recording.metadata)
     event = json.loads(metadata["event_capture"])
+    provenance = json.loads(metadata["report_metadata"])
+    continuous = load_csv(tmp_path / "continuous.csv")
+    continuous_metadata = json.loads(dict(continuous.metadata)["report_metadata"])
     assert recording.source_kind == "simulated"
+    assert recording.source_declaration == "synthetic fixture declared by test"
+    assert recording.source_verification_basis == "test fixture generator and seed"
+    assert provenance["software"]["name"] == "imu-analyzer"
+    assert provenance["build"]["package_version"]
+    assert continuous_metadata["build"] == provenance["build"]
     assert recording.acceleration.sample_count == 6
     assert event["event_id"] == "threshold-00001"
     assert event["trigger_sensor"] == "acceleration"
@@ -191,6 +201,39 @@ def test_capture_stream_writes_triggered_event_using_existing_csv_and_metadata(t
     assert event["batch_sequences"] == [0, 1, 2]
     assert event["window_basis"] == "receiver_monotonic_batch_arrival"
     assert not event["post_window_truncated"]
+
+
+def test_iio_cli_accepts_source_provenance_without_claiming_measured(tmp_path):
+    from imu_analyzer.cli import run
+
+    layout = {
+        "frame_size": 24,
+        "channels": [
+            {"role": "timestamp_ns", "byte_offset": 0, "struct_format": "<q"},
+            {"role": "acc_x", "byte_offset": 8, "struct_format": "<h", "scale": 0.001, "unit": "g"},
+            {"role": "acc_y", "byte_offset": 10, "struct_format": "<h", "scale": 0.001, "unit": "g"},
+            {"role": "acc_z", "byte_offset": 12, "struct_format": "<h", "scale": 0.001, "unit": "g"},
+            {"role": "gyro_x", "byte_offset": 14, "struct_format": "<h", "scale": 0.01, "unit": "deg/s"},
+            {"role": "gyro_y", "byte_offset": 16, "struct_format": "<h", "scale": 0.01, "unit": "deg/s"},
+            {"role": "gyro_z", "byte_offset": 18, "struct_format": "<h", "scale": 0.01, "unit": "deg/s"},
+            {"role": "temperature_c", "byte_offset": 20, "struct_format": "<f", "unit": "degC"},
+        ],
+    }
+    layout_path = tmp_path / "layout.json"
+    layout_path.write_text(json.dumps(layout), encoding="utf-8")
+    scan_path = tmp_path / "scan.bin"
+    scan_path.write_bytes(struct.pack("<qhhhhhhf", 1_000_000_000, 10, 20, 30, 4, 5, 6, 22.0))
+    output = tmp_path / "capture.csv"
+    assert run([
+        "capture-iio", str(scan_path), str(layout_path), str(output), "--max-batches", "1",
+        "--source-declaration", "operator says this is a bench device",
+        "--source-verification-basis", "asset label checked before capture",
+    ]) == 0
+    recording = load_csv(output)
+    assert recording.source_kind == "unspecified"
+    assert recording.source_declaration == "operator says this is a bench device"
+    assert recording.source_verification_basis == "asset label checked before capture"
+    assert "report_metadata" in dict(recording.metadata)
 
 
 def test_capture_stream_samples_receiver_time_before_incremental_disk_write(tmp_path, monkeypatch):
