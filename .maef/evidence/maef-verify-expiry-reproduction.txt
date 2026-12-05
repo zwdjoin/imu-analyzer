@@ -1,0 +1,17 @@
+Reproduction environment
+- MAEF source: zwdjoin/maef main commit 878b50508e4057c94fd759988dff6cb2ab64e2e0
+- Framework package/CLI: 0.1.0, installed editable from that source in isolated venv
+- Fresh scratch project: /tmp/maef-verify-expiry-repro
+
+Reproduction sequence
+1. maef project init --path ... --name expiry-repro
+2. task create EXP-1; transition CREATED -> READY
+3. task lease --ttl 1; received fencing_token 1
+4. task start --token 1
+5. task verify --token 1; task is VERIFYING revision 4
+6. Wait 2 seconds (lease expired)
+7. task finish --token 1 --evidence quality/evidence.txt => MAEF 错误: 无效或已过期的 fencing token
+8. task recover --reason expired => MAEF 错误: 只有 LEASED / RUNNING 状态可恢复
+9. task transition --to READY --expected-revision 4 => MAEF 错误: 非法状态转换: VERIFYING -> READY
+
+Observed state remains VERIFYING at revision 4. This is a lifecycle recovery gap, not a product defect. No MAEF source files were changed. A practical recovery/resume path (or safe explicit terminal/requeue operation with fencing semantics) would avoid stranded work while preserving stale-worker safety.

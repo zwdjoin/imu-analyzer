@@ -1,0 +1,15 @@
+Commit under verification: 3c18d66903d9e5ffbe90d2e168b7209dd5b589b4
+
+Targeted regression command:
+.venv/bin/pytest -q tests/test_data_core.py -k 'simulator_rejects_duration or cli_reports_short_simulation or main_window_plots_source_timestamps'
+Observed: 3 passed, 16 deselected in 0.94s (exit 0).
+
+Full suite command:
+.venv/bin/pytest -q
+Observed: 19 passed in 1.04s (exit 0).
+
+Lint command:
+.venv/bin/ruff check src tests
+Observed: All checks passed! (exit 0).
+
+No prior PR CI was rerun. CI for this new PR head is pending.
