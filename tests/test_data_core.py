@@ -101,12 +101,29 @@ def test_csv_reports_invalid_inputs(tmp_path, header, rows, message):
         load_csv(path)
 
 
-def test_csv_reports_unsupported_text_layout_for_txt_path(tmp_path):
+def test_csv_reports_unsupported_text_layout_for_txt_path(tmp_path, capsys):
     path = tmp_path / "sensor-export.txt"
     path.write_text("time x y z\n0 1 2 3\n", encoding="utf-8")
 
-    with pytest.raises(CsvFormatError, match="missing required columns"):
+    with pytest.raises(CsvFormatError, match=r"unsupported \.txt format.*no TXT layout is defined"):
         load_csv(path)
+
+    csv_named_txt = tmp_path / "recording.TXT"
+    csv_named_txt.write_text(
+        "acc_time_s,acc_x,acc_y,acc_z,gyro_time_s,gyro_x,gyro_y,gyro_z\n"
+        "0,1,2,3,0,4,5,6\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(CsvFormatError, match=r"unsupported \.txt format"):
+        load_csv(csv_named_txt)
+
+    from imu_analyzer.cli import run
+
+    status = run(["analyze", str(path)])
+    captured = capsys.readouterr()
+    assert status == 2
+    assert "only the documented CSV schema is supported" in captured.err
+    assert "Traceback" not in captured.err
 
 
 def test_csv_rejects_duplicate_header_and_bad_metadata_sidecar(tmp_path):

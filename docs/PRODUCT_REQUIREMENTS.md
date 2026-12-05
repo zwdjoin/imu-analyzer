@@ -64,9 +64,9 @@
 - 实施授权：M1 自动研发授权。
 - 实现证据：`load_csv` 校验规范表头并对缺失必需列、非法字段等抛出 `CsvFormatError`。
 - 集成证据：PR #1 导入流程；当前实现位于 main。
-- 测试证据：`test_csv_reports_invalid_inputs` 覆盖缺少必需字段和格式错误；未找到专门以 `.txt` 文件路径为输入的回归用例。
-- 验收证据：不提升为 VERIFIED：独立 TXT 文件扩展名处理及用户可见拒绝文案未被单独核对；现有 Linux 阶段确认不补足该专项证据。
-- 状态依据：存在通用 schema 拒绝实现，但专项 TXT 路径/提示证据缺失，故停在 IMPLEMENTED。
+- 测试证据：`test_csv_reports_invalid_inputs` 覆盖缺少 CSV 必需字段；`test_csv_reports_unsupported_text_layout_for_txt_path` 覆盖 `.txt`、大小写扩展名和 CLI 用户可见诊断。PR #20 本地测试、双版本 CI 及集成证据待更新。
+- 验收证据：实现明确拒绝未定义 TXT schema 并说明只支持文档化 CSV schema；尚无独立正式需求级验收。
+- 状态依据：有明确扩展名处理及专项回归，状态仍为 IMPLEMENTED，等待质量门禁和需求级验收记录。
 
 ## REQ-IMU-005 可重复模拟 M1 信号场景
 
@@ -190,9 +190,9 @@
 - 验收标准：用可复现的标定样本/方法报告坐标、偏置和静态/动态分量误差；真实量程未知时显式标未知。
 - 批准依据：用户 2026-12-05 当前 IMU 分析软件会话明确确认 M2 全阶段自动持续研发，批准本需求的既有 M2 范围。
 - 实施授权：用户 2026-12-05 独立授权 M2 自动持续研发，普通功能 PR 满足质量门禁后可自动合并；授权边界见 `HANDOVER.md`。
-- 实现证据：PR #12 的 `src/imu_analyzer/calibration.py` 支持显式三轴偏置、可逆坐标变换及调用方提供的静态参考扣除；PR #17 支持从明确 JSON 加载标定并在 GUI/CLI 特征分析中应用，保留原始输入值。PR #18 新增 `fit_calibration` 与 `imu-analyzer fit-calibration`，可从至少四组非共面已知姿态向量拟合零偏与 3×3 变换，并输出可加载标定包及姿态残差、RMS、最大误差和条件数。当前温度补偿切片允许用户另提供每个静态姿态温度及参考温度以拟合线性输入偏置温度系数；CLI `--temperature-c` 与 GUI **Sensor °C** 显式指定整段记录温度。缺失温度时拒绝使用温度模型，不自动估温。当前 PR #19 实施该热偏置切片，尚待 CI、评审及集成。
-- 集成证据：基础显式校准 PR #12，merge `c31b67eaeccca5c8d85d9a7af58e37bfaa6e21eb`；拟合 CLI/单位约束/诊断完整性已集成于 PR #18，merge `c7a1d567c001d05f2931d2236386824cd7b1b5ac`，最终 head `e8c521288149eac6517890cf5bb133529bb7037f` 的 CI run `47495921091` 双版本成功并获独立评审。温度偏置扩展随当前 PR #19 待集成。
-- 测试证据：`tests/test_calibration.py` 覆盖多姿态拟合恢复已知偏置/矩阵、残差及不可辨识姿态拒绝；`tests/test_calibration_fit_cli.py` 覆盖 CLI 生成可加载 bundle、应用结果复算、单位不匹配拒绝、诊断与标定条目一致性及输出覆盖保护。PR #18 本地证据见 `quality/evidence/m2-calibration-fit-local.md`（针对性 21 项、全量 87 项通过）；最终 PR head 的双版本 CI 与评审见 `quality/evidence/m2-pr18-integration-e8c5212.md`。当前温度补偿回归及 PR #19 双版本 CI、独立评审待完成；本地结果见 `quality/evidence/m2-temperature-compensation-local.md`。
+- 实现证据：PR #12 的 `src/imu_analyzer/calibration.py` 支持显式三轴偏置、可逆坐标变换及调用方提供的静态参考扣除；PR #17 支持从明确 JSON 加载标定并在 GUI/CLI 特征分析中应用，保留原始输入值。PR #18 新增 `fit_calibration` 与 `imu-analyzer fit-calibration`，可从至少四组非共面已知姿态向量拟合零偏与 3×3 变换，并输出可加载标定包及姿态残差、RMS、最大误差和条件数。当前温度补偿切片允许用户另提供每个静态姿态温度及参考温度以拟合线性输入偏置温度系数；CLI `--temperature-c` 与 GUI **Sensor °C** 显式指定整段记录温度。缺失温度时拒绝使用温度模型，不自动估温。PR #19 已实现显式温度偏置拟合及 CLI/GUI 记录温度应用；集成 evidence 见下文。
+- 集成证据：基础显式校准 PR #12，merge `c31b67eaeccca5c8d85d9a7af58e37bfaa6e21eb`；拟合 CLI/单位约束/诊断完整性已集成于 PR #18，merge `c7a1d567c001d05f2931d2236386824cd7b1b5ac`，最终 head `e8c521288149eac6517890cf5bb133529bb7037f` 的 CI run `47495921091` 双版本成功并获独立评审。显式温度偏置扩展已随 PR #19 集成，merge `975786f3a88b8609c84447239f75aca83579d9a0`；最终 head `02466bb95d6a21765e9a6497ee126874b3030fbf` 的 CI run `47497134144` 双版本通过并获独立评审，见 `quality/evidence/m2-pr19-integration-02466bb.md`.
+- 测试证据：`tests/test_calibration.py` 覆盖多姿态拟合恢复已知偏置/矩阵、残差及不可辨识姿态拒绝；`tests/test_calibration_fit_cli.py` 覆盖 CLI 生成可加载 bundle、应用结果复算、单位不匹配拒绝、诊断与标定条目一致性及输出覆盖保护。PR #18 本地证据见 `quality/evidence/m2-calibration-fit-local.md`（针对性 21 项、全量 87 项通过）；最终 PR head 的双版本 CI 与评审见 `quality/evidence/m2-pr18-integration-e8c5212.md`。当前温度回归见 `tests/test_calibration.py`、`tests/test_calibration_fit_cli.py` 与 `tests/test_analysis_workflow.py`；本地与集成验证见 `quality/evidence/m2-temperature-compensation-local.md`、`quality/evidence/m2-pr19-integration-02466bb.md`。
 - 验收证据：无正式需求级验收；拟合与温度漂移误差目前仅由合成已知参考数据可复现验证；尚无真实标定数据集、实测温度漂移误差报告或正式需求级验收。温度补偿模型为记录级显式温度参数，不含设备温度采集。
 - 状态依据：显式校准、静态分离、多姿态仿射拟合及误差记录均有实现，需求为 IMPLEMENTED；温度系数拟合仍仅使用合成多温度姿态样本，且没有实测标定集、真实设备温度轨迹或正式需求验收，故继续为 IMPLEMENTED。
 

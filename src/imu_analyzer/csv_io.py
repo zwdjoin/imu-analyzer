@@ -73,6 +73,11 @@ def _sensor_axis(times: list[float], channels: list[list[float]], unit: str, nam
 def load_csv(source: str | Path) -> ImuRecording:
     """Load rows with independent ACC/GYRO clocks and explicit units."""
     path = Path(source)
+    if path.suffix.lower() == ".txt":
+        raise CsvFormatError(
+            "unsupported .txt format: only the documented CSV schema is supported; "
+            "no TXT layout is defined"
+        )
     try:
         stream = path.open("r", encoding="utf-8-sig", newline="")
     except OSError as exc:
