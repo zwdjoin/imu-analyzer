@@ -1,0 +1,27 @@
+{
+  "status": "NEEDS_REVALIDATION",
+  "exit_code": 1,
+  "revision": 53,
+  "current_head": "5fa6a83b8261a76df93ddaacc4a3713c3f52afaf",
+  "ready_to_resume": false,
+  "stale_test_count": 102,
+  "stale_task_count": 22,
+  "m1_m2_stale_test_count": 51,
+  "m3_m4_stale_test_count": 51,
+  "pr33": {
+    "number": 33,
+    "state": "OPEN",
+    "url": "https://github.com/zwdjoin/imu-analyzer/pull/33",
+    "headRefOid": "826c508e1fad3bad33b546ee232f9422722cf8ee",
+    "ci_evidence": {
+      "head_commit": "826c508e1fad3bad33b546ee232f9422722cf8ee",
+      "status": "REPORTED",
+      "check_count": 2
+    }
+  },
+  "formal_acceptance": {
+    "status": "UNKNOWN_NOT_INFERRED",
+    "references": []
+  },
+  "notice": "Coordination records only; no authenticated approval, test execution, task lease or formal acceptance."
+}
