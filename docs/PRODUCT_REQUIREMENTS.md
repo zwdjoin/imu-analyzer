@@ -63,10 +63,10 @@
 - 批准依据：M1 导入验收基线；2026-12-05 用户确认 M1 Linux 阶段已验收。
 - 实施授权：M1 自动研发授权。
 - 实现证据：`load_csv` 校验规范表头并对缺失必需列、非法字段等抛出 `CsvFormatError`。
-- 集成证据：PR #1 导入流程；当前实现位于 main。
-- 测试证据：`test_csv_reports_invalid_inputs` 覆盖缺少 CSV 必需字段；`test_csv_reports_unsupported_text_layout_for_txt_path` 覆盖 `.txt`、大小写扩展名和 CLI 用户可见诊断。PR #20 本地测试、双版本 CI 及集成证据待更新。
+- 集成证据：PR #1 导入流程；PR #20 `ffa8146f20e165fca1f763df762b034ba9680fdc` 增加明确拒绝 `.txt`/`.TXT`。
+- 测试证据：`test_csv_reports_invalid_inputs` 覆盖缺少 CSV 必需字段；`test_csv_reports_unsupported_text_layout_for_txt_path` 覆盖 `.txt`、大小写扩展名和 CLI 用户可见诊断。本地 21 项针对性与 89 项全量测试通过；PR #20 merge `ffa8146f20e165fca1f763df762b034ba9680fdc`，最终 head `09ba2e5d589329c23128ff7898e5b5bbc21ed19a` 的 CI run `47497508889` 双版本通过并获独立评审，证据见 `quality/evidence/m1-txt-diagnostic-local.md`。
 - 验收证据：实现明确拒绝未定义 TXT schema 并说明只支持文档化 CSV schema；尚无独立正式需求级验收。
-- 状态依据：有明确扩展名处理及专项回归，状态仍为 IMPLEMENTED，等待质量门禁和需求级验收记录。
+- 状态依据：明确扩展名处理、专项回归、CI 和独立评审均已完成；状态仍为 IMPLEMENTED，尚无独立正式需求级验收。
 
 ## REQ-IMU-005 可重复模拟 M1 信号场景
 
@@ -174,11 +174,11 @@
 - 验收标准：先确认统计口径、目标硬件和可接受门槛，再分别记录导入、交互、内存及取消结果；不得把单次测量编造成目标。
 - 批准依据：尚无；当前为建议验证任务，不是已批准性能门槛。
 - 实施授权：允许按 M1 遗留事项授权完成范围内测量及不扩大范围的缺陷修复；额外性能目标或优化扩展仍需批准。
-- 实现证据：历史记录有一组 60 秒性能测量；交互响应和内存没有数据。
-- 集成证据：无独立性能任务/PR。
-- 测试证据：旧 `docs/MVP_ACCEPTANCE.md` 记录导出 0.72s、导入/全分辨率统计 1.37s；不含交互与内存。
+- 实现证据：历史测量见 `docs/MVP_ACCEPTANCE.md`；本次新增 Linux offscreen 导入、统计、GUI初始化、选区响应及 RSS 单次观测，结果见 `quality/evidence/m1-performance-baseline.md`。
+- 集成证据：PR #21 性能基线测量及复现脚本，待合并；PR #20 更新 TXT 诊断。
+- 测试证据：本次 Linux Cloud 单次观测：CSV 导入 1.258s、完整 ACC 统计 0.0014s、GUI 建图 0.199s；10 次 10 秒选区更新 median 0.058s、p95 0.106s、max 0.143s；进程峰值 RSS 229,232,640 bytes。历史导出 0.72s 与本次条件不同，不作直接性能比较。
 - 验收证据：无统一门槛或需求级性能验收。
-- 状态依据：仅部分历史实验结果，门槛与批准缺失，保持 PROPOSED。
+- 状态依据：已有复现实验观测，但仅单一云端 offscreen 环境，未测取消或目标桌面，也无批准门槛；继续保持 PROPOSED。
 
 ## M2：专业信号分析（已批准并获实施授权）
 
