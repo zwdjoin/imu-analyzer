@@ -205,3 +205,14 @@ def test_sysfs_provider_rejects_nonpositive_poll_interval(tmp_path):
     layout = _layout(tmp_path)
     with pytest.raises(ValueError, match="poll interval"):
         SysfsPollingProvider(layout, poll_interval_s=0)
+
+
+@pytest.mark.parametrize("value", ["nan", "inf", "-inf"])
+def test_sysfs_provider_rejects_nonfinite_observed_setting(tmp_path, value):
+    layout = _layout(tmp_path)
+    setting_path = layout.observed_settings[0].path
+    setting_path.write_text(value, encoding="ascii")
+    provider = SysfsPollingProvider(layout)
+
+    with pytest.raises(ValueError, match="non-finite sysfs setting"):
+        provider.start(CaptureConfiguration())

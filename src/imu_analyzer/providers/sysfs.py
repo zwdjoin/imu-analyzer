@@ -269,12 +269,13 @@ class SysfsPollingProvider:
                     raise ValueError(f"empty sysfs setting {observed.path}")
                 try:
                     value: str | float | int = float(value_text)
+                except ValueError:
+                    value = value_text
+                else:
                     if not math.isfinite(value):
                         raise ValueError(f"non-finite sysfs setting {observed.path}")
                     if value.is_integer():
                         value = int(value)
-                except ValueError:
-                    value = value_text
                 previous = settings.get(observed.name)
                 if previous is not None:
                     settings[observed.name] = ConfigurationSetting(

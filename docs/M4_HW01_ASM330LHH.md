@@ -30,7 +30,7 @@
 - 来源分类固定为 `unspecified`。读取 sysfs 路径本身不能证明实际芯片、设备身份或样本来源，操作者声明也不提升来源可信级别。
 - 对没有传感器时钟/序号的 raw polling，不计算硬件采样丢失和重复；主机轮询周期也不是传感器 ODR。
 
-针对本切片运行 `.venv/bin/pytest -q tests/test_sysfs_provider.py tests/test_providers.py tests/test_streaming.py`：**29 passed**。覆盖显式映射、raw/换算值、观测配置与 requested/effective、主机时间/耗时、读取失败不造样本、来源保持 unspecified 及 CSV/sidecar/capture-log 输出。该结果只验证软件夹具，不是硬件证据。未重跑无关全量回归。
+针对本切片运行 `.venv/bin/pytest -q tests/test_sysfs_provider.py tests/test_providers.py tests/test_streaming.py`：首轮 **29 passed**；独立评审发现 `NaN`/`inf` sysfs 配置值会退化为字符串，已修复并新增三种非有限值负例。修复后为 **32 passed**，Ruff 通过，需求校验 VALID/exit 0。两轮均覆盖显式映射、raw/换算值、观测配置与 requested/effective、主机时间/耗时、读取失败不造样本、来源保持 unspecified 及 CSV/sidecar/capture-log 输出。该结果只验证软件夹具，不是硬件证据。未重跑无关全量回归；修复后证据见 `quality/evidence/m4-hw01-sysfs-review-fix.md`。
 
 本轮 MAEF 0.2.3 `requirement check --registry docs/PRODUCT_REQUIREMENTS.md`：**VALID，进程退出码 0**。官方 `progress recover --project . --summary` 仍为 revision 61 **NEEDS_REVALIDATION，退出码 1**；保留该框架状态及历史记录，没有删测试、改源码或绕过恢复状态机。完整原因依赖 `.maef/progress.json` 和 MAEF Issue #74 既有证据，简述见 `HANDOVER.md`。
 
