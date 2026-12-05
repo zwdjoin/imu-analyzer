@@ -45,6 +45,7 @@ from .serialization import (
 )
 from .simulator import Scenario, simulate_recording
 from .spectral import AxisSTFT, calculate_spectral_analysis, parse_frequency_bands
+from .temperature import TemperatureSeries, load_temperature_csv
 
 
 class MainWindow(QMainWindow):
@@ -107,6 +108,9 @@ class MainWindow(QMainWindow):
         self.calibration_button = QPushButton("Load calibration JSON")
         self.calibration_label = QLabel("No calibration")
         self.calibration_bundle = None
+        self.temperature_button = QPushButton("Load temperature CSV")
+        self.temperature_label = QLabel("No temperature series")
+        self.temperature_series: TemperatureSeries | None = None
         self.play_button = QPushButton("Play")
         self.play_button.setEnabled(False)
         self.pause_button = QPushButton("Pause")
@@ -134,6 +138,8 @@ class MainWindow(QMainWindow):
         analysis_controls.addWidget(self.segment_length)
         analysis_controls.addWidget(self.calibration_button)
         analysis_controls.addWidget(self.calibration_label)
+        analysis_controls.addWidget(self.temperature_button)
+        analysis_controls.addWidget(self.temperature_label)
         analysis_controls.addWidget(self.analyze_button)
         analysis_controls.addWidget(self.export_report_button)
         layout.addLayout(analysis_controls)
@@ -243,6 +249,7 @@ class MainWindow(QMainWindow):
         self.analyze_button.clicked.connect(self._analyze_selection)
         self.export_report_button.clicked.connect(self._export_report_dialog)
         self.calibration_button.clicked.connect(self._load_calibration_dialog)
+        self.temperature_button.clicked.connect(self._load_temperature_dialog)
         self.filter_selector.currentIndexChanged.connect(self._invalidate_analysis)
         self.window_selector.currentIndexChanged.connect(self._invalidate_analysis)
         self.segment_length.valueChanged.connect(self._invalidate_analysis)
@@ -463,20 +470,39 @@ class MainWindow(QMainWindow):
             temperature_text = self.temperature_input.text().strip()
             temperature_c = float(temperature_text) if temperature_text else None
             bundle = self.calibration_bundle
+            temperature_series = self.temperature_series
+            if temperature_c is not None and temperature_series is not None:
+                raise ValueError("use either Sensor °C or the loaded temperature series, not both")
             if bundle is not None:
                 sensor_calibration = (
                     bundle.acceleration if sensor_name == "acceleration" else bundle.angular_velocity
                 )
+                if temperature_series is not None and (
+                    sensor_calibration is None or sensor_calibration.temperature_coefficient is None
+                ):
+                    raise ValueError(
+                        "the selected sensor calibration has no temperature compensation model"
+                    )
                 if sensor_calibration is not None:
                     analysis_sensor = calibrate_sensor(
-                        analysis_sensor, sensor_calibration, temperature_c=temperature_c
+                        analysis_sensor,
+                        sensor_calibration,
+                        temperature_c=temperature_c if temperature_series is None else None,
+                        temperatures_c=(
+                            temperature_series.interpolate(raw_sensor)
+                            if temperature_series is not None
+                            and sensor_calibration.temperature_coefficient is not None
+                            else None
+                        ),
                     )
                     analysis_component = "calibrated"
                     calibration_reference = sensor_calibration.reference
-                elif temperature_c is not None:
+                elif temperature_c is not None or temperature_series is not None:
                     raise ValueError("selected sensor has no calibration entry for temperature compensation")
             elif temperature_c is not None:
                 raise ValueError("provide a calibration bundle before entering Sensor °C")
+            elif temperature_series is not None:
+                raise ValueError("provide a calibration bundle before loading a temperature series")
             if (
                 bundle is not None
                 and sensor_name == "acceleration"
@@ -612,6 +638,21 @@ class MainWindow(QMainWindow):
                     "calibration_source": bundle.source if bundle is not None else None,
                     "calibration_reference": calibration_reference,
                     "temperature_c": temperature_c,
+                    "temperature_series": (
+                        {
+                            "source": temperature_series.source,
+                            "sha256": temperature_series.sha256,
+                            "sample_count": int(temperature_series.timestamps_s.size),
+                            "time_range_s": [
+                                float(temperature_series.timestamps_s[0]),
+                                float(temperature_series.timestamps_s[-1]),
+                            ],
+                            "alignment": "linear interpolation at selected sensor timestamps; no extrapolation",
+                            "applied_to": [sensor_name],
+                        }
+                        if temperature_series is not None
+                        else None
+                    ),
                     "static_acceleration_reference": (
                         bundle.static_acceleration_reference.tolist()
                         if bundle is not None and bundle.static_acceleration_reference is not None
@@ -706,6 +747,22 @@ class MainWindow(QMainWindow):
         except (OSError, TypeError, ValueError) as exc:
             QMessageBox.critical(self, "Unable to load calibration", str(exc))
 
+    def _load_temperature_dialog(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Load temperature series CSV", "", "CSV files (*.csv);;All files (*)"
+        )
+        if not path:
+            return
+        try:
+            series = load_temperature_csv(path)
+            self.temperature_series = series
+            self.temperature_label.setText(Path(path).name)
+            self.temperature_input.clear()
+            self._invalidate_analysis()
+            self.status_label.setText(f"Loaded explicit temperature series from {path}")
+        except (OSError, TypeError, ValueError) as exc:
+            QMessageBox.critical(self, "Unable to load temperature series", str(exc))
+
     def _export_report_dialog(self) -> None:
         if self._last_analysis_report is None:
             return
@@ -725,6 +782,16 @@ class MainWindow(QMainWindow):
                 self,
                 "Unable to export analysis report",
                 "The report path must not overwrite the loaded calibration file.",
+            )
+            return
+        if (
+            self.temperature_series is not None
+            and paths_refer_to_same_file(destination, self.temperature_series.source)
+        ):
+            QMessageBox.critical(
+                self,
+                "Unable to export analysis report",
+                "The report path must not overwrite the loaded temperature series.",
             )
             return
         try:
@@ -768,6 +835,16 @@ class MainWindow(QMainWindow):
                     self,
                     "Unable to save recording",
                     "The recording path must not overwrite the loaded calibration file.",
+                )
+                return
+            if (
+                self.temperature_series is not None
+                and paths_refer_to_same_file(destination, self.temperature_series.source)
+            ):
+                QMessageBox.critical(
+                    self,
+                    "Unable to save recording",
+                    "The recording path must not overwrite the loaded temperature series.",
                 )
                 return
             try:

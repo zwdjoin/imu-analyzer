@@ -137,6 +137,32 @@ def test_temperature_multi_pose_fit_recovers_input_bias_drift():
     assert fit.residual_rms == pytest.approx(0, abs=1e-12)
 
 
+def test_calibrate_sensor_applies_explicit_per_sample_temperatures():
+    from imu_analyzer.calibration import Calibration, calibrate_sensor
+
+    sensor = SensorAxis(
+        [0.0, 0.5, 1.0],
+        [1.0, 1.0, 1.0],
+        [2.0, 2.0, 2.0],
+        [3.0, 3.0, 3.0],
+        "g",
+    )
+    coefficient = np.array([0.1, -0.2, 0.3])
+    calibration = Calibration(
+        np.zeros(3), np.eye(3), "thermal fixture", temperature_coefficient=coefficient,
+        reference_temperature_c=20,
+    )
+    corrected = calibrate_sensor(sensor, calibration, temperatures_c=[10, 20, 30])
+    np.testing.assert_allclose(
+        np.column_stack((corrected.x, corrected.y, corrected.z)),
+        [[2, 0, 6], [1, 2, 3], [0, 4, 0]],
+    )
+    with pytest.raises(ValueError, match="one finite value per sensor sample"):
+        calibrate_sensor(sensor, calibration, temperatures_c=[10, np.nan, 30])
+    with pytest.raises(ValueError, match="either temperature_c or temperatures_c"):
+        calibrate_sensor(sensor, calibration, temperature_c=20, temperatures_c=[10, 20, 30])
+
+
 @pytest.mark.parametrize(
     "measured,expected",
     [

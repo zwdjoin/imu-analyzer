@@ -144,6 +144,74 @@ def test_cli_fits_and_applies_explicit_temperature_bias_model(tmp_path, capsys):
         load_calibration_bundle(calibration_path)
 
 
+def test_cli_aligns_temperature_csv_and_records_digest(tmp_path, capsys):
+    times = np.arange(5, dtype=float) / 2
+    sensor = SensorAxis(times, [1] * 5, [0] * 5, [0] * 5, "g")
+    recording_path = tmp_path / "recording.csv"
+    save_csv(recording_path, ImuRecording(sensor, sensor, "temperature fixture"))
+    calibration_path = tmp_path / "calibration.json"
+    calibration_path.write_text(
+        json.dumps({
+            "acceleration": {
+                "bias": [0, 0, 0], "transform": np.eye(3).tolist(), "reference": "thermal acc",
+                "temperature_coefficient": [0.1, 0, 0],
+                "reference_temperature_c": 20,
+            },
+            "angular_velocity": {"bias": [0, 0, 0], "transform": np.eye(3).tolist(), "reference": "plain gyro"},
+        }),
+        encoding="utf-8",
+    )
+    temperature_path = tmp_path / "temperatures.csv"
+    temperature_path.write_text(
+        "time_s,temperature_c\n0,10\n0.75,20\n1.5,30\n2,40\n", encoding="utf-8"
+    )
+    report_path = tmp_path / "report.json"
+
+    assert run([
+        "analyze", str(recording_path), "--calibration", str(calibration_path),
+        "--temperature-csv", str(temperature_path), "--report", str(report_path),
+    ]) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert json.loads(report_path.read_text(encoding="utf-8")) == report
+    np.testing.assert_allclose(
+        report["waveforms"]["acceleration"]["analysis"]["channels"]["x"],
+        [2, 4 / 3, 2 / 3, 0, -1],
+    )
+    provenance = report["analysis_parameters"]["temperature_series"]
+    assert provenance["sample_count"] == 4
+    assert provenance["alignment"].startswith("linear interpolation")
+    assert provenance["applied_to"] == ["acceleration"]
+    assert len(provenance["sha256"]) == 64
+
+
+def test_cli_temperature_csv_rejects_extrapolation_and_overwrite(tmp_path, capsys):
+    from imu_analyzer.simulator import simulate_recording
+
+    recording = simulate_recording(seed=1, duration_s=1, acceleration_rate_hz=10, angular_rate_hz=10)
+    recording_path = tmp_path / "recording.csv"
+    save_csv(recording_path, recording)
+    calibration_path = tmp_path / "calibration.json"
+    calibration_path.write_text(json.dumps({
+        "acceleration": {
+            "bias": [0, 0, 0], "transform": np.eye(3).tolist(), "reference": "thermal",
+            "temperature_coefficient": [0.1, 0, 0], "reference_temperature_c": 20,
+        }
+    }), encoding="utf-8")
+    temperature_path = tmp_path / "temperature.csv"
+    temperature_path.write_text("time_s,temperature_c\n0.1,10\n0.9,20\n", encoding="utf-8")
+
+    assert run([
+        "analyze", str(recording_path), "--calibration", str(calibration_path),
+        "--temperature-csv", str(temperature_path),
+    ]) == 2
+    assert "extrapolation is not allowed" in capsys.readouterr().err
+    assert run([
+        "analyze", str(recording_path), "--calibration", str(calibration_path),
+        "--temperature-csv", str(temperature_path), "--report", str(temperature_path),
+    ]) == 2
+    assert "must not be overwritten" in capsys.readouterr().err
+
+
 def test_cli_fit_calibration_rejects_coplanar_poses_and_input_overwrite(tmp_path, capsys):
     pose_path = tmp_path / "bad-poses.json"
     pose_path.write_text(

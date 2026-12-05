@@ -180,6 +180,7 @@ def test_gui_analyzes_calibration_filter_and_exports_report(qtbot, tmp_path, mon
     pytest.importorskip("pyqtgraph")
     from PySide6.QtWidgets import QFileDialog, QMessageBox
 
+    from imu_analyzer.calibration import load_calibration_bundle
     from imu_analyzer.ui import MainWindow
 
     recording = simulate_recording(
@@ -316,8 +317,6 @@ def test_gui_analyzes_calibration_filter_and_exports_report(qtbot, tmp_path, mon
     assert calibration_path.read_bytes() == calibration_bytes
     calibration_csv = tmp_path / "calibration-copy.csv"
     calibration_csv.write_bytes(calibration_bytes)
-    from imu_analyzer.calibration import load_calibration_bundle
-
     window.calibration_bundle = load_calibration_bundle(calibration_csv)
     monkeypatch.setattr(
         QFileDialog,
@@ -330,3 +329,92 @@ def test_gui_analyzes_calibration_filter_and_exports_report(qtbot, tmp_path, mon
     window.segment_length.setValue(16)
     assert not window.export_report_button.isEnabled()
     window.close()
+
+
+def test_gui_aligns_explicit_temperature_series_and_reports_source(qtbot, tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QFileDialog
+
+    from imu_analyzer.temperature import load_temperature_csv
+    from imu_analyzer.ui import MainWindow
+
+    times = np.arange(5, dtype=float) / 2
+    sensor = SensorAxis(times, [1] * 5, [0] * 5, [0] * 5, "g")
+    recording = ImuRecording(sensor, sensor, "temperature GUI fixture")
+    calibration_path = tmp_path / "calibration.json"
+    calibration_path.write_text(json.dumps({
+        "acceleration": {
+            **_identity_calibration("thermal"),
+            "temperature_coefficient": [0.1, 0, 0],
+            "reference_temperature_c": 20,
+        }
+    }), encoding="utf-8")
+    temperature_path = tmp_path / "temperature.json"
+    temperature_path.write_text(
+        "time_s,temperature_c\n0,10\n0.75,20\n1.5,30\n2,40\n", encoding="utf-8"
+    )
+    monkeypatch.setattr(
+        QFileDialog, "getOpenFileName",
+        lambda *_args: (str(temperature_path), "CSV files (*.csv)"),
+    )
+    window = MainWindow(recording)
+    qtbot.addWidget(window)
+    from imu_analyzer.calibration import load_calibration_bundle
+
+    window.calibration_bundle = load_calibration_bundle(calibration_path)
+    window.temperature_button.click()
+    window.analyze_button.click()
+
+    assert window._last_analysis_report is not None
+    report = window._last_analysis_report
+    assert report["parameters"]["temperature_series"]["source"] == str(temperature_path)
+    assert report["parameters"]["temperature_series"]["sha256"] == load_temperature_csv(
+        temperature_path
+    ).sha256
+    assert report["parameters"]["temperature_series"]["applied_to"] == ["acceleration"]
+    from imu_analyzer.serialization import to_json_data
+
+    waveform = to_json_data(report["analysis"])  # compute-report path retains the actual calibrated samples
+    assert waveform["time_domain"]["channels"]["x"]["rms"] == pytest.approx(
+        np.sqrt(np.mean(np.square([2, 4 / 3, 2 / 3, 0, -1])))
+    )
+
+    original_temperature_bytes = temperature_path.read_bytes()
+    failures = []
+    monkeypatch.setattr(
+        QFileDialog, "getSaveFileName",
+        lambda *_args: (str(temperature_path), "JSON files (*.json)"),
+    )
+    from PySide6.QtWidgets import QMessageBox
+
+    monkeypatch.setattr(QMessageBox, "critical", lambda *args: failures.append(args[2]))
+    window.export_report_button.click()
+    assert temperature_path.read_bytes() == original_temperature_bytes
+    assert failures
+
+    monkeypatch.setattr(
+        QFileDialog, "getSaveFileName",
+        lambda *_args: (str(temperature_path), "CSV files (*.csv)"),
+    )
+    window.save_button.click()
+    assert temperature_path.read_bytes() == original_temperature_bytes
+
+
+def test_gui_rejects_temperature_series_without_selected_sensor_thermal_model(qtbot, tmp_path):
+    from imu_analyzer.calibration import load_calibration_bundle
+    from imu_analyzer.temperature import load_temperature_csv
+    from imu_analyzer.ui import MainWindow
+
+    sensor = SensorAxis([0, 0.5, 1], [1] * 3, [0] * 3, [0] * 3, "g")
+    window = MainWindow(ImuRecording(sensor, sensor, "no thermal model"))
+    qtbot.addWidget(window)
+    calibration_path = tmp_path / "plain-calibration.json"
+    calibration_path.write_text(json.dumps({"acceleration": _identity_calibration()}), encoding="utf-8")
+    temperature_path = tmp_path / "temperature.csv"
+    temperature_path.write_text("time_s,temperature_c\n0,10\n1,20\n", encoding="utf-8")
+    window.calibration_bundle = load_calibration_bundle(calibration_path)
+    window.temperature_series = load_temperature_csv(temperature_path)
+
+    window.analyze_button.click()
+
+    assert window._last_analysis_report is None
+    assert "no temperature compensation model" in window.status_label.text()
