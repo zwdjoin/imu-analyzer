@@ -218,9 +218,9 @@
 - 验收标准：以手工构造信号和独立数学参考核对公式、单位、边界；不把单个特征直接解释成碰撞行为。
 - 批准依据：用户 2026-12-05 当前 IMU 分析软件会话明确确认 M2 全阶段自动持续研发，批准本需求的既有 M2 范围。
 - 实施授权：用户 2026-12-05 独立授权 M2 自动持续研发，普通功能 PR 满足质量门禁后可自动合并；授权边界见 `HANDOVER.md`。
-- 实现证据：功能分支 `feat/m2-time-domain-features` 提交 `456c9ebfe5c22a5c688e1f94745d3eef05fc9056` 在 `src/imu_analyzer/analysis.py` 实现真实时间轴上的多轴 Peak/RMS、crest factor、Pearson kurtosis、jerk、峰数、持续衰减时间、积分能量比、三轴合成幅值、可选显式对齐 dynamic acceleration 及陀螺仪相对姿态角积分；定义见 `docs/SIGNAL_ANALYSIS.md`。算法不自动去重力/偏置或推断碰撞。
+- 实现证据：功能分支 `feat/m2-time-domain-features` 提交 `a4bc4d502c2437c4f8d8ff004d0217d8aa665ae9` 在 `src/imu_analyzer/analysis.py` 实现真实时间轴上的多轴 Peak/RMS、crest factor、Pearson kurtosis、jerk、峰数、持续衰减时间、积分能量比、三轴合成幅值、可选显式对齐 dynamic acceleration 及陀螺仪相对姿态角积分；定义见 `docs/SIGNAL_ANALYSIS.md`。算法不自动去重力/偏置或推断碰撞。
 - 集成证据：无；PR 尚未创建。
-- 测试证据：`tests/test_time_domain.py` 10 项参考测试通过；全量 52 项通过，Ruff 与 `git diff --check` 通过，记录于 `quality/evidence/m2-time-domain-local-456c9eb.md`；CI/独立评审待完成。
+- 测试证据：`tests/test_time_domain.py` 10 项参考测试通过；全量 52 项通过，Ruff 与 `git diff --check` 通过，记录于 `quality/evidence/m2-time-domain-local-a4bc4d5.md`；CI/独立评审待完成。
 - 验收证据：无正式需求级验收。
 - 状态依据：算法层切片已实现并通过本地合成参考测试；集成、CI、工作流接入及需求级验收仍待完成，故为 IMPLEMENTED 而非 VERIFIED。
 
