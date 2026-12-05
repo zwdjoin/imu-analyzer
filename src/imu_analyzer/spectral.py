@@ -52,6 +52,7 @@ class AxisCoherence:
 
 @dataclass(frozen=True, slots=True)
 class SpectralAnalysis:
+    sensor_unit: str
     sample_rate_hz: float
     sample_count: int
     nyquist_hz: float
@@ -65,7 +66,16 @@ class SpectralAnalysis:
     stft: dict[str, AxisSTFT]
     axis_correlation: dict[str, dict[str, float | None]]
     coherence: dict[str, AxisCoherence]
+    coherence_status: str
     band_energy: dict[str, dict[str, float]]
+
+    @property
+    def amplitude_unit(self) -> str:
+        return self.sensor_unit
+
+    @property
+    def psd_unit(self) -> str:
+        return f"({self.sensor_unit})^2/Hz"
 
 
 def _readonly(values: np.ndarray) -> np.ndarray:
@@ -87,10 +97,11 @@ def _band_integral(
     high = min(high, nyquist_hz)
     if high <= low:
         return 0.0
-    inside = (frequencies > low) & (frequencies < high)
-    points = np.r_[low, frequencies[inside], high]
-    values = np.interp(points, frequencies, density)
-    return float(np.trapezoid(values, x=points))
+    inside = (frequencies > low) & (frequencies <= high)
+    if low == 0:
+        inside |= frequencies == 0
+    bin_width_hz = float(frequencies[1] - frequencies[0])
+    return float(np.sum(density[inside]) * bin_width_hz)
 
 
 def _amplitude_spectrum(values: np.ndarray, window: WindowName) -> AxisFFT:
@@ -177,7 +188,7 @@ def calculate_spectral_analysis(
         psd_results[name] = AxisPSD(
             _readonly(psd_frequencies),
             _readonly(density),
-            float(np.trapezoid(density, x=psd_frequencies)),
+            float(np.sum(density) * (sample_rate / segment_length)),
         )
         stft_frequencies, frame_times, coefficients = signal.stft(
             samples,
@@ -215,9 +226,12 @@ def calculate_spectral_analysis(
     pair_indices = (("x-y", 0, 1), ("x-z", 0, 2), ("y-z", 1, 2))
     coherence_results: dict[str, AxisCoherence] = {}
     channels = tuple(values.values())
+    segment_step = segment_length - overlap
+    segment_count = 1 + (count - segment_length) // segment_step
+    coherence_status = "available" if segment_count >= 2 else "undefined_insufficient_segments"
     for label, left, right in pair_indices:
         frequencies = np.fft.rfftfreq(segment_length, d=1.0 / sample_rate)
-        if np.var(channels[left]) == 0 or np.var(channels[right]) == 0:
+        if segment_count < 2 or np.var(channels[left]) == 0 or np.var(channels[right]) == 0:
             magnitude_squared = None
         else:
             frequencies, magnitude_squared = signal.coherence(
@@ -248,6 +262,7 @@ def calculate_spectral_analysis(
         for name in names
     }
     return SpectralAnalysis(
+        sensor_unit=selected.unit,
         sample_rate_hz=sample_rate,
         sample_count=count,
         nyquist_hz=nyquist,
@@ -261,5 +276,6 @@ def calculate_spectral_analysis(
         stft=stft_results,
         axis_correlation=correlation,
         coherence=coherence_results,
+        coherence_status=coherence_status,
         band_energy=band_results,
     )

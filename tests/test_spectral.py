@@ -26,6 +26,9 @@ def test_fft_recovers_bin_centered_amplitude_dc_and_nyquist_bounds():
     spectrum = result.fft["x"]
     assert result.sample_rate_hz == pytest.approx(rate)
     assert result.nyquist_hz == pytest.approx(500)
+    assert result.sensor_unit == "m/s^2"
+    assert result.amplitude_unit == "m/s^2"
+    assert result.psd_unit == "(m/s^2)^2/Hz"
     assert result.fft_resolution_hz == pytest.approx(1)
     assert spectrum.frequencies_hz[-1] <= result.nyquist_hz
     assert spectrum.amplitude[0] == pytest.approx(3)
@@ -77,6 +80,29 @@ def test_default_candidate_bands_are_clipped_at_nyquist():
     assert result.band_energy["x"]["0-5 Hz"] < result.band_energy["x"]["5-20 Hz"]
     assert result.band_energy["x"]["100-200 Hz"] == 0
     assert result.band_energy["x"]["200-400 Hz"] == 0
+
+
+def test_nyquist_only_power_gets_full_one_sided_bin_weight():
+    rate = 200.0
+    times = np.arange(256) / rate
+    x = (-1.0) ** np.arange(256)
+    result = calculate_spectral_analysis(axis(times, x), window="boxcar")
+
+    assert result.nyquist_hz == pytest.approx(100)
+    assert result.welch["x"].integrated_power == pytest.approx(1)
+    assert result.band_energy["x"]["50-100 Hz"] == pytest.approx(1)
+    assert result.coherence_status == "undefined_insufficient_segments"
+    assert result.coherence["x-y"].magnitude_squared is None
+
+
+def test_short_record_does_not_report_degenerate_single_segment_coherence():
+    times = np.arange(64) / 100
+    x = np.sin(2 * np.pi * 10 * times)
+    y = np.cos(2 * np.pi * 17 * times)
+    result = calculate_spectral_analysis(axis(times, x, y))
+
+    assert result.coherence_status == "undefined_insufficient_segments"
+    assert result.coherence["x-y"].magnitude_squared is None
 
 
 def test_irregular_timestamps_are_rejected_until_explicitly_resampled():
