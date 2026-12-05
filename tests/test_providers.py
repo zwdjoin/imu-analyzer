@@ -1,6 +1,7 @@
 import hashlib
 import io
 import json
+import os
 import struct
 
 import numpy as np
@@ -21,6 +22,7 @@ from imu_analyzer.providers import (
     RecordingAssembler,
     TemperatureBatch,
 )
+from imu_analyzer.providers import iio as iio_module
 from imu_analyzer.serialization import recording_provenance_data, report_metadata
 from imu_analyzer.temperature import TemperatureSeries
 
@@ -157,6 +159,46 @@ def test_iio_layout_rejects_mixed_axis_units():
                 IioChannel("acc_z", 12, "<h", 1.0, 0.0, "g"),
             ),
         )
+
+
+def test_iio_layout_and_batch_memory_are_bounded():
+    with pytest.raises(ValueError, match="frame size from 1 to 65536"):
+        IioScanLayout(
+            frame_size=1024 * 1024 * 1024,
+            channels=(IioChannel("timestamp_ns", 0, "<q"),),
+        )
+    with pytest.raises(ValueError, match="between 1 and 256"):
+        IioBufferProvider(io.BytesIO(), _virtual_layout(), frames_per_batch=257)
+
+
+def test_iio_device_provider_uses_read_only_nonblocking_and_retains_partial_frames(
+    tmp_path, monkeypatch
+):
+    read_fd, write_fd = os.pipe()
+    os.set_blocking(read_fd, False)
+    observed_flags = []
+    def open_pipe(path, flags):
+        observed_flags.append(flags)
+        return os.dup(read_fd)
+
+    monkeypatch.setattr(iio_module.os, "open", open_pipe)
+    provider = iio_module.IioDeviceProvider(
+        tmp_path / "explicit-buffer", _virtual_layout(), read_timeout_s=0.01
+    )
+    try:
+        provider.start(CaptureConfiguration())
+        assert observed_flags == [iio_module.os.O_RDONLY | iio_module.os.O_NONBLOCK]
+        payload = struct.pack("<qhhhhhhf", 1_000_000, 1, 2, 3, 4, 5, 6, 20.0)
+        os.write(write_fd, payload[:5])
+        with pytest.raises(TimeoutError, match="no complete scan frame"):
+            provider.read_batch()
+        os.write(write_fd, payload[5:])
+        batch = provider.read_batch()
+        np.testing.assert_allclose(batch.acceleration.x, [0.001])
+    finally:
+        provider.stop()
+        os.close(read_fd)
+        os.close(write_fd)
 
 
 def test_virtual_iio_rejects_truncated_frames_and_nonmonotonic_clock():

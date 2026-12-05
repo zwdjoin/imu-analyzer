@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import struct
 
@@ -297,6 +298,11 @@ def test_virtual_iio_cli_records_decoded_scan_without_claiming_measured(tmp_path
     np.testing.assert_allclose(recording.acceleration.x, [0.0, 0.001])
     assert recording.angular_velocity.unit == "deg/s"
     assert recording.temperature is not None
+    metadata = dict(recording.metadata)
+    layout_json = metadata["iio_scan_layout"]
+    assert len(metadata["iio_scan_layout_sha256"]) == 64
+    assert hashlib.sha256(layout_json.encode()).hexdigest() == metadata["iio_scan_layout_sha256"]
+    assert json.loads(layout_json)["channels"][1]["unit"] == "g"
 
 
 def test_virtual_iio_cli_rejects_temperature_not_converted_to_celsius(tmp_path, capsys):
@@ -315,3 +321,61 @@ def test_virtual_iio_cli_rejects_temperature_not_converted_to_celsius(tmp_path, 
         args.extend(["--channel", channel])
     assert run(args) == 2
     assert "must provide values in degC" in capsys.readouterr().err
+
+
+def test_capture_iio_cli_reads_selected_buffer_without_marking_fixture_measured(tmp_path, capsys):
+    from imu_analyzer.cli import run
+
+    device = tmp_path / "iio-buffer.bin"
+    payload = b"".join(
+        struct.pack("<qhhhhhhf", i * 10_000_000, i, 2, 3, 4, 5, 6, 20.0 + i)
+        for i in range(2)
+    )
+    device.write_bytes(payload)
+    layout = tmp_path / "layout.json"
+    layout.write_text(json.dumps({
+        "frame_size": 24,
+        "channels": [
+            {"role": "timestamp_ns", "byte_offset": 0, "struct_format": "<q"},
+            {"role": "acc_x", "byte_offset": 8, "struct_format": "<h", "scale": 0.001, "unit": "g"},
+            {"role": "acc_y", "byte_offset": 10, "struct_format": "<h", "scale": 0.001, "unit": "g"},
+            {"role": "acc_z", "byte_offset": 12, "struct_format": "<h", "scale": 0.001, "unit": "g"},
+            {"role": "gyro_x", "byte_offset": 14, "struct_format": "<h", "scale": 0.01, "unit": "deg/s"},
+            {"role": "gyro_y", "byte_offset": 16, "struct_format": "<h", "scale": 0.01, "unit": "deg/s"},
+            {"role": "gyro_z", "byte_offset": 18, "struct_format": "<h", "scale": 0.01, "unit": "deg/s"},
+            {"role": "temperature_c", "byte_offset": 20, "struct_format": "<f", "unit": "degC"},
+        ],
+    }), encoding="utf-8")
+    output = tmp_path / "capture.csv"
+    assert run([
+        "capture-iio", str(device), str(layout), str(output), "--max-batches", "1",
+        "--request-config", "acc_odr_hz=833:Hz",
+        "--event-trigger-sensor", "acceleration", "--event-trigger-threshold", "0.0005",
+        "--event-pre-seconds", "0", "--event-post-seconds", "0",
+    ]) == 0
+    summary = json.loads(capsys.readouterr().out)
+    recording = load_csv(output)
+    configuration = json.loads(dict(recording.metadata)["capture_configuration"])
+    metadata = dict(recording.metadata)
+    assert summary["source_kind"] == "unspecified"
+    assert recording.source_kind == "unspecified"
+    assert recording.source_classification_basis == "IIO device path does not independently verify physical source"
+    assert configuration == [{
+        "name": "acc_odr_hz", "requested": 833, "effective": None,
+        "effective_status": "unknown", "unit": "Hz",
+    }]
+    layout_json = metadata["iio_scan_layout"]
+    assert hashlib.sha256(layout_json.encode()).hexdigest() == metadata["iio_scan_layout_sha256"]
+    assert json.loads(layout_json)["frame_size"] == 24
+    event_path = tmp_path / "capture.threshold-00001.csv"
+    assert summary["event_outputs"] == [str(event_path)]
+    event_recording = load_csv(event_path)
+    event_metadata = dict(event_recording.metadata)
+    assert event_recording.source_kind == "unspecified"
+    assert hashlib.sha256(event_metadata["iio_scan_layout"].encode()).hexdigest() == (
+        event_metadata["iio_scan_layout_sha256"]
+    )
+    assert json.loads(event_metadata["event_capture"])["trigger_unit"] == "g"
+    assert recording.acceleration.unit == "g"
+    np.testing.assert_allclose(recording.acceleration.x, [0.0, 0.001])
+    assert device.read_bytes() == payload

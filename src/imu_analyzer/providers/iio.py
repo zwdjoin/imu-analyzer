@@ -1,13 +1,17 @@
-"""Read-only IIO scan decoder with an injectable binary stream for virtual tests.
+"""Read-only IIO scan decoder and explicit device-file adapter.
 
-This module does not discover devices, write sysfs configuration, or open hardware.
-The stream adapter and scan layout can be supplied by an authorized device layer later.
+The Linux adapter opens only a caller-selected buffer path read-only. It neither
+discovers devices nor changes buffer/channel/configuration sysfs attributes.
 """
 from __future__ import annotations
 
+import json
+import os
+import select
 import struct
 from dataclasses import dataclass
 from itertools import pairwise
+from pathlib import Path
 from typing import BinaryIO, Literal
 
 import numpy as np
@@ -26,6 +30,9 @@ IioRole = Literal[
 ]
 _SUPPORTED_FORMATS = {"<b", "<B", "<h", "<H", "<i", "<I", "<q", "<Q", "<f", "<d",
                       ">b", ">B", ">h", ">H", ">i", ">I", ">q", ">Q", ">f", ">d"}
+_MAX_IIO_FRAME_BYTES = 64 * 1024
+_MAX_IIO_BATCH_BYTES = 1024 * 1024
+_MAX_IIO_FRAMES_PER_BATCH = 256
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,8 +73,8 @@ class IioScanLayout:
     temperature_clock: str = "iio_scan_timestamp"
 
     def __post_init__(self) -> None:
-        if self.frame_size <= 0 or not self.channels:
-            raise ValueError("IIO scan layout requires a positive frame size and channels")
+        if self.frame_size <= 0 or self.frame_size > _MAX_IIO_FRAME_BYTES or not self.channels:
+            raise ValueError("IIO scan layout requires channels and a frame size from 1 to 65536 bytes")
         roles = [channel.role for channel in self.channels]
         if len(roles) != len(set(roles)):
             raise ValueError("IIO scan layout roles must be unique")
@@ -115,15 +122,20 @@ class IioBufferProvider:
         layout: IioScanLayout,
         *,
         source: str = "virtual-iio:fixture",
+        source_kind: RecordingKind | None = None,
         frames_per_batch: int = 64,
     ) -> None:
-        if not source.startswith("virtual-iio:"):
-            raise ValueError("software IIO streams must be explicitly marked virtual-iio:")
-        if frames_per_batch <= 0:
-            raise ValueError("frames_per_batch must be positive")
+        if not source.startswith(("virtual-iio:", "iio:")):
+            raise ValueError("IIO scan source must be marked virtual-iio: or iio:")
+        expected_kind: RecordingKind = "simulated" if source.startswith("virtual-iio:") else "unspecified"
+        if source_kind is not None and source_kind != expected_kind:
+            raise ValueError(f"{source} source kind must be {expected_kind}")
+        if not 0 < frames_per_batch <= _MAX_IIO_FRAMES_PER_BATCH:
+            raise ValueError("frames_per_batch must be between 1 and 256")
         self._stream = stream
         self.layout = layout
         self._source = source
+        self._source_kind = expected_kind
         self.frames_per_batch = frames_per_batch
         self._sequence = 0
         self._running = False
@@ -135,7 +147,7 @@ class IioBufferProvider:
 
     @property
     def source_kind(self) -> RecordingKind:
-        return "simulated"
+        return self._source_kind
 
     def start(self, requested: CaptureConfiguration) -> CaptureConfiguration:
         if self._running:
@@ -154,17 +166,30 @@ class IioBufferProvider:
             raise RuntimeError("provider has not been started")
         if max_samples <= 0:
             raise ValueError("max_samples must be positive")
-        frame_count = min(max_samples, self.frames_per_batch)
+        frame_count = min(
+            max_samples, self.frames_per_batch, _MAX_IIO_BATCH_BYTES // self.layout.frame_size
+        )
+        if frame_count < 1:
+            raise ValueError("IIO scan frame exceeds the maximum batch byte budget")
         needed = frame_count * self.layout.frame_size
+        would_block = False
         while len(self._remainder) < needed:
-            chunk = self._stream.read(needed - len(self._remainder))
+            try:
+                chunk = self._stream.read(needed - len(self._remainder))
+            except BlockingIOError:
+                would_block = True
+                break
             if not chunk:
                 break
             self._remainder.extend(chunk)
         complete_bytes = len(self._remainder) - len(self._remainder) % self.layout.frame_size
         if complete_bytes == 0:
             if self._remainder:
+                if would_block:
+                    raise TimeoutError("IIO buffer has no complete scan frame yet")
                 raise ValueError("IIO stream ended with a truncated scan frame")
+            if would_block:
+                raise TimeoutError("IIO buffer has no readable scan frame yet")
             return None
         use_bytes = min(complete_bytes, needed)
         data = bytes(self._remainder[:use_bytes])
@@ -236,3 +261,135 @@ class VirtualIioProvider(IioBufferProvider):
             stream, layout, source="virtual-iio:injected-scan-stream",
             frames_per_batch=frames_per_batch,
         )
+
+
+class _NonblockingIioStream:
+    """Small os.read adapter that preserves EAGAIN instead of treating it as EOF."""
+
+    def __init__(self, descriptor: int) -> None:
+        self._descriptor = descriptor
+
+    def fileno(self) -> int:
+        return self._descriptor
+
+    def read(self, size: int) -> bytes:
+        return os.read(self._descriptor, size)
+
+    def close(self) -> None:
+        if self._descriptor >= 0:
+            os.close(self._descriptor)
+            self._descriptor = -1
+
+
+def load_iio_scan_layout(path: str | Path) -> IioScanLayout:
+    """Load an explicit, reviewed scan layout; never infer sysfs or device settings."""
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    allowed = {
+        "frame_size", "channels", "acceleration_unit", "angular_velocity_unit", "temperature_clock"
+    }
+    if not isinstance(data, dict) or set(data) - allowed:
+        raise ValueError("IIO layout must be an object with only documented fields")
+    if not isinstance(data.get("channels"), list):
+        raise TypeError("IIO layout channels must be a list")
+    channels = []
+    channel_fields = {"role", "byte_offset", "struct_format", "scale", "offset", "unit"}
+    for item in data["channels"]:
+        if not isinstance(item, dict) or set(item) - channel_fields or not {
+            "role", "byte_offset", "struct_format"
+        }.issubset(item):
+            raise ValueError("IIO layout channel has missing or unknown fields")
+        channels.append(IioChannel(**item))
+    return IioScanLayout(
+        data.get("frame_size"), tuple(channels),
+        data.get("acceleration_unit"), data.get("angular_velocity_unit"),
+        data.get("temperature_clock", "iio_scan_timestamp"),
+    )
+
+
+def iio_scan_layout_data(layout: IioScanLayout) -> dict[str, object]:
+    """Return the complete normalized decoder contract for sidecar traceability."""
+    return {
+        "frame_size": layout.frame_size,
+        "acceleration_unit": layout.acceleration_unit,
+        "angular_velocity_unit": layout.angular_velocity_unit,
+        "temperature_clock": layout.temperature_clock,
+        "channels": [
+            {
+                "role": channel.role,
+                "byte_offset": channel.byte_offset,
+                "struct_format": channel.struct_format,
+                "scale": channel.scale,
+                "offset": channel.offset,
+                "unit": channel.unit,
+            }
+            for channel in layout.channels
+        ],
+    }
+
+
+class IioDeviceProvider:
+    """Read an explicitly selected, externally preconfigured Linux IIO buffer.
+
+    Source identity defaults to unspecified. No sysfs setting is written and the
+    caller-supplied layout is not checked against device metadata.
+    """
+
+    def __init__(
+        self,
+        device_path: str | Path,
+        layout: IioScanLayout,
+        *,
+        frames_per_batch: int = 64,
+        read_timeout_s: float = 1.0,
+    ) -> None:
+        if not 0 < frames_per_batch <= _MAX_IIO_FRAMES_PER_BATCH:
+            raise ValueError("frames_per_batch must be between 1 and 256")
+        if not np.isfinite(read_timeout_s) or read_timeout_s <= 0:
+            raise ValueError("IIO read timeout must be finite and positive")
+        self.device_path = Path(device_path)
+        self.layout = layout
+        self.frames_per_batch = frames_per_batch
+        self.read_timeout_s = read_timeout_s
+        self._source = f"iio:{self.device_path.name}"
+        self._source_kind: RecordingKind = "unspecified"
+        self._stream: _NonblockingIioStream | None = None
+        self._decoder: IioBufferProvider | None = None
+
+    @property
+    def source(self) -> str:
+        return self._source
+
+    @property
+    def source_kind(self) -> RecordingKind:
+        return self._source_kind
+
+    def start(self, requested: CaptureConfiguration) -> CaptureConfiguration:
+        if self._decoder is not None:
+            raise RuntimeError("IIO provider is already running")
+        descriptor = os.open(self.device_path, os.O_RDONLY | os.O_NONBLOCK)
+        self._stream = _NonblockingIioStream(descriptor)
+        self._decoder = IioBufferProvider(
+            self._stream, self.layout, source=self._source,
+            frames_per_batch=self.frames_per_batch,
+        )
+        try:
+            return self._decoder.start(requested)
+        except (OSError, RuntimeError, ValueError):
+            self.stop()
+            raise
+
+    def read_batch(self, max_samples: int = 256) -> ProviderBatch | None:
+        if self._decoder is None or self._stream is None:
+            raise RuntimeError("IIO provider has not been started")
+        ready, _, _ = select.select([self._stream], [], [], self.read_timeout_s)
+        if not ready:
+            raise TimeoutError("IIO buffer read timed out")
+        return self._decoder.read_batch(max_samples)
+
+    def stop(self) -> None:
+        if self._decoder is not None:
+            self._decoder.stop()
+            self._decoder = None
+        if self._stream is not None:
+            self._stream.close()
+            self._stream = None

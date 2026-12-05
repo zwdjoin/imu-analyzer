@@ -274,10 +274,15 @@ class EventTriggeredRecorder:
         buffer: EventCaptureBuffer,
         trigger: PeakThresholdTrigger,
         destination_for_event: Callable[[str], str | Path],
+        *,
+        metadata: tuple[tuple[str, str], ...] = (),
     ) -> None:
         self.buffer = buffer
         self.trigger = trigger
         self.destination_for_event = destination_for_event
+        if len(dict(metadata)) != len(metadata):
+            raise ValueError("event capture metadata keys must be unique")
+        self.metadata = dict(metadata)
         self.source: str | None = None
         self.source_kind: RecordingKind | None = None
         self.configuration = CaptureConfiguration()
@@ -295,6 +300,7 @@ class EventTriggeredRecorder:
             raise RuntimeError("event recorder has not been started")
         destination = Path(self.destination_for_event(capture.event_id))
         metadata = {
+            **self.metadata,
             "capture_type": "triggered_event_window",
             "event_capture": json.dumps({
                 "event_id": capture.event_id,
@@ -325,6 +331,8 @@ class EventTriggeredRecorder:
                 if self.source_kind == "simulated"
                 else "TCP provider source is not independently verified"
                 if self.source_kind == "unspecified" and self.source.startswith("tcp://")
+                else "IIO device path does not independently verify physical source"
+                if self.source_kind == "unspecified" and self.source.startswith("iio:")
                 else None
             ),
             metadata=tuple(metadata.items()),

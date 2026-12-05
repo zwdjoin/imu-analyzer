@@ -490,6 +490,8 @@ def capture_stream(
                 if provider.source_kind == "simulated"
                 else "TCP provider source is not independently verified"
                 if provider.source_kind == "unspecified" and provider.source.startswith("tcp://")
+                else "IIO device path does not independently verify physical source"
+                if provider.source_kind == "unspecified" and provider.source.startswith("iio:")
                 else None
             ),
             metadata=metadata,

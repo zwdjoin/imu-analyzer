@@ -1,3 +1,5 @@
+from types import SimpleNamespace
+
 import numpy as np
 
 
@@ -67,3 +69,62 @@ def test_gui_renders_live_provider_batches_with_independent_sensor_clocks(qtbot)
     x_values, y_values = window.curves[0].getData()
     np.testing.assert_allclose(x_values, gyro_times)
     np.testing.assert_allclose(y_values, [10, 11])
+
+
+def test_live_capture_gui_forwards_optional_bounded_event_window(
+    qtbot, monkeypatch, tmp_path
+):
+    from imu_analyzer import providers, streaming
+    from imu_analyzer.ui import MainWindow, _LiveCaptureThread
+
+    window = MainWindow()
+    qtbot.addWidget(window)
+    assert not window.live_event_checkbox.isChecked()
+    assert not window.live_event_threshold_input.isEnabled()
+    window.live_event_checkbox.setChecked(True)
+    window.live_event_threshold_input.setValue(0.25)
+    window.live_event_pre_input.setValue(1.5)
+    window.live_event_post_input.setValue(2.5)
+    assert window.live_event_threshold_input.isEnabled()
+    window._set_live_capture_active(True)
+    assert not window.live_event_checkbox.isEnabled()
+    assert not window.live_event_threshold_input.isEnabled()
+    window._set_live_capture_active(False)
+    assert window.live_event_checkbox.isEnabled()
+    assert window.live_event_threshold_input.isEnabled()
+
+    monkeypatch.setattr(providers, "TcpJsonProvider", lambda *_args, **_kwargs: object())
+    captured = {}
+
+    def capture_stream(_provider, destination, **kwargs):
+        captured.update(kwargs)
+        return SimpleNamespace(output=destination)
+
+    monkeypatch.setattr(streaming, "capture_stream", capture_stream)
+    destination = tmp_path / "live.csv"
+    worker = _LiveCaptureThread(
+        "127.0.0.1", 9000, destination, 1.0,
+        event_capture=("acceleration", 0.25, 1.5, 2.5),
+    )
+    finished = []
+    worker.capture_finished.connect(lambda path, event_paths: finished.append((path, event_paths)))
+    worker.run()
+
+    recorder = captured["event_recorder"]
+    assert recorder.trigger.sensor == "acceleration"
+    assert recorder.trigger.threshold == 0.25
+    assert recorder.buffer.pre_seconds == 1.5
+    assert recorder.buffer.post_seconds == 2.5
+    assert recorder.buffer.max_batches == 4096
+    assert recorder.buffer.max_samples == 1_000_000
+    assert recorder.buffer.max_bytes == 64 * 1024 * 1024
+    assert finished == [(str(destination), ())]
+
+    plain_worker = _LiveCaptureThread("127.0.0.1", 9000, destination, 1.0)
+    plain_finished = []
+    plain_worker.capture_finished.connect(
+        lambda path, event_paths: plain_finished.append((path, event_paths))
+    )
+    plain_worker.run()
+    assert captured["event_recorder"] is None
+    assert plain_finished == [(str(destination), None)]

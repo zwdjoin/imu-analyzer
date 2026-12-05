@@ -63,15 +63,23 @@ from .temperature import TemperatureSeries, load_temperature_csv
 
 class _LiveCaptureThread(QThread):
     batch_received = Signal(object)
-    capture_finished = Signal(str)
+    capture_finished = Signal(str, object)
     capture_failed = Signal(str)
 
-    def __init__(self, host: str, port: int, destination: Path, duration_s: float) -> None:
+    def __init__(
+        self,
+        host: str,
+        port: int,
+        destination: Path,
+        duration_s: float,
+        event_capture: tuple[str, float, float, float] | None = None,
+    ) -> None:
         super().__init__()
         self.host = host
         self.port = port
         self.destination = destination
         self.duration_s = duration_s
+        self.event_capture = event_capture
         self.stop_event = threading.Event()
 
     def run(self) -> None:
@@ -79,15 +87,33 @@ class _LiveCaptureThread(QThread):
         from .streaming import capture_stream
 
         provider = TcpJsonProvider(self.host, self.port)
+        event_recorder = None
+        if self.event_capture is not None:
+            from .event_capture import (
+                EventCaptureBuffer,
+                EventTriggeredRecorder,
+                PeakThresholdTrigger,
+            )
+
+            sensor, threshold, pre_seconds, post_seconds = self.event_capture
+            event_recorder = EventTriggeredRecorder(
+                EventCaptureBuffer(pre_seconds=pre_seconds, post_seconds=post_seconds),
+                PeakThresholdTrigger(sensor=sensor, threshold=threshold),
+                lambda event_id: self.destination.with_name(
+                    f"{self.destination.stem}.{event_id}{self.destination.suffix}"
+                ),
+            )
         try:
             result = capture_stream(
                 provider, self.destination, duration_s=self.duration_s,
                 stop_event=self.stop_event, on_batch=self.batch_received.emit,
+                event_recorder=event_recorder,
             )
         except Exception as exc:  # noqa: BLE001 - surface provider failures to the GUI
             self.capture_failed.emit(str(exc))
         else:
-            self.capture_finished.emit(str(result.output))
+            event_paths = tuple(str(path) for path in event_recorder.saved) if event_recorder else None
+            self.capture_finished.emit(str(result.output), event_paths)
 
 
 class MainWindow(QMainWindow):
@@ -120,6 +146,36 @@ class MainWindow(QMainWindow):
         self.live_capture_button = QPushButton("Start TCP capture")
         self.stop_capture_button = QPushButton("Stop capture")
         self.stop_capture_button.setEnabled(False)
+        self.live_event_checkbox = QCheckBox("Save threshold event windows")
+        self.live_event_sensor_selector = QComboBox()
+        self.live_event_sensor_selector.addItem("Acceleration", "acceleration")
+        self.live_event_sensor_selector.addItem("Angular velocity", "angular_velocity")
+        self.live_event_threshold_input = QDoubleSpinBox()
+        self.live_event_threshold_input.setRange(0.000001, 1_000_000)
+        self.live_event_threshold_input.setDecimals(6)
+        self.live_event_threshold_input.setValue(1.0)
+        self.live_event_threshold_input.setToolTip(
+            "Raw absolute peak threshold in the selected sensor's declared unit; tune for the source."
+        )
+        self.live_event_pre_input = QDoubleSpinBox()
+        self.live_event_pre_input.setRange(0, 3600)
+        self.live_event_pre_input.setDecimals(2)
+        self.live_event_pre_input.setValue(0)
+        self.live_event_pre_input.setSuffix(" s pre")
+        self.live_event_post_input = QDoubleSpinBox()
+        self.live_event_post_input.setRange(0, 3600)
+        self.live_event_post_input.setDecimals(2)
+        self.live_event_post_input.setValue(0)
+        self.live_event_post_input.setSuffix(" s post")
+        self.live_event_controls = (
+            self.live_event_sensor_selector,
+            self.live_event_threshold_input,
+            self.live_event_pre_input,
+            self.live_event_post_input,
+        )
+        for widget in self.live_event_controls:
+            widget.setEnabled(False)
+        self.live_event_checkbox.toggled.connect(self._set_live_event_controls_enabled)
         self.save_button = QPushButton("Save CSV")
         self.save_button.setEnabled(False)
         self.analyze_button = QPushButton("Analyze selection")
@@ -214,6 +270,15 @@ class MainWindow(QMainWindow):
                        self.play_button, self.pause_button):
             controls.addWidget(widget)
         layout.addLayout(controls)
+        live_event_controls = QHBoxLayout()
+        live_event_controls.addWidget(self.live_event_checkbox)
+        live_event_controls.addWidget(QLabel("Sensor"))
+        for widget in self.live_event_controls:
+            live_event_controls.addWidget(widget)
+        live_event_controls.addWidget(QLabel(
+            "Threshold uses source units; buffer bounded to 4096 batches / 1M samples / 64 MiB."
+        ))
+        layout.addLayout(live_event_controls)
         analysis_controls = QHBoxLayout()
         analysis_controls.addWidget(QLabel("Filter"))
         analysis_controls.addWidget(self.filter_selector)
@@ -1152,12 +1217,21 @@ class MainWindow(QMainWindow):
             "acceleration": [([], []), ([], []), ([], [])],
             "angular_velocity": [([], []), ([], []), ([], [])],
         }
-        self._capture_thread = _LiveCaptureThread(host.strip(), port, destination, duration)
+        event_capture = None
+        if self.live_event_checkbox.isChecked():
+            event_capture = (
+                self.live_event_sensor_selector.currentData(),
+                self.live_event_threshold_input.value(),
+                self.live_event_pre_input.value(),
+                self.live_event_post_input.value(),
+            )
+        self._capture_thread = _LiveCaptureThread(
+            host.strip(), port, destination, duration, event_capture=event_capture
+        )
         self._capture_thread.batch_received.connect(self._update_live_capture)
         self._capture_thread.capture_finished.connect(self._live_capture_finished)
         self._capture_thread.capture_failed.connect(self._live_capture_failed)
-        self.live_capture_button.setEnabled(False)
-        self.stop_capture_button.setEnabled(True)
+        self._set_live_capture_active(True)
         self.status_label.setText(f"Connecting to {host.strip()}:{port}; live data is not yet verified as measured.")
         self._capture_thread.start()
 
@@ -1166,6 +1240,18 @@ class MainWindow(QMainWindow):
             self._capture_thread.stop_event.set()
             self.stop_capture_button.setEnabled(False)
             self.status_label.setText("Stopping capture after the current provider read…")
+
+    def _set_live_event_controls_enabled(self, enabled: bool) -> None:
+        for widget in self.live_event_controls:
+            widget.setEnabled(enabled)
+
+    def _set_live_capture_active(self, active: bool) -> None:
+        self.live_capture_button.setEnabled(not active)
+        self.stop_capture_button.setEnabled(active)
+        self.live_event_checkbox.setEnabled(not active)
+        self._set_live_event_controls_enabled(
+            not active and self.live_event_checkbox.isChecked()
+        )
 
     def _update_live_capture(self, batch) -> None:
         sensor_name = self.sensor_selector.currentData()
@@ -1190,12 +1276,17 @@ class MainWindow(QMainWindow):
                 self.plots[axis_index].setXRange(max(times[0], last_time - 10.0), last_time, padding=0.02)
         self.source_label.setText(f"Live {sensor_name} · {sensor.unit} · source classification unspecified")
 
-    def _live_capture_finished(self, path: str) -> None:
-        self.live_capture_button.setEnabled(True)
-        self.stop_capture_button.setEnabled(False)
+    def _live_capture_finished(self, path: str, event_paths: tuple[str, ...] | None) -> None:
+        self._set_live_capture_active(False)
         try:
             self.set_recording(load_csv(path))
-            self.status_label.setText(f"Live capture saved: {path}")
+            if event_paths is None:
+                event_summary = "; event windows were disabled"
+            elif event_paths:
+                event_summary = f"; {len(event_paths)} event window(s): {', '.join(event_paths)}"
+            else:
+                event_summary = "; no event windows triggered"
+            self.status_label.setText(f"Live capture saved: {path}{event_summary}")
         except (CsvFormatError, OSError, ValueError) as exc:
             self.status_label.setText(f"Capture saved but could not be loaded: {exc}")
         if self._capture_thread is not None:
@@ -1203,8 +1294,7 @@ class MainWindow(QMainWindow):
             self._capture_thread = None
 
     def _live_capture_failed(self, message: str) -> None:
-        self.live_capture_button.setEnabled(True)
-        self.stop_capture_button.setEnabled(False)
+        self._set_live_capture_active(False)
         self.status_label.setText(f"Live capture failed: {message}")
         if self._capture_thread is not None:
             self._capture_thread.deleteLater()
