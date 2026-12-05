@@ -33,6 +33,31 @@ def test_simulator_is_seeded_and_preserves_independent_clocks():
     assert impact.acceleration.x.max() > first.acceleration.x.max()
 
 
+def test_simulator_rejects_duration_that_cannot_produce_samples():
+    with pytest.raises(ValueError, match="at least one sample per sensor"):
+        simulate_recording(
+            duration_s=0.001,
+            acceleration_rate_hz=100,
+            angular_rate_hz=80,
+            scenario=Scenario.IMPACT,
+        )
+
+
+def test_cli_reports_short_simulation_as_input_error(tmp_path, capsys):
+    from imu_analyzer.cli import run
+
+    destination = tmp_path / "empty.csv"
+    status = run([
+        "simulate", str(destination), "--duration", "0.001", "--acc-rate", "100",
+        "--gyro-rate", "80", "--scenario", "impact",
+    ])
+    captured = capsys.readouterr()
+    assert status == 2
+    assert "at least one sample per sensor" in captured.err
+    assert "Traceback" not in captured.err
+    assert not destination.exists()
+
+
 def test_statistics_use_exact_raw_samples_and_inclusive_bounds():
     sensor = SensorAxis([0, 0.5, 1], [-2, 3, -6], [0, 4, 0], [1, 1, 1], "m/s^2")
     result = calculate_statistics(sensor, 0.5, 1)
@@ -154,6 +179,11 @@ def test_main_window_plots_source_timestamps_and_updates_selection_statistics(qt
     np.testing.assert_array_equal(window.curves[0].getData()[0], recording.angular_velocity.timestamps_s)
     assert window.x_statistic.text() != initial_text
     assert "deg/s" in window.status_label.text()
+
+    window.range_regions[1].setRegion((0.0, 0.1))
+    for region in window.range_regions:
+        assert region.getRegion() == pytest.approx((0.0, 0.1))
+    assert "2 samples" in window.x_statistic.text()
 
     window.playhead.setValue(75)
     assert [line.value() for line in window.playhead_lines] == pytest.approx([0.075] * 3)
