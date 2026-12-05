@@ -214,7 +214,12 @@ class TcpJsonProvider:
                 raise _TcpTransportDisconnect(reason) from exc
             if not chunk:
                 if self._buffer:
-                    raise ValueError("TCP stream ended with an incomplete JSON line")
+                    self._buffer.clear()
+                    self._close_socket()
+                    self._needs_reconnect = True
+                    raise _TcpTransportDisconnect(
+                        "TCP EOF interrupted an incomplete JSON batch; partial batch discarded"
+                    )
                 return None
             self._buffer.extend(chunk)
 

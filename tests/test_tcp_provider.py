@@ -171,6 +171,24 @@ def test_tcp_provider_reconnects_after_reset_and_reports_transport_gap():
     assert errors == []
 
 
+def test_tcp_provider_reconnects_after_eof_mid_json_and_reports_discarded_batch():
+    with _tcp_server([b'{"sequence":', _line(_batch(0, 1.0))]) as (port, errors):
+        provider = TcpJsonProvider(
+            "127.0.0.1", port, reconnect_attempts=1, retry_delay_s=0
+        )
+        provider.start(CaptureConfiguration())
+        try:
+            incomplete = provider.read_batch()
+            assert incomplete.gaps[0].reason.startswith("TCP EOF interrupted")
+            resumed = provider.read_batch()
+            assert resumed.sequence == 1
+            assert resumed.acceleration.sample_count == 2
+            assert dict(resumed.clock_metadata)["connection_epoch"] == "2"
+        finally:
+            provider.stop()
+    assert errors == []
+
+
 def test_tcp_provider_reports_read_timeout_without_ending_stream():
     with _tcp_server([b""], idle_after_accept=0.15) as (port, errors):
         provider = TcpJsonProvider("127.0.0.1", port, read_timeout_s=0.03, reconnect_attempts=0)
