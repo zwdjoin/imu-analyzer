@@ -4,9 +4,10 @@
 
 ## 当前状态（最新核对，2026-12-05）
 
-- 当前阶段验收决定及证据见 `docs/MVP_ACCEPTANCE.md`、`docs/MAEF_VALIDATION.md` 最新章节。核对基线 `fbaa8e57cfacd80c95123af35f5ae1937eb7ae96`，PR #3/#4 已合入，双版本主线 CI 成功；后续以 GitHub 实时 main/PR 为准，不把此 SHA 当永久当前值。
-- 用户延期 Windows/macOS 实机及原生对话框验收，当前 Linux 阶段不等待；全平台验收未完成。MAEF revision 12 中三个任务 DONE、core VERIFYING、平台 BLOCKED（延期保留原账本状态）；上游 #46/#48 已反馈，未修复。M2 未授权。
+- 当前阶段验收决定及证据见 `docs/MVP_ACCEPTANCE.md`、`docs/MAEF_VALIDATION.md` 最新章节。当前恢复基线 `2501ef93a96d8b1584c1930f7c90398372558edb`，PR #1/#3/#5 已合入；PR #5 记录 Linux 阶段已接受、Windows/macOS 延期。双版本 CI 已成功；后续以 GitHub 实时 main/PR 为准，不把此 SHA 当永久当前值。
+- 用户延期 Windows/macOS 实机及原生对话框验收，当前 Linux 阶段已接受；全平台验收未完成。MAEF revision 12 中三个任务 DONE、core VERIFYING、平台 BLOCKED（延期保留原账本状态）；上游 #46/#48 已反馈，未修复。M2 未授权。
 - 新会话优先读取最新验收/验证记录、revision 12 最新快照及实时 GitHub 状态，按需恢复 PR #3/#4；不重复开发已集成功能，不为合并 SHA 单独再开记录 PR。
+- 唯一正式需求记录为 `docs/PRODUCT_REQUIREMENTS.md`；历史材料仅由 `docs/REQUIREMENT_SOURCES.md` 提供来源。每次需求新增/变更先查重并更新原 REQ，区分需求批准、实施授权、实现、集成、测试及验收；运行 `maef requirement check --registry docs/PRODUCT_REQUIREMENTS.md` 后按实际退出码确认。当前需求管理应用及根因证据见 `docs/MAEF_VALIDATION.md` 的“需求登记实际应用与未落实根因”章节。
 
 ## 历史交接快照（PR #1）
 

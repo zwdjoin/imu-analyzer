@@ -1,0 +1,54 @@
+MAEF requirement registry application evidence
+Date: 2026-12-05 (UTC)
+Project base: 2501ef93a96d8b1584c1930f7c90398372558edb
+MAEF upstream main: 5abd39e04d87739d3448189e8b72b8b802c9d4be (maef-core 0.1.0)
+Installed isolated CLI: /workspace/.imu-analyzer-tools/maef-878b505-venv/bin/maef
+Installed editable source after safe refresh: /tmp/maef-main-5abd
+
+Source checks
+-------------
+- MAEF PR #33 merge 8fcb34fb72188f9d6ddb229f477a28c48f46ac6b is an ancestor of upstream main.
+- MAEF PR #35 merge c2cab3e4204ad5e25d0c6def29f124921958f0f2 is an ancestor of upstream main.
+- GitHub PR state: #33 MERGED; #35 MERGED.
+- Project Skill SHA-256 equals latest upstream SKILL.md: 1a2f3894dee1782c01759ab4ac76ee75fe189784d13b74e7d12c8291a41b6e84.
+- Cloud skill catalog pagination exposed maef:maef-native-development on page 2; skills.read succeeded in this session.
+- MAEF verifier reports host_discovered/host_loaded UNKNOWN because host metadata is not exposed. Explicit discovery/read are observed for this session; historical host loading cannot be inferred.
+
+Old-format reproduction
+----------------------
+Input was extracted without edits from project base commit 2501ef93a96d8b1584c1930f7c90398372558edb:
+  git show HEAD:docs/PRODUCT_REQUIREMENTS.md > /tmp/PRODUCT_REQUIREMENTS.before.md
+Command:
+  /workspace/.imu-analyzer-tools/maef-878b505-venv/bin/maef requirement check --registry /tmp/PRODUCT_REQUIREMENTS.before.md
+Observed JSON:
+  {"status":"INVALID","exit_code":1,"issues":["未找到 REQ 编号标题"],"requirements":[]}
+Process exit: 1
+
+Positive registry validation
+----------------------------
+Registry: docs/PRODUCT_REQUIREMENTS.md
+SHA-256: 66e70363c3388b06cada06c176a9da9701a5734b8e4bda3eaeb8bce98287b727
+Command:
+  maef requirement check --registry docs/PRODUCT_REQUIREMENTS.md
+Result: VALID; 43 requirements; issues=[]; process exit=0.
+State counts: PROPOSED=31, APPROVED=3, IMPLEMENTED=1, VERIFIED=8.
+Headings: 43 unique IDs, REQ-IMU-001 through REQ-IMU-043; duplicate-heading search returned no rows.
+
+Isolated negative fixtures (copies under /tmp/req-fixtures; project file unchanged)
+-------------------------------------------------------------------------------
+1. duplicate_id.md: appended `## REQ-IMU-001 Duplicate fixture`.
+   Result: INVALID; issue `REQ-IMU-001: 编号重复`; process exit=1.
+2. illegal_state.md: changed the first APPROVED state to BLOCKED.
+   Result: INVALID; issue `REQ-IMU-001: 未声明的项目状态 BLOCKED`; process exit=1.
+3. missing_verification_evidence.md: removed REQ-IMU-002's `验收证据` field.
+   Result: INVALID; issue `REQ-IMU-002: VERIFIED 缺少需求验收证据`; process exit=1.
+
+Read-only repeat check
+----------------------
+The positive command was run twice consecutively against docs/PRODUCT_REQUIREMENTS.md.
+Both processes exited 0; both reported VALID, 43 entries, identical state counts, no issues.
+Captured JSON outputs compared byte-for-byte equal (cmp exit=0); registry SHA-256 remained unchanged.
+
+Scope note
+----------
+The MAEF checker validates heading/state syntax and presence of selected evidence fields. It does not authenticate approvers, inspect evidence semantics or content, validate paths/commits, or perform product acceptance. M2-M6 remain PROPOSED and unauthorized.
