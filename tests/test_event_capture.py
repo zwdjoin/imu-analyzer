@@ -350,6 +350,8 @@ def test_capture_iio_cli_reads_selected_buffer_without_marking_fixture_measured(
     assert run([
         "capture-iio", str(device), str(layout), str(output), "--max-batches", "1",
         "--request-config", "acc_odr_hz=833:Hz",
+        "--event-trigger-sensor", "acceleration", "--event-trigger-threshold", "0.0005",
+        "--event-pre-seconds", "0", "--event-post-seconds", "0",
     ]) == 0
     summary = json.loads(capsys.readouterr().out)
     recording = load_csv(output)
@@ -365,6 +367,15 @@ def test_capture_iio_cli_reads_selected_buffer_without_marking_fixture_measured(
     layout_json = metadata["iio_scan_layout"]
     assert hashlib.sha256(layout_json.encode()).hexdigest() == metadata["iio_scan_layout_sha256"]
     assert json.loads(layout_json)["frame_size"] == 24
+    event_path = tmp_path / "capture.threshold-00001.csv"
+    assert summary["event_outputs"] == [str(event_path)]
+    event_recording = load_csv(event_path)
+    event_metadata = dict(event_recording.metadata)
+    assert event_recording.source_kind == "unspecified"
+    assert hashlib.sha256(event_metadata["iio_scan_layout"].encode()).hexdigest() == (
+        event_metadata["iio_scan_layout_sha256"]
+    )
+    assert json.loads(event_metadata["event_capture"])["trigger_unit"] == "g"
     assert recording.acceleration.unit == "g"
     np.testing.assert_allclose(recording.acceleration.x, [0.0, 0.001])
     assert device.read_bytes() == payload

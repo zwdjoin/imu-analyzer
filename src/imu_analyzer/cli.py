@@ -29,6 +29,56 @@ def _iio_layout_metadata(layout) -> tuple[tuple[str, str], ...]:
     return (("iio_scan_layout", serialized), ("iio_scan_layout_sha256", digest))
 
 
+def _add_event_capture_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--event-trigger-sensor", choices=("acceleration", "angular_velocity"),
+        help="optionally save separate windows when raw axis peak crosses a threshold",
+    )
+    parser.add_argument("--event-trigger-threshold", type=float, help="threshold in sensor input units")
+    parser.add_argument("--event-pre-seconds", type=float, help="requested receiver-time pre-trigger window")
+    parser.add_argument("--event-post-seconds", type=float, help="requested receiver-time post-trigger window")
+    parser.add_argument("--event-max-batches", type=int, default=4096)
+    parser.add_argument("--event-max-samples", type=int, default=1_000_000)
+    parser.add_argument("--event-max-bytes", type=int, default=64 * 1024 * 1024)
+    parser.add_argument("--event-release-ratio", type=float, default=0.5)
+
+
+def _make_event_recorder(args, *, metadata=()):
+    from .event_capture import EventCaptureBuffer, EventTriggeredRecorder, PeakThresholdTrigger
+
+    required = (
+        args.event_trigger_sensor,
+        args.event_trigger_threshold,
+        args.event_pre_seconds,
+        args.event_post_seconds,
+    )
+    if all(value is None for value in required):
+        return None
+    if any(value is None for value in required):
+        raise ValueError(
+            "event capture requires --event-trigger-sensor, --event-trigger-threshold, "
+            "--event-pre-seconds and --event-post-seconds together"
+        )
+    buffer = EventCaptureBuffer(
+        pre_seconds=args.event_pre_seconds,
+        post_seconds=args.event_post_seconds,
+        max_batches=args.event_max_batches,
+        max_samples=args.event_max_samples,
+        max_bytes=args.event_max_bytes,
+    )
+    trigger = PeakThresholdTrigger(
+        sensor=args.event_trigger_sensor,
+        threshold=args.event_trigger_threshold,
+        release_ratio=args.event_release_ratio,
+    )
+    return EventTriggeredRecorder(
+        buffer,
+        trigger,
+        lambda event_id: args.output.with_name(f"{args.output.stem}.{event_id}{args.output.suffix}"),
+        metadata=metadata,
+    )
+
+
 def _parser() -> argparse.ArgumentParser:
     from .simulator import Scenario
 
@@ -60,17 +110,7 @@ def _parser() -> argparse.ArgumentParser:
     capture_tcp.add_argument("--reconnect-attempts", type=int, default=3)
     capture_tcp.add_argument("--retry-delay", type=float, default=0.25)
     capture_tcp.add_argument("--max-line-bytes", type=int, default=1_048_576)
-    capture_tcp.add_argument(
-        "--event-trigger-sensor", choices=("acceleration", "angular_velocity"),
-        help="optionally save separate event windows when raw axis peak crosses a supplied threshold",
-    )
-    capture_tcp.add_argument("--event-trigger-threshold", type=float, help="threshold in the selected sensor's input unit")
-    capture_tcp.add_argument("--event-pre-seconds", type=float, help="requested receiver-time pre-trigger window")
-    capture_tcp.add_argument("--event-post-seconds", type=float, help="requested receiver-time post-trigger window")
-    capture_tcp.add_argument("--event-max-batches", type=int, default=4096)
-    capture_tcp.add_argument("--event-max-samples", type=int, default=1_000_000)
-    capture_tcp.add_argument("--event-max-bytes", type=int, default=64 * 1024 * 1024)
-    capture_tcp.add_argument("--event-release-ratio", type=float, default=0.5)
+    _add_event_capture_arguments(capture_tcp)
 
     capture_iio_virtual = commands.add_parser(
         "capture-iio-virtual", help="decode a software IIO scan fixture; never opens or configures hardware"
@@ -100,6 +140,7 @@ def _parser() -> argparse.ArgumentParser:
         "--request-config", action="append", default=[],
         help="record a requested value without writing it, as NAME=VALUE[:UNIT]; effective remains unknown",
     )
+    _add_event_capture_arguments(capture_iio)
 
     fit_calibration = commands.add_parser(
         "fit-calibration", help="fit a 3-axis affine calibration from known pose vectors"
@@ -216,11 +257,6 @@ def run(arguments: Sequence[str] | None = None) -> int:
             return 0
 
         if args.command == "capture-tcp":
-            from .event_capture import (
-                EventCaptureBuffer,
-                EventTriggeredRecorder,
-                PeakThresholdTrigger,
-            )
             from .providers import TcpJsonProvider
             from .streaming import CaptureInterruptedError, capture_stream
 
@@ -233,40 +269,7 @@ def run(arguments: Sequence[str] | None = None) -> int:
                     "imu-analyzer: open-ended capture can grow until storage is exhausted; press Ctrl-C to stop",
                     file=sys.stderr,
                 )
-            event_values = (
-                args.event_trigger_sensor,
-                args.event_trigger_threshold,
-                args.event_pre_seconds,
-                args.event_post_seconds,
-            )
-            if any(value is not None for value in event_values) and any(
-                value is None for value in event_values
-            ):
-                raise ValueError(
-                    "event capture requires --event-trigger-sensor, --event-trigger-threshold, "
-                    "--event-pre-seconds and --event-post-seconds together"
-                )
-            event_recorder = None
-            if args.event_trigger_threshold is not None:
-                event_buffer = EventCaptureBuffer(
-                    pre_seconds=args.event_pre_seconds,
-                    post_seconds=args.event_post_seconds,
-                    max_batches=args.event_max_batches,
-                    max_samples=args.event_max_samples,
-                    max_bytes=args.event_max_bytes,
-                )
-                trigger = PeakThresholdTrigger(
-                    sensor=args.event_trigger_sensor,
-                    threshold=args.event_trigger_threshold,
-                    release_ratio=args.event_release_ratio,
-                )
-                event_recorder = EventTriggeredRecorder(
-                    event_buffer,
-                    trigger,
-                    lambda event_id: args.output.with_name(
-                        f"{args.output.stem}.{event_id}{args.output.suffix}"
-                    ),
-                )
+            event_recorder = _make_event_recorder(args)
             provider = TcpJsonProvider(
                 args.host,
                 args.port,
@@ -375,6 +378,7 @@ def run(arguments: Sequence[str] | None = None) -> int:
                 args.device, layout,
                 frames_per_batch=args.frames_per_batch, read_timeout_s=args.read_timeout,
             )
+            event_recorder = _make_event_recorder(args, metadata=_iio_layout_metadata(layout))
             stop_event = threading.Event()
             previous_sigint = None
             if threading.current_thread() is threading.main_thread():
@@ -384,6 +388,7 @@ def run(arguments: Sequence[str] | None = None) -> int:
                 result = capture_stream(
                     provider, args.output, requested=requested, duration_s=args.duration,
                     max_batches=args.max_batches, stop_event=stop_event,
+                    event_recorder=event_recorder,
                     metadata=_iio_layout_metadata(layout),
                 )
             finally:
@@ -396,6 +401,7 @@ def run(arguments: Sequence[str] | None = None) -> int:
                 "temperature_samples": result.temperature_samples,
                 "gaps": result.gap_count, "source_kind": provider.source_kind,
                 "configuration_status": "effective values unknown; no hardware settings were written",
+                "event_outputs": [str(path) for path in event_recorder.saved] if event_recorder else [],
             }, ensure_ascii=False))
             return 0
 
