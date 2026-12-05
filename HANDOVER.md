@@ -13,6 +13,15 @@
 
 <!-- maef:current -->
 
+### M4-HW01 ASM330LHH 真实硬件批次（2026-12-06）
+
+- 最新 `origin/main` 为 `669fcc2f9a4f1117caacb6ee9e4478a1512a6479`（PR #35）。当前分支 `feat/m4-hw01-sysfs-polling` 在该 main 上增加通用只读 sysfs polling provider 与 `capture-sysfs`；实现/PR 集成仍待后续门禁，不据此变更 REQ-025/028 验收状态。
+- 本环境不是目标 tbox：目标报告未挂载，`/sys/bus/iio/devices`、`/dev/iio:device*`、`adb` 缺失，`tbox-8538` 无法解析。没有读取设备/HAL、连接服务或生成真实数据。A–E 当前逐项事实、只读台架流程与 HAL 候选方案见 `docs/M4_HW01_ASM330LHH.md`；访问检查及测试输出见 `quality/evidence/m4-hw01-sysfs-validation.md`。
+- 软件切片明确只读显式 profile 中的 raw/scale/offset/配置属性，不发现/打开/启用 buffer、不写配置；每次读取保存 raw、换算值及 CLOCK_MONOTONIC 起止/耗时；无传感器时钟/序号时不推断硬件采样频率、丢样/重复；失败轴记录 gap；源类型保持 unspecified。目标 primary path/units 尚未核对，不能将夹具数据或用户提供的环境摘要称作实测。
+- PR #36 首个 head `73d2d5e812dae1601fb42391da65e12eb7aa54af` 的 CI run `47543524715` 为 Python 3.11/3.12 SUCCESS；`gh run watch` 自身因 Actions 注解返回非零，但 `gh run view` 确认 workflow/jobs 全成功。该 head 独立评审发现 NaN/±Inf observed setting 被宽泛异常回退为字符串，已在本地修复并增加负例，修复后相关回归 32 passed、Ruff 通过、requirement check VALID/0。首个 head 的 CI/评审不能算作修复后 head 的证据；推送后需重新核对新 head CI 与 Reviewer。初始和修复验证记录见 `quality/evidence/m4-hw01-sysfs-validation.md`、`quality/evidence/m4-hw01-sysfs-review-fix.md`。
+- MAEF 0.2.3 `progress record` 已在 revision 62 记录第一版适配器及其 29 项测试；官方 recover 仍保留 revision 61 `NEEDS_REVALIDATION`/1 和 Issue #74 范围/失效判断问题。修复后提交需在后续 revision 追加匹配新实现 SHA 的测试和 checkpoint；不删除历史记录或修改 MAEF 源码。
+- REQ-025 保持 IMPLEMENTED，REQ-028 保持 APPROVED；M4 软件状态不因通用适配器而等价为硬件验收。M4-HW01 剩余前置：在实际可访问 tbox 的环境只读核实 primary device3/5/7 的名称/axis/raw/scale/offset/effective ODR、temperature 转换和权限，再执行有界 smoke capture 和人工标注台架批次。device4/device6 mirror raw 始终禁止触碰；不得操作配置、FIFO 或 daemon，不做实车测试。没有数据集/碰撞统计，M5/M6 未启动。
+
 - 最新主线为 `f90d52572b8e5e436b43eccae615a144921b1730`。PR #33（head `f0813b7d669ebf3e706b6a8e6631b4795f05bdec`，merge `ed0e866ea72056fbcb35b587430e0953c32f1351`，CI run `47529433060`）及 PR #34（head `edb43407ba64e89b117062e4a7ae243f648879f4`，merge `f90d52572b8e5e436b43eccae615a144921b1730`，CI run `47531440034`）均已合并；两者 Python 3.11/3.12 均 SUCCESS，独立评审均无阻断。PR #34 review `https://github.com/zwdjoin/imu-analyzer/pull/34#issuecomment-7439719212`。GitHub 认证已恢复可用，PR #33/#34 远端交付无待推送成果；原 `feat/m4-linux-iio-provider` 分支及 `81abd5b` 历史保留。
 - PR #34 最终 head 已有 177 项本地全量回归、Ruff 与需求校验记录；CI/评审核对未重跑全量回归。MAEF 需求校验在本次需求整理后重新运行，结果记录在下方报告。无硬件连接、配置写入或真实数据采集。
 - MAEF CLI 为隔离安装 0.2.3，上游 main `e760a89e274a881ca820599bb57a066dc2cb0ce4`，Skill 已加载，Issue #64 已关闭（PR #69 merge `21d5518355ee00856278799b97cc71cd9b126a6e`）。恢复 revision60 时，命令 `maef progress recover --project . --remote --pr 33 --pr 34 --summary` 对 main `f90d525...` 返回 `NEEDS_REVALIDATION`/exit 1，22 stale tasks、115 stale tests；详见 `quality/evidence/m4-recovery-r60-post-pr34-summary.json`。这是产品变化、测试变化、需求/流程文档变化及证据文件变化的混合结果，并非 115 项测试运行失败。恢复器将 `allowed_paths` 同时用于 scope authorization 与 stale path matching，相关 task stale 会传播到测试证据；MAEF 框架反馈已用 `maef feedback capture` 留存，已报告上游 [Issue #74](https://github.com/zwdjoin/maef/issues/74)。不删除或改写历史任务/测试、不缩小原权限、不伪造提交、不改框架源码。

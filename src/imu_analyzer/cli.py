@@ -29,6 +29,16 @@ def _iio_layout_metadata(layout) -> tuple[tuple[str, str], ...]:
     return (("iio_scan_layout", serialized), ("iio_scan_layout_sha256", digest))
 
 
+def _sysfs_layout_metadata(layout) -> tuple[tuple[str, str], ...]:
+    from .providers import sysfs_polling_layout_data
+
+    serialized = json.dumps(
+        sysfs_polling_layout_data(layout), sort_keys=True, separators=(",", ":"), allow_nan=False
+    )
+    digest = hashlib.sha256(serialized.encode("utf-8")).hexdigest()
+    return (("sysfs_polling_layout", serialized), ("sysfs_polling_layout_sha256", digest))
+
+
 def _add_event_capture_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--event-trigger-sensor", choices=("acceleration", "angular_velocity"),
@@ -143,6 +153,21 @@ def _parser() -> argparse.ArgumentParser:
         help="record a requested value without writing it, as NAME=VALUE[:UNIT]; effective remains unknown",
     )
     _add_event_capture_arguments(capture_iio)
+
+    capture_sysfs = commands.add_parser(
+        "capture-sysfs",
+        help="poll explicitly mapped IIO sysfs raw attributes read-only; never touches IIO buffers",
+    )
+    capture_sysfs.add_argument("layout", type=Path, help="explicit JSON path/scale map; no discovery or writes")
+    capture_sysfs.add_argument("output", type=Path, help="new CSV output path; existing files are not overwritten")
+    capture_sysfs.add_argument("--duration", type=float, help="stop after this many seconds")
+    capture_sysfs.add_argument("--max-batches", type=int, help="stop after this many polling cycles")
+    capture_sysfs.add_argument("--unbounded", action="store_true", help="explicitly permit open-ended disk growth")
+    capture_sysfs.add_argument(
+        "--poll-interval", type=float, default=1 / 104,
+        help="host polling interval in seconds; does not configure the sensor ODR",
+    )
+    _add_event_capture_arguments(capture_sysfs)
 
     fit_calibration = commands.add_parser(
         "fit-calibration", help="fit a 3-axis affine calibration from known pose vectors"
@@ -408,6 +433,60 @@ def run(arguments: Sequence[str] | None = None) -> int:
                 "gaps": result.gap_count, "source_kind": provider.source_kind,
                 "configuration_status": "effective values unknown; no hardware settings were written",
                 "event_outputs": [str(path) for path in event_recorder.saved] if event_recorder else [],
+            }, ensure_ascii=False))
+            return 0
+
+        if args.command == "capture-sysfs":
+            from .providers import SysfsPollingProvider, load_sysfs_polling_layout
+            from .streaming import capture_stream
+
+            if args.duration is None and args.max_batches is None and not args.unbounded:
+                raise ValueError("set --duration or --max-batches; pass --unbounded to opt into open-ended disk use")
+            if args.unbounded and (args.duration is not None or args.max_batches is not None):
+                raise ValueError("--unbounded cannot be combined with --duration or --max-batches")
+            if args.unbounded:
+                print(
+                    "imu-analyzer: open-ended sysfs polling can grow until storage is exhausted; press Ctrl-C to stop",
+                    file=sys.stderr,
+                )
+            layout = load_sysfs_polling_layout(args.layout)
+            provider = SysfsPollingProvider(layout, poll_interval_s=args.poll_interval)
+            metadata = _sysfs_layout_metadata(layout)
+            event_recorder = _make_event_recorder(args, metadata=metadata)
+            stop_event = threading.Event()
+            previous_sigint = None
+            if threading.current_thread() is threading.main_thread():
+                previous_sigint = signal.getsignal(signal.SIGINT)
+                signal.signal(signal.SIGINT, lambda _signum, _frame: stop_event.set())
+            try:
+                result = capture_stream(
+                    provider,
+                    args.output,
+                    duration_s=args.duration,
+                    max_batches=args.max_batches,
+                    stop_event=stop_event,
+                    event_recorder=event_recorder,
+                    metadata=metadata,
+                    source_declaration=args.source_declaration,
+                    source_verification_basis=args.source_verification_basis,
+                )
+            finally:
+                if previous_sigint is not None:
+                    signal.signal(signal.SIGINT, previous_sigint)
+            print(json.dumps({
+                "output": str(result.output),
+                "source": provider.source,
+                "recording_kind": provider.source_kind,
+                "batches": result.batch_count,
+                "acceleration_samples": result.acceleration_samples,
+                "angular_velocity_samples": result.angular_velocity_samples,
+                "temperature_samples": result.temperature_samples,
+                "gap_count": result.gap_count,
+                "host_poll_interval_requested_s": args.poll_interval,
+                "sensor_timestamps_available": False,
+                "device_settings_written": False,
+                "event_outputs": [str(path) for path in event_recorder.saved] if event_recorder else [],
+                "elapsed_s": result.elapsed_s,
             }, ensure_ascii=False))
             return 0
 

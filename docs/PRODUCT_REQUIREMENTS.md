@@ -383,11 +383,11 @@
 - 验收标准：以实际设备/驱动验证数据、单位、时间戳、配置及错误；模拟/CSV provider 与硬件 provider 能并存。
 - 批准依据：2026-12-05 用户（项目验收主体）在当前 IMU 分析软件 ChatGPT 项目会话明确确认批准 M4 全阶段软件研发范围；历史候选采样率、量程、缓存长度等不自动定案。
 - 实施授权：用户 2026-12-05 独立授权 M4 软件设计、实现、模拟/fake provider、虚拟 IIO、TCP 回环、测试、评审和普通 PR 通过门禁后集成；真实设备连接、配置写入、采集、实车操作及实测验收须按实际环境另行授权。详见 HANDOVER.md。
-- 实现证据：PR #30 提供 `Provider` 生命周期协议、独立 ACC/GYRO/温度 `ProviderBatch`、requested/effective 配置及其状态、显式 gap（批次缺号不伪报样本数）、`RecordingAssembler` 与 IIO scan 解码器。当前 IIO 软件切片支持虚拟 fixture 及 `capture-iio DEVICE LAYOUT OUTPUT` 显式只读 buffer 读取；layout JSON 可定义 scan 解码、单位和缩放。没有设备发现器；不会读取或校验 sysfs scan layout，不启用/重配 buffer；调用方需提供设备路径和 layout，且 buffer 须由外部预先启用。规范化 layout JSON 与 SHA-256 存入 sidecar。设备来源固定为 unspecified；声明/核验依据由操作者提供且未独立审计。真实 IIO 配置值和有效采样率未读取，effective 配置为 unknown。虚拟 IIO fixture 始终标为 simulated。frame 限 65,536 bytes、批次读上限 1 MiB、`frames_per_batch` 限 1–256；ACC/GYRO 三轴单位须一致，温度通道须声明为已换算的 `degC`。
+- 实现证据：PR #30 提供 `Provider` 生命周期协议、独立 ACC/GYRO/温度 `ProviderBatch`、requested/effective 配置及其状态、显式 gap（批次缺号不伪报样本数）、`RecordingAssembler` 与 IIO scan 解码器。当前 IIO 软件切片支持虚拟 fixture 及 `capture-iio DEVICE LAYOUT OUTPUT` 显式只读 buffer 读取；layout JSON 可定义 scan 解码、单位和缩放。新增 `capture-sysfs PROFILE OUTPUT` 仅轮询配置文件显式列出的 raw 属性，可只读读取 scale/offset 和操作者列出的配置属性，不发现设备、不打开或启用 buffer、不写 sysfs；每轴保存原始/换算值及 CLOCK_MONOTONIC 主机读取起止/耗时，ACC/GYRO/TEMP 时间分别记录，失败轴形成 gap 而不伪造样本。sysfs 来源固定为 `unspecified`，因为路径本身不能独立证明芯片/来源；无设备时间戳/序号时无法测出硬件丢样或重复。此为软件能力，尚未在 ASM330LHH 目标环境运行。设备发现及 scan layout 校验仍未实现；现有 buffer 读取调用方提供设备路径和 layout，且 buffer 须由外部预先启用。虚拟 IIO fixture 始终标为 simulated。frame 限 65,536 bytes、批次读上限 1 MiB、`frames_per_batch` 限 1–256；ACC/GYRO 三轴单位须一致，温度通道须声明为已换算的 `degC`。
 - 集成证据：provider 核心由 PR #30（merge `d85e50d92d8e7ede5734658bb16cf32e7e41cd00`）集成；TCP/连续录制切片由 PR #31 集成；只读 IIO provider、虚拟 IIO 与事件采集由 PR #33（head `f0813b7d669ebf3e706b6a8e6631b4795f05bdec`，merge `ed0e866ea72056fbcb35b587430e0953c32f1351`）集成；来源声明、核验依据及构建追溯由 PR #34（head `edb43407ba64e89b117062e4a7ae243f648879f4`，merge `f90d52572b8e5e436b43eccae615a144921b1730`）集成。
-- 测试证据：`tests/test_providers.py` 覆盖独立时钟、IIO binary scan 物理缩放、配置 unknown、gap、批次元数据、CSV 往返及错误拒绝；OS pipe 回归核验只读非阻塞 flags、EAGAIN 后部分 scan 保留及超限帧拒绝。`tests/test_event_capture.py` 覆盖虚拟 IIO CLI、来源分类、layout sidecar JSON/hash 及本批 source/build provenance。PR #34 最终 head 的既有全量回归为 177 项通过；`tests/test_tcp_provider.py` 与 `tests/test_streaming.py` 用本地 loopback 覆盖协议解析、重连/gap、超时、CLI、增量写盘、来源分类、温度/时钟追溯与中断文件；仅属软件验证，不构成设备或网络部署验收。
+- 测试证据：`tests/test_providers.py` 覆盖独立时钟、IIO binary scan 物理缩放、配置 unknown、gap、批次元数据、CSV 往返及错误拒绝；OS pipe 回归核验只读非阻塞 flags、EAGAIN 后部分 scan 保留及超限帧拒绝。新增 `tests/test_sysfs_provider.py` 验证显式 sysfs 映射、原始/换算样本、只读配置读回与 requested/effective 并存、读取耗时/主机时间、失败轴 gap、来源保持 unspecified 及 CLI CSV/sidecar/capture-log 输出，并拒绝 NaN/±Inf 观测配置。`tests/test_event_capture.py` 覆盖虚拟 IIO CLI、来源分类、layout sidecar JSON/hash 及本批 source/build provenance。PR #34 最终 head 的既有全量回归为 177 项通过；本批仅运行 sysfs、provider、streaming 相关 32 项，没有重复全量回归。上述均属软件验证，不构成设备或网络部署验收。
 - 验收证据：本次独立需求核对建议仅确认已有软件交付范围，不构成正式验收或真实设备验收；见 `docs/M4_SOFTWARE_ACCEPTANCE.md`。PR #34 精确 head CI run `47531440034` 的 Python 3.11/3.12 均 SUCCESS，独立评审无阻断；本地 177 项回归复用既有记录。
-- 状态依据：升为 IMPLEMENTED 是因为已有可定位、已集成并有测试覆盖的 IIO/TCP Provider 软件实现；此状态不表示 ASM330 或任一真实设备已验收。设备发现、驱动与 sysfs scan-layout 核对、有效配置读取、实际 ODR 与来源独立审计均为明确缺口，原真实设备验收标准不变。
+- 状态依据：维持 IMPLEMENTED：既有 IIO/TCP 实现已集成；本分支 sysfs 轮询切片只有在通过 PR 门禁并集成后才计入正式集成证据。状态不表示 ASM330 或任一真实设备已验收。目标硬件访问缺失，未读取/验证真实驱动 sysfs layout、实际 ODR/采样质量或来源；设备发现、scan layout 自动校验及来源独立审计仍为明确缺口，原真实设备验收标准不变。硬件实验进展见 `docs/M4_HW01_ASM330LHH.md`。
 
 
 ## REQ-IMU-026 连续流、断连恢复和实时录制
@@ -428,11 +428,11 @@
 - 验收标准：记录配置值与实际输出频响/时钟；超 Nyquist/带宽的分析显式裁剪；高冲击和正常范围安全分开实验。
 - 批准依据：2026-12-05 用户（项目验收主体）在当前 IMU 分析软件 ChatGPT 项目会话明确确认批准 M4 全阶段软件研发范围；历史候选采样率、量程、缓存长度等不自动定案。
 - 实施授权：用户 2026-12-05 独立授权 M4 软件设计、实现、模拟/fake provider、虚拟 IIO、TCP 回环、测试、评审和普通 PR 通过门禁后集成；真实设备连接、配置写入、采集、实车操作及实测验收须按实际环境另行授权。详见 HANDOVER.md。
-- 实现证据：provider 配置合同区分 requested/effective/status；`capture-iio --request-config NAME=VALUE[:UNIT]`只记录请求，不写硬件，IIO provider 对有效值统一保留 unknown。实际 ODR/scale/bandwidth/FIFO、输出频响与 Nyquist/带宽裁剪行为仍需目标型号/驱动实测，未宣称完成配置验证。
+- 实现证据：provider 配置合同区分 requested/effective/status；`capture-iio --request-config NAME=VALUE[:UNIT]`只记录请求，不写硬件，IIO provider 对有效值统一保留 unknown。新增 sysfs provider 可以在显式 profile 中只读观察有效 scale/offset 和其他配置属性，并与 requested 值并存；不会自动发现属性或推导未读取的有效量程/带宽/FIFO，也不配置设备。目标 ASM330LHH profile、实际 ODR/scale/bandwidth/FIFO、输出频响与 Nyquist/带宽裁剪行为仍需实际设备/驱动核验，未宣称完成配置验证。
 - 集成证据：requested/effective provider 合同随 PR #30 集成；IIO `--request-config` sidecar 保留 requested 值而 effective 为 unknown，随 PR #33（head `f0813b7d669ebf3e706b6a8e6631b4795f05bdec`，merge `ed0e866ea72056fbcb35b587430e0953c32f1351`）集成。目标型号 ODR、scale、带宽、FIFO 和频响仍未实测。
 - 测试证据：软件测试核验 requested 值记录、effective unknown、未写入设备配置和单位/layout traceability；没有实际设备配置或频响测试。
 - 验收证据：无。
-- 状态依据：既有需求的软件研发范围已获批准及实施授权；实现、集成和验收待实际证据。原硬件/真实流验收标准不变，真实设备操作另行授权。
+- 状态依据：维持 APPROVED；本分支的软件只读属性观察实现尚待 PR 集成和代码评审。原验收还要求实际配置与输出频响/时钟核验，不能由夹具或 CI 替代。目标设备及实测证据缺失；原硬件/真实流验收标准不变。试验状态见 `docs/M4_HW01_ASM330LHH.md`。
 
 
 ## REQ-IMU-029 低功耗、休眠唤醒和中断保留

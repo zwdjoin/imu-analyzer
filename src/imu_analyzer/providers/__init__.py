@@ -19,6 +19,14 @@ from .iio import (
     iio_scan_layout_data,
     load_iio_scan_layout,
 )
+from .sysfs import (
+    SysfsObservedSetting,
+    SysfsPollingLayout,
+    SysfsPollingProvider,
+    SysfsRawChannel,
+    load_sysfs_polling_layout,
+    sysfs_polling_layout_data,
+)
 from .tcp import TcpJsonProvider
 
 __all__ = [
@@ -33,9 +41,15 @@ __all__ = [
     "ProviderBatch",
     "ProviderGap",
     "RecordingAssembler",
+    "SysfsObservedSetting",
+    "SysfsPollingLayout",
+    "SysfsPollingProvider",
+    "SysfsRawChannel",
     "TcpJsonProvider",
     "TemperatureBatch",
     "VirtualIioProvider",
     "iio_scan_layout_data",
     "load_iio_scan_layout",
+    "load_sysfs_polling_layout",
+    "sysfs_polling_layout_data",
 ]
