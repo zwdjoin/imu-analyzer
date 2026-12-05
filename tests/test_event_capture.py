@@ -236,6 +236,55 @@ def test_iio_cli_accepts_source_provenance_without_claiming_measured(tmp_path):
     assert "report_metadata" in dict(recording.metadata)
 
 
+def test_event_capture_preserves_caller_classification_basis(tmp_path):
+    from imu_analyzer.providers import CaptureConfiguration
+
+    recorder = EventTriggeredRecorder(
+        EventCaptureBuffer(pre_seconds=0.0, post_seconds=0.0),
+        PeakThresholdTrigger(sensor="acceleration", threshold=1.0),
+        lambda event_id: tmp_path / f"{event_id}.csv",
+    )
+    recorder.start(
+        "sensor:test", "unspecified", CaptureConfiguration(),
+        source_classification_basis="validated against device asset log",
+    )
+    saved = recorder.on_batch(_batch(0, 0.0, 2.0), received_monotonic_s=0.0)
+    assert saved is not None
+    recording = load_csv(saved)
+    assert recording.source_kind == "unspecified"
+    assert recording.source_classification_basis == "validated against device asset log"
+
+
+def test_capture_stream_uses_one_build_metadata_snapshot_for_all_outputs(tmp_path, monkeypatch):
+    from imu_analyzer import streaming
+
+    snapshots = []
+
+    def changing_metadata():
+        snapshots.append(len(snapshots) + 1)
+        return {"software": {"version": "test"}, "build": {"source_revision": str(snapshots[-1])}}
+
+    monkeypatch.setattr(streaming, "report_metadata", changing_metadata)
+    recorder = EventTriggeredRecorder(
+        EventCaptureBuffer(pre_seconds=0.0, post_seconds=0.0),
+        PeakThresholdTrigger(sensor="acceleration", threshold=1.0),
+        lambda event_id: tmp_path / f"{event_id}.csv",
+    )
+    capture_stream(
+        FakeProvider([_batch(0, 0.0, 2.0)], source="fake:snapshot"),
+        tmp_path / "continuous.csv",
+        max_batches=1,
+        event_recorder=recorder,
+    )
+    continuous = load_csv(tmp_path / "continuous.csv")
+    event = load_csv(recorder.saved[0])
+    continuous_provenance = json.loads(dict(continuous.metadata)["report_metadata"])
+    event_provenance = json.loads(dict(event.metadata)["report_metadata"])
+    assert snapshots == [1]
+    assert continuous_provenance == event_provenance
+    assert continuous_provenance["build"]["source_revision"] == "1"
+
+
 def test_capture_stream_samples_receiver_time_before_incremental_disk_write(tmp_path, monkeypatch):
     from imu_analyzer.streaming import StreamingCsvWriter
 

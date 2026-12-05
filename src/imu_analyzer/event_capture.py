@@ -289,6 +289,7 @@ class EventTriggeredRecorder:
         self.source_declaration: str | None = None
         self.source_verification_basis: str | None = None
         self.source_classification_basis: str | None = None
+        self.provenance_metadata: dict[str, object] | None = None
         self.configuration = CaptureConfiguration()
         self.saved: list[Path] = []
 
@@ -297,6 +298,7 @@ class EventTriggeredRecorder:
         *, source_declaration: str | None = None,
         source_verification_basis: str | None = None,
         source_classification_basis: str | None = None,
+        provenance_metadata: dict[str, object] | None = None,
     ) -> None:
         self.source = source
         self.source_kind = source_kind
@@ -304,6 +306,7 @@ class EventTriggeredRecorder:
         self.source_declaration = source_declaration
         self.source_verification_basis = source_verification_basis
         self.source_classification_basis = source_classification_basis
+        self.provenance_metadata = dict(provenance_metadata or report_metadata())
 
     def _save(self, capture: EventCapture) -> Path:
         from .streaming import StreamingCsvWriter
@@ -314,7 +317,7 @@ class EventTriggeredRecorder:
         metadata = {
             **self.metadata,
             "capture_type": "triggered_event_window",
-            "report_metadata": json.dumps(report_metadata(), sort_keys=True, separators=(",", ":")),
+            "report_metadata": json.dumps(self.provenance_metadata, sort_keys=True, separators=(",", ":")),
             "event_capture": json.dumps({
                 "event_id": capture.event_id,
                 "window_basis": "receiver_monotonic_batch_arrival",
@@ -341,7 +344,8 @@ class EventTriggeredRecorder:
             configuration=self.configuration,
             source_declaration=self.source_declaration,
             source_verification_basis=self.source_verification_basis,
-            source_classification_basis=(
+            provenance_metadata=self.provenance_metadata,
+            source_classification_basis=self.source_classification_basis or (
                 "software-generated provider stream; not measured"
                 if self.source_kind == "simulated"
                 else "TCP provider source is not independently verified"
