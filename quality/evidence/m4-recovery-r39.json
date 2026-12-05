@@ -1,0 +1,23 @@
+{
+  "command": "/tmp/maef-0.2.2-venv/bin/maef progress recover --project . --summary",
+  "maef_version": "0.2.2",
+  "upstream_main_commit": "21d5518355ee00856278799b97cc71cd9b126a6e",
+  "upstream_issue_64": {
+    "state": "CLOSED",
+    "fix_pr": 69,
+    "merge_commit": "21d5518355ee00856278799b97cc71cd9b126a6e"
+  },
+  "status": "NEEDS_REVALIDATION",
+  "exit_code": 1,
+  "revision": 39,
+  "current_head": "f3d75d3d21231f20a8af493af961cac372776d60",
+  "current_branch": "feat/m4-provider-core",
+  "checkpoint_run_id": "imu-analyzer-m4-2026-12-05-r39",
+  "stale_tests": 51,
+  "stale_tasks": 17,
+  "stale_task_scope": ["M1", "M2"],
+  "ready_to_resume": false,
+  "revalidation_required": true,
+  "interpretation": "M3 shared event tasks and M4 provider core are current with matching test evidence. Remaining stale items are historical M1/M2 evidence. No historical test/task ID was deleted or rewritten; MAEF Issue #64's upstream recovery defect is fixed and closed.",
+  "formal_acceptance": "NOT_ASSESSED"
+}
