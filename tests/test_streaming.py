@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 import threading
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -215,3 +216,33 @@ def test_streaming_writer_rejects_unit_clock_changes_and_existing_files(tmp_path
             source_kind="simulated",
             configuration=CaptureConfiguration(),
         )
+
+
+def test_streaming_writer_rejects_blank_measured_provenance(tmp_path):
+    with pytest.raises(ValueError, match="non-empty string"):
+        StreamingCsvWriter(
+            tmp_path / "blank-source.csv",
+            source="tcp://device.example:9100",
+            source_kind="measured",
+            source_declaration="   ",
+            source_verification_basis="site observation",
+            configuration=CaptureConfiguration(),
+        )
+    assert not (tmp_path / "blank-source.csv.capture.lock").exists()
+
+
+def test_streaming_writer_hashes_large_capture_log_without_read_bytes(tmp_path, monkeypatch):
+    writer = StreamingCsvWriter(
+        tmp_path / "large-log.csv",
+        source="fake:large-log",
+        source_kind="simulated",
+        configuration=CaptureConfiguration(),
+    )
+    writer.append(ProviderBatch(
+        0,
+        _axis([0.0], "g"),
+        _axis([0.001], "deg/s"),
+        clock_metadata=(("fixture", "x" * (2 * 1024 * 1024)),),
+    ))
+    monkeypatch.setattr(Path, "read_bytes", lambda _self: (_ for _ in ()).throw(AssertionError()))
+    assert writer.finalize().is_file()

@@ -81,7 +81,7 @@ These rules have reproducible synthetic/reference tests only. Real-device noise 
 
 ## M4 software capture (TCP loopback/provider only)
 
-The `capture-tcp` command stores a newline-delimited JSON IMU stream through the shared provider interface. This is a software integration path; it does not connect to IIO devices, configure sensors, or establish that a remote source is physical hardware. TCP recordings are classified `unspecified` unless a separate trusted workflow supplies provenance; fake/synthetic data remains `simulated`.
+The `capture-tcp` command stores a newline-delimited JSON IMU stream through the shared provider interface. This is a software integration path; it does not connect to IIO devices, configure sensors, or establish that a remote source is physical hardware. TCP recordings are classified `unspecified` unless a separate trusted workflow supplies provenance; fake/synthetic data remains `simulated`. Specify a duration or batch limit; an open-ended run requires `--unbounded`, warns that storage can grow until exhausted, and stops cleanly on Ctrl-C.
 
 ```bash
 imu-analyzer capture-tcp 127.0.0.1 9100 capture.csv \

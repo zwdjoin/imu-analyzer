@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import socket
+import struct
 import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -129,6 +130,47 @@ def test_tcp_provider_reconnects_and_reports_remote_batch_gap():
     assert errors == []
 
 
+def test_tcp_provider_reconnects_after_reset_and_reports_transport_gap():
+    listener = socket.socket()
+    listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    listener.bind(("127.0.0.1", 0))
+    listener.listen()
+    listener.settimeout(3)
+    errors: list[str] = []
+
+    def serve() -> None:
+        try:
+            peer, _ = listener.accept()
+            peer.sendall(_line(_batch(0, 1.0)))
+            peer.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+            peer.close()
+            peer, _ = listener.accept()
+            with peer:
+                peer.sendall(_line(_batch(1, 1.02)))
+        except OSError as exc:
+            errors.append(str(exc))
+
+    worker = threading.Thread(target=serve, daemon=True)
+    worker.start()
+    provider = TcpJsonProvider(
+        "127.0.0.1", listener.getsockname()[1], reconnect_attempts=1, retry_delay_s=0
+    )
+    provider.start(CaptureConfiguration())
+    try:
+        assert provider.read_batch().sequence == 0
+        disconnected = provider.read_batch()
+        assert disconnected.gaps[0].reason.startswith("TCP transport disconnected")
+        resumed = provider.read_batch()
+        assert resumed.sequence == 2
+        assert dict(resumed.clock_metadata)["connection_epoch"] == "2"
+    finally:
+        provider.stop()
+        listener.close()
+        worker.join(timeout=4)
+    assert not worker.is_alive()
+    assert errors == []
+
+
 def test_tcp_provider_reports_read_timeout_without_ending_stream():
     with _tcp_server([b""], idle_after_accept=0.15) as (port, errors):
         provider = TcpJsonProvider("127.0.0.1", port, read_timeout_s=0.03, reconnect_attempts=0)
@@ -215,3 +257,9 @@ def test_capture_tcp_cli_writes_existing_recording_format(tmp_path, capsys):
     assert recording.angular_velocity.unit == "deg/s"
     assert dict(recording.metadata)["capture_status"] == "complete"
     assert errors == []
+
+
+def test_capture_tcp_cli_requires_an_explicit_open_ended_capture_choice(tmp_path, capsys):
+    result = run(["capture-tcp", "127.0.0.1", "9100", str(tmp_path / "unbounded.csv")])
+    assert result == 2
+    assert "pass --unbounded" in capsys.readouterr().err

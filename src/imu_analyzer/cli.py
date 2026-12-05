@@ -40,6 +40,10 @@ def _parser() -> argparse.ArgumentParser:
     capture_tcp.add_argument("output", type=Path, help="new CSV path; existing files are not overwritten")
     capture_tcp.add_argument("--duration", type=float, help="stop after this many seconds")
     capture_tcp.add_argument("--max-batches", type=int, help="stop after receiving this many batches")
+    capture_tcp.add_argument(
+        "--unbounded", action="store_true",
+        help="allow capture without a duration/batch limit; output storage can grow until Ctrl-C",
+    )
     capture_tcp.add_argument("--connect-timeout", type=float, default=3.0)
     capture_tcp.add_argument("--read-timeout", type=float, default=1.0)
     capture_tcp.add_argument("--reconnect-attempts", type=int, default=3)
@@ -164,6 +168,15 @@ def run(arguments: Sequence[str] | None = None) -> int:
             from .providers import TcpJsonProvider
             from .streaming import CaptureInterruptedError, capture_stream
 
+            if args.duration is None and args.max_batches is None:
+                if not args.unbounded:
+                    raise ValueError(
+                        "set --duration or --max-batches; pass --unbounded to opt into open-ended disk use"
+                    )
+                print(
+                    "imu-analyzer: open-ended capture can grow until storage is exhausted; press Ctrl-C to stop",
+                    file=sys.stderr,
+                )
             provider = TcpJsonProvider(
                 args.host,
                 args.port,

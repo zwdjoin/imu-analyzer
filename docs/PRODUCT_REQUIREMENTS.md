@@ -396,9 +396,9 @@
 - 验收标准：断连恢复、时间戳连续性、取消、数据完整性和资源边界均在真实流源测试。
 - 批准依据：2026-12-05 用户（项目验收主体）在当前 IMU 分析软件 ChatGPT 项目会话明确确认批准 M4 全阶段软件研发范围；历史候选采样率、量程、缓存长度等不自动定案。
 - 实施授权：用户 2026-12-05 独立授权 M4 软件设计、实现、模拟/fake provider、虚拟 IIO、TCP 回环、测试、评审和普通 PR 通过门禁后集成；真实设备连接、配置写入、采集、实车操作及实测验收须按实际环境另行授权。详见 HANDOVER.md。
-- 实现证据：PR #31 增加 `capture-tcp HOST PORT OUTPUT`、可配置连接/读取超时与有限重连、逐批增量 CSV + sidecar/capture-log 写入；连接关闭和远端序号缺失显式记录，恢复后继续录制。仅 fake、虚拟 provider 与本地 TCP loopback 可用于软件验证；尚无运行 GUI 中的实时波形、真实设备长流、实测取消延迟/资源门槛或目标速率完整性验收。
+- 实现证据：PR #31 增加 `capture-tcp HOST PORT OUTPUT`、可配置连接/读取超时与有限重连、逐批增量 CSV + sidecar/capture-log 写入；EOF 和传输 reset 显式记录并尝试恢复，远端序号缺失显式记录，恢复后继续录制。CLI 要求时长/批次上限，或显式 `--unbounded` 并提示存储可持续增长；Ctrl-C 可结束采集。仅 fake、虚拟 provider 与本地 TCP loopback 可用于软件验证；尚无运行 GUI 中的实时波形、真实设备长流、实测取消延迟/资源门槛或目标速率完整性验收。
 - 集成证据：PR #31 待 CI、独立评审及质量门禁后集成；最终链接和 merge 由 HANDOVER 更新。
-- 测试证据：`tests/test_tcp_provider.py`、`tests/test_streaming.py` 验证 loopback 断连/重连、显式批次 gap、超时、CLI 输出、限制批次停止、完整/中断文件、不同传感器时间戳及不覆盖现有文件；不能替代真实流源验收。
+- 测试证据：`tests/test_tcp_provider.py`、`tests/test_streaming.py` 验证 loopback EOF/reset 重连、显式批次 gap、超时、CLI 输出和开环录制选择、限制批次/取消停止、完整/中断文件、分块哈希、大日志低内存路径、不同传感器时间戳及不覆盖现有文件；不能替代真实流源验收。
 - 验收证据：无。
 - 状态依据：既有需求的软件研发范围已获批准及实施授权；实现、集成和验收待实际证据。原硬件/真实流验收标准不变，真实设备操作另行授权。
 

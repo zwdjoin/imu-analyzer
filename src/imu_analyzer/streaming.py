@@ -30,6 +30,14 @@ def _gap_dict(gap: ProviderGap) -> dict[str, object]:
     }
 
 
+def _sha256_file(path: Path, *, chunk_bytes: int = 1024 * 1024) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        while chunk := stream.read(chunk_bytes):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 @dataclass(frozen=True, slots=True)
 class CaptureRunResult:
     output: Path
@@ -83,7 +91,17 @@ class StreamingCsvWriter:
             raise ValueError("capture source must not be empty")
         if source_kind not in {"simulated", "measured", "unspecified"}:
             raise ValueError("capture source kind is invalid")
-        if source_kind == "measured" and not (source_declaration and source_verification_basis):
+        for name, value in (
+            ("source_declaration", source_declaration),
+            ("source_verification_basis", source_verification_basis),
+            ("source_classification_basis", source_classification_basis),
+        ):
+            if value is not None and (not isinstance(value, str) or not value.strip()):
+                raise ValueError(f"capture {name} must be a non-empty string when provided")
+        if source_kind == "measured" and not (
+            isinstance(source_declaration, str) and source_declaration.strip()
+            and isinstance(source_verification_basis, str) and source_verification_basis.strip()
+        ):
             raise ValueError("measured capture requires a declaration and verification basis")
         if max_gap_entries < 0:
             raise ValueError("max_gap_entries must be non-negative")
@@ -365,7 +383,7 @@ class StreamingCsvWriter:
         metadata_temp: Path | None = None
         renamed: list[Path] = []
         try:
-            log_digest = hashlib.sha256(self._log_temp_path.read_bytes()).hexdigest()
+            log_digest = _sha256_file(self._log_temp_path)
             temperature_digest = self._temperature_digest()
             metadata_temp = self._write_sidecar(log_digest, temperature_digest)
             output_pairs = (

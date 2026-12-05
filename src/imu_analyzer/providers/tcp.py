@@ -19,6 +19,10 @@ from .core import (
 )
 
 
+class _TcpTransportDisconnect(ConnectionError):
+    """Transport failure that ends one connection but permits a reconnect."""
+
+
 def _unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
     result: dict[str, object] = {}
     for key, value in pairs:
@@ -198,6 +202,16 @@ class TcpJsonProvider:
                 chunk = self._socket.recv(min(4096, self.max_line_bytes - len(self._buffer)))
             except TimeoutError as exc:
                 raise TimeoutError("TCP stream read timed out") from exc
+            except OSError as exc:
+                incomplete = bool(self._buffer)
+                self._buffer.clear()
+                self._close_socket()
+                self._needs_reconnect = True
+                reason = (
+                    "TCP transport interrupted an incomplete JSON batch; partial batch discarded"
+                    if incomplete else f"TCP transport disconnected: {exc}"
+                )
+                raise _TcpTransportDisconnect(reason) from exc
             if not chunk:
                 if self._buffer:
                     raise ValueError("TCP stream ended with an incomplete JSON line")
@@ -296,7 +310,15 @@ class TcpJsonProvider:
             raise ValueError("max_samples must be positive")
         if self._needs_reconnect:
             self._reconnect()
-        line = self._read_line()
+        try:
+            line = self._read_line()
+        except _TcpTransportDisconnect as exc:
+            batch = ProviderBatch(
+                sequence=self._sequence,
+                gaps=(ProviderGap("stream", str(exc)),),
+            )
+            self._sequence += 1
+            return batch
         if line is None:
             self._close_socket()
             self._needs_reconnect = True
