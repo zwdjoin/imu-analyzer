@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import os
@@ -16,6 +17,16 @@ if not os.environ.get("DISPLAY") and not os.environ.get("WAYLAND_DISPLAY"):
 
 
 from .csv_io import CsvFormatError
+
+
+def _iio_layout_metadata(layout) -> tuple[tuple[str, str], ...]:
+    from .providers import iio_scan_layout_data
+
+    serialized = json.dumps(
+        iio_scan_layout_data(layout), sort_keys=True, separators=(",", ":"), allow_nan=False
+    )
+    digest = hashlib.sha256(serialized.encode("utf-8")).hexdigest()
+    return (("iio_scan_layout", serialized), ("iio_scan_layout_sha256", digest))
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -317,7 +328,10 @@ def run(arguments: Sequence[str] | None = None) -> int:
                 provider = VirtualIioProvider(
                     scan_stream, layout, frames_per_batch=args.frames_per_batch
                 )
-                result = capture_stream(provider, args.output, max_batches=args.max_batches)
+                result = capture_stream(
+                    provider, args.output, max_batches=args.max_batches,
+                    metadata=_iio_layout_metadata(layout),
+                )
             print(json.dumps({
                 "output": str(result.output), "batches": result.batch_count,
                 "acceleration_samples": result.acceleration_samples,
@@ -370,6 +384,7 @@ def run(arguments: Sequence[str] | None = None) -> int:
                 result = capture_stream(
                     provider, args.output, requested=requested, duration_s=args.duration,
                     max_batches=args.max_batches, stop_event=stop_event,
+                    metadata=_iio_layout_metadata(layout),
                 )
             finally:
                 if previous_sigint is not None:

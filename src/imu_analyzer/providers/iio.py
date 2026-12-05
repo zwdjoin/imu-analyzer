@@ -30,6 +30,9 @@ IioRole = Literal[
 ]
 _SUPPORTED_FORMATS = {"<b", "<B", "<h", "<H", "<i", "<I", "<q", "<Q", "<f", "<d",
                       ">b", ">B", ">h", ">H", ">i", ">I", ">q", ">Q", ">f", ">d"}
+_MAX_IIO_FRAME_BYTES = 64 * 1024
+_MAX_IIO_BATCH_BYTES = 1024 * 1024
+_MAX_IIO_FRAMES_PER_BATCH = 256
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,8 +73,8 @@ class IioScanLayout:
     temperature_clock: str = "iio_scan_timestamp"
 
     def __post_init__(self) -> None:
-        if self.frame_size <= 0 or not self.channels:
-            raise ValueError("IIO scan layout requires a positive frame size and channels")
+        if self.frame_size <= 0 or self.frame_size > _MAX_IIO_FRAME_BYTES or not self.channels:
+            raise ValueError("IIO scan layout requires channels and a frame size from 1 to 65536 bytes")
         roles = [channel.role for channel in self.channels]
         if len(roles) != len(set(roles)):
             raise ValueError("IIO scan layout roles must be unique")
@@ -127,8 +130,8 @@ class IioBufferProvider:
         expected_kind: RecordingKind = "simulated" if source.startswith("virtual-iio:") else "unspecified"
         if source_kind is not None and source_kind != expected_kind:
             raise ValueError(f"{source} source kind must be {expected_kind}")
-        if frames_per_batch <= 0:
-            raise ValueError("frames_per_batch must be positive")
+        if not 0 < frames_per_batch <= _MAX_IIO_FRAMES_PER_BATCH:
+            raise ValueError("frames_per_batch must be between 1 and 256")
         self._stream = stream
         self.layout = layout
         self._source = source
@@ -163,7 +166,11 @@ class IioBufferProvider:
             raise RuntimeError("provider has not been started")
         if max_samples <= 0:
             raise ValueError("max_samples must be positive")
-        frame_count = min(max_samples, self.frames_per_batch)
+        frame_count = min(
+            max_samples, self.frames_per_batch, _MAX_IIO_BATCH_BYTES // self.layout.frame_size
+        )
+        if frame_count < 1:
+            raise ValueError("IIO scan frame exceeds the maximum batch byte budget")
         needed = frame_count * self.layout.frame_size
         would_block = False
         while len(self._remainder) < needed:
@@ -256,6 +263,24 @@ class VirtualIioProvider(IioBufferProvider):
         )
 
 
+class _NonblockingIioStream:
+    """Small os.read adapter that preserves EAGAIN instead of treating it as EOF."""
+
+    def __init__(self, descriptor: int) -> None:
+        self._descriptor = descriptor
+
+    def fileno(self) -> int:
+        return self._descriptor
+
+    def read(self, size: int) -> bytes:
+        return os.read(self._descriptor, size)
+
+    def close(self) -> None:
+        if self._descriptor >= 0:
+            os.close(self._descriptor)
+            self._descriptor = -1
+
+
 def load_iio_scan_layout(path: str | Path) -> IioScanLayout:
     """Load an explicit, reviewed scan layout; never infer sysfs or device settings."""
     data = json.loads(Path(path).read_text(encoding="utf-8"))
@@ -281,6 +306,27 @@ def load_iio_scan_layout(path: str | Path) -> IioScanLayout:
     )
 
 
+def iio_scan_layout_data(layout: IioScanLayout) -> dict[str, object]:
+    """Return the complete normalized decoder contract for sidecar traceability."""
+    return {
+        "frame_size": layout.frame_size,
+        "acceleration_unit": layout.acceleration_unit,
+        "angular_velocity_unit": layout.angular_velocity_unit,
+        "temperature_clock": layout.temperature_clock,
+        "channels": [
+            {
+                "role": channel.role,
+                "byte_offset": channel.byte_offset,
+                "struct_format": channel.struct_format,
+                "scale": channel.scale,
+                "offset": channel.offset,
+                "unit": channel.unit,
+            }
+            for channel in layout.channels
+        ],
+    }
+
+
 class IioDeviceProvider:
     """Read an explicitly selected, externally preconfigured Linux IIO buffer.
 
@@ -296,8 +342,8 @@ class IioDeviceProvider:
         frames_per_batch: int = 64,
         read_timeout_s: float = 1.0,
     ) -> None:
-        if frames_per_batch <= 0:
-            raise ValueError("frames_per_batch must be positive")
+        if not 0 < frames_per_batch <= _MAX_IIO_FRAMES_PER_BATCH:
+            raise ValueError("frames_per_batch must be between 1 and 256")
         if not np.isfinite(read_timeout_s) or read_timeout_s <= 0:
             raise ValueError("IIO read timeout must be finite and positive")
         self.device_path = Path(device_path)
@@ -306,7 +352,7 @@ class IioDeviceProvider:
         self.read_timeout_s = read_timeout_s
         self._source = f"iio:{self.device_path.name}"
         self._source_kind: RecordingKind = "unspecified"
-        self._stream: BinaryIO | None = None
+        self._stream: _NonblockingIioStream | None = None
         self._decoder: IioBufferProvider | None = None
 
     @property
@@ -321,11 +367,7 @@ class IioDeviceProvider:
         if self._decoder is not None:
             raise RuntimeError("IIO provider is already running")
         descriptor = os.open(self.device_path, os.O_RDONLY | os.O_NONBLOCK)
-        try:
-            self._stream = os.fdopen(descriptor, "rb", buffering=0)
-        except OSError:
-            os.close(descriptor)
-            raise
+        self._stream = _NonblockingIioStream(descriptor)
         self._decoder = IioBufferProvider(
             self._stream, self.layout, source=self._source,
             frames_per_batch=self.frames_per_batch,

@@ -16,6 +16,7 @@ from .iio import (
     IioDeviceProvider,
     IioScanLayout,
     VirtualIioProvider,
+    iio_scan_layout_data,
     load_iio_scan_layout,
 )
 from .tcp import TcpJsonProvider
@@ -35,5 +36,6 @@ __all__ = [
     "TcpJsonProvider",
     "TemperatureBatch",
     "VirtualIioProvider",
+    "iio_scan_layout_data",
     "load_iio_scan_layout",
 ]
