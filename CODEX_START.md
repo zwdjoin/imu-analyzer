@@ -4,7 +4,7 @@
 
 1. 核查实时 GitHub main、当前授权 PR、工作区、宿主能力及实际可用 MAEF 版本、Skill 发现/加载证据。若授权 PR 未合并，先在其最新 head 运行 `maef requirement check --registry docs/PRODUCT_REQUIREMENTS.md` 并核对退出码、适用文档门禁和最新必需 CI，满足后合并，再从 main 接管；不覆盖并发修改。
 2. 优先读取 AGENTS.md、HANDOVER.md、正式需求中 REQ-IMU-019 至 024、M2_SOFTWARE_ACCEPTANCE.md、相关架构和 SIGNAL_ANALYSIS.md；按需加载历史来源与证据，不重扫全仓或重复开发 M2。
-3. 恢复 revision 33 及实时状态，核查 MAEF Issue #64 和最新官方恢复行为。当前 M3 工作分支、progress check/recover 结果及必要证据见 HANDOVER.md 最新恢复入口；先读摘要与必要文件，不重扫历史账本。复用有效 M3 测试；不删除旧记录、不绕过状态机、不改 MAEF 源码、不伪造 VALID。框架问题不阻塞已授权软件研发。
+3. 恢复 revision 34 及实时状态，核查 MAEF Issue #64 和最新官方恢复行为。当前 M3 工作分支、progress check/recover 结果及必要证据见 HANDOVER.md 最新恢复入口；先读摘要与必要文件，不重扫历史账本。复用有效 M3 测试；不删除旧记录、不绕过状态机、不改 MAEF 源码、不伪造 VALID。框架问题不阻塞已授权软件研发。
 4. M2 REQ-IMU-014 至 018 正式软件验收通过，018 限代表性数值一致；013 真实设备验收延期、IMPLEMENTED。Windows/macOS 验收继续延期。保留既有 M1/M2 需求与验收范围。
 5. M3 REQ-IMU-019 至 024 已批准并获独立实施授权：环境背景基线、振动事件分割、强度分级、规则波形识别、检测/强度/形态/行为输出分离、事件记录及验证集。复用 M2 算法核心，按依赖选择最小完整可运行切片；GUI/CLI 提供实际事件分析工作流，保持 raw 不变及来源/参数/版本可追溯。未知或混合样本允许 unknown，不把波形等同于碰撞或剐蹭行为，不将候选阈值作为量产值。
 6. 用可复现合成/独立参考样本验证算法、边界与工作流；真实标注或设备校准缺失则保留原验收标准及实测缺口，不虚构数据、精度或批准。不进入 M4 硬件采集、M5 行为识别/机器学习或 M6 产品化；额外实车采集未授权。
