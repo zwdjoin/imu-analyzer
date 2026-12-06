@@ -387,7 +387,8 @@
 - 集成证据：provider 核心由 PR #30（merge `d85e50d92d8e7ede5734658bb16cf32e7e41cd00`）集成；TCP/连续录制切片由 PR #31 集成；只读 IIO provider、虚拟 IIO 与事件采集由 PR #33（head `f0813b7d669ebf3e706b6a8e6631b4795f05bdec`，merge `ed0e866ea72056fbcb35b587430e0953c32f1351`）集成；来源声明、核验依据及构建追溯由 PR #34（head `edb43407ba64e89b117062e4a7ae243f648879f4`，merge `f90d52572b8e5e436b43eccae615a144921b1730`）集成。
 - 测试证据：`tests/test_providers.py` 覆盖独立时钟、IIO binary scan 物理缩放、配置 unknown、gap、批次元数据、CSV 往返及错误拒绝；OS pipe 回归核验只读非阻塞 flags、EAGAIN 后部分 scan 保留及超限帧拒绝。新增 `tests/test_sysfs_provider.py` 验证显式 sysfs 映射、原始/换算样本、只读配置读回与 requested/effective 并存、读取耗时/主机时间、失败轴 gap、来源保持 unspecified 及 CLI CSV/sidecar/capture-log 输出，并拒绝 NaN/±Inf 观测配置。`tests/test_event_capture.py` 覆盖虚拟 IIO CLI、来源分类、layout sidecar JSON/hash 及本批 source/build provenance。PR #34 最终 head 的既有全量回归为 177 项通过；本批仅运行 sysfs、provider、streaming 相关 32 项，没有重复全量回归。上述均属软件验证，不构成设备或网络部署验收。
 - 验收证据：本次独立需求核对建议仅确认已有软件交付范围，不构成正式验收或真实设备验收；见 `docs/M4_SOFTWARE_ACCEPTANCE.md`。PR #34 精确 head CI run `47531440034` 的 Python 3.11/3.12 均 SUCCESS，独立评审无阻断；本地 177 项回归复用既有记录。
-- 状态依据：维持 IMPLEMENTED：既有 IIO/TCP 实现已集成；本分支 sysfs 轮询切片只有在通过 PR 门禁并集成后才计入正式集成证据。状态不表示 ASM330 或任一真实设备已验收。目标硬件访问缺失，未读取/验证真实驱动 sysfs layout、实际 ODR/采样质量或来源；设备发现、scan layout 自动校验及来源独立审计仍为明确缺口，原真实设备验收标准不变。硬件实验进展见 `docs/M4_HW01_ASM330LHH.md`。
+- 集成证据（M4-HW01）：显式只读 sysfs polling provider 已随 PR #36 合入 main，PR head `93123c25a3239412febadd3973dd484608dc7083`，merge `12d473bea9c6ac7598e4fae0e3ec3e4900304522`。Python 3.11/3.12 CI run `47543842636` 均 SUCCESS，独立评审在精确 head 无阻断；实测缺口见 `docs/M4_HW01_ASM330LHH.md`。
+- 状态依据：维持 IMPLEMENTED：既有 IIO/TCP 与 sysfs polling 软件能力均已通过 PR 集成。状态不表示 ASM330 或任一真实设备已验收。目标硬件访问缺失，未读取/验证真实驱动 sysfs layout、实际 ODR/采样质量或来源；设备发现、scan layout 自动校验及来源独立审计仍为明确缺口，原真实设备验收标准不变。硬件实验进展见 `docs/M4_HW01_ASM330LHH.md`。
 
 
 ## REQ-IMU-026 连续流、断连恢复和实时录制
@@ -432,7 +433,8 @@
 - 集成证据：requested/effective provider 合同随 PR #30 集成；IIO `--request-config` sidecar 保留 requested 值而 effective 为 unknown，随 PR #33（head `f0813b7d669ebf3e706b6a8e6631b4795f05bdec`，merge `ed0e866ea72056fbcb35b587430e0953c32f1351`）集成。目标型号 ODR、scale、带宽、FIFO 和频响仍未实测。
 - 测试证据：软件测试核验 requested 值记录、effective unknown、未写入设备配置和单位/layout traceability；没有实际设备配置或频响测试。
 - 验收证据：无。
-- 状态依据：维持 APPROVED；本分支的软件只读属性观察实现尚待 PR 集成和代码评审。原验收还要求实际配置与输出频响/时钟核验，不能由夹具或 CI 替代。目标设备及实测证据缺失；原硬件/真实流验收标准不变。试验状态见 `docs/M4_HW01_ASM330LHH.md`。
+- 集成证据（M4-HW01）：PR #36 合入的 `SysfsPollingProvider` 支持显式 profile 中 scale/offset/配置属性的只读观察，并保留 requested/effective；未配置的设备属性仍 unknown。不自动发现属性或推导未读取的量程/带宽/FIFO。
+- 状态依据：维持 APPROVED；sysfs 属性观察软件路径已集成，但原验收要求实际配置与输出频响/时钟核验，不能由夹具或 CI 替代。目标设备及实测证据缺失；原硬件/真实流验收标准不变。试验状态见 `docs/M4_HW01_ASM330LHH.md`。
 
 
 ## REQ-IMU-029 低功耗、休眠唤醒和中断保留
@@ -664,3 +666,18 @@
 - 测试证据：无自动敏感数据扫描/数据来源认证证据。
 - 验收证据：规则已确认，但不宣称存在自动审计或全仓隐私验证。
 - 状态依据：发布边界获批准；实际内容仍须逐次检查。
+
+
+## REQ-IMU-044 Ubuntu 本地验证版与可复制诊断闭环
+
+- 需求状态：IMPLEMENTED
+- 来源：用户 2026-12-06 提交的“IMU Analyzer Local Validation Edition 0.1 自主持续研发与本地可验证版本交付任务”。
+- 目标与范围：复用现有 M1–M3 与 M4 软件能力，交付无需真实 IMU/TBOX 的 Ubuntu 本地验证流程，供用户以确定性模拟场景及自己的 CSV/版本化 JSON 记录运行数据质量检查、分析和可复制诊断。只复用已有需求能力并补齐串接缺口；不建立第二套分析/数据/需求系统。
+- 验收标准：Python 3.11+ Ubuntu 源码安装步骤可执行；八类明确标记 `simulated` 的六轴场景由 seed 与参数确定且可复现；CSV/JSON 导入保留原始独立时钟、单位、来源和配置并明确拒绝坏数据，不静默修正或补样；CLI 可执行模拟、分析、数据质量诊断及全场景验证；现有 GUI 可配置生成模拟数据、导入记录、查看六轴/采样质量/事件并导出原始、分析及诊断报告；诊断 JSON/Markdown/短文本含软件/构建/OS/Python、source、输入 SHA-256、设备/配置元数据（可用时）、算法版本/参数、样本/质量/间隔、事件摘要、错误/警告与耗时；source kind 只信显式来源元数据，不将模拟数据标为 measured；事件行为推断未知时输出 unknown。模拟/CSV 软件测试不声明真实硬件性能、识别准确率或正式实测验收。
+- 批准依据：用户 2026-12-06 明确要求交付 Local Validation Edition 0.1，并逐项给出 A–F 功能和自动化验证标准。
+- 实施授权：上述离线验证版范围获用户独立实施授权，可自主完善模拟场景、CSV/JSON 导入诊断、已有分析复用、CLI/GUI、诊断报告、Ubuntu 安装/启动、测试、评审、修复及普通 PR 通过门禁后合并。不得据此连接/操作 TBOX、修改配置/驱动/HAL、实施真实或实车碰撞实验，不得启动 M5/M6 或修改 MAEF 源码。
+- 实现证据：`feat/local-validation-edition-0.1` 实现提交 `7a2c9ff9e4e40cf7303e48510dbf061e5e90cd83`；版本化严格 JSON 与 CSV/JSON dispatch、确定性场景、诊断模块/CLI、GUI 控制/后台诊断导出及 Ubuntu 启动说明。提交位于 PR 前本地分支，集成仍待核实。
+- 集成证据：尚无 PR / main 集成结论；待推送后按实时 GitHub 记录。
+- 测试证据：实现 SHA `7a2c9ff9e4e40cf7303e48510dbf061e5e90cd83`：`.venv/bin/pytest -q` 194 passed/exit 0；`.venv/bin/ruff check src tests` exit 0；新增诊断/JSON/dispatch/测试文件 `ruff format --check` exit 0；`bash -n scripts/run_local_validation.sh` 与 `git diff --check` exit 0。全仓 `ruff format --check src tests` exit 1（36 个文件需重排，其中包含既有 M1–M4 文件；未批量改写无关代码）。MAEF requirement check `VALID`/exit 0（44 条，无问题），progress revision 66 `VALID`/exit 0；recover 仍 `NEEDS_REVALIDATION`/exit 1。详细输出与限制见 `quality/evidence/m4-local-validation-edition-0.1-tests.txt` 和 `quality/evidence/m4-local-validation-edition-0.1-maef.md`。
+- 验收证据：无；用户要求交付不等同于本项正式验收。
+- 状态依据：仅作为新批准的离线工作流验收基线；既有 REQ-IMU-034 的 M5 识别/事件报告范围和 REQ-IMU-036 的 M6 产品化范围保持原边界与 PROPOSED 状态，M5/M6 不在本授权内。
