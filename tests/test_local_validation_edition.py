@@ -123,6 +123,11 @@ def test_cli_simulate_diagnose_and_validate_flow(tmp_path, capsys):
         == 0
     )
     assert load_recording(recording_path).source_kind == "simulated"
+    analysis_path = tmp_path / "analysis.json"
+    assert run(["analyze", str(recording_path), "--features", "--report", str(analysis_path)]) == 0
+    analysis = json.loads(analysis_path.read_text(encoding="utf-8"))
+    assert analysis["source_provenance"]["kind"] == "simulated"
+    assert analysis["metadata"]["scenario"] == "gentle_tap"
     report_path = tmp_path / "summary.md"
     assert (
         run(["diagnose", str(recording_path), "--format", "markdown", "--output", str(report_path)])

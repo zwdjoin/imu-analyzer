@@ -6,7 +6,7 @@ Cross-platform six-axis inertial sensor recording and analysis software, includi
 
 This local workflow uses the existing M1–M4 software and does not need an IMU device, TBOX, or Android container. It does not infer gravity direction or collision behavior. Simulated scenarios are software fixtures and cannot establish real-world detection accuracy.
 
-Ubuntu 22.04/24.04 needs Python 3.11 or newer, `python3-venv`, and pip. Install and launch the GUI with:
+Ubuntu 24.04 or newer provides a suitable Python 3.11+ runtime with `python3-venv` and pip. On Ubuntu 22.04, first provide Python 3.11+ and its matching `venv` module, then run the same script. Install and launch the GUI on Ubuntu 24.04+ with:
 
 ```bash
 sudo apt update
