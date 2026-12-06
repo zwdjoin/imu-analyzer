@@ -32,6 +32,19 @@ def _reject_constant(value: str) -> None:
     raise JsonRecordingError(f"non-finite JSON number {value} is not allowed")
 
 
+def _numeric_vector(value: Any, name: str) -> np.ndarray:
+    if not isinstance(value, list) or not value:
+        raise JsonRecordingError(f"{name} must be a non-empty JSON array of numbers")
+    if any(not isinstance(item, (int, float)) or isinstance(item, bool) for item in value):
+        raise JsonRecordingError(
+            f"{name} must contain JSON numbers only (booleans and strings are invalid)"
+        )
+    try:
+        return np.asarray(value, dtype=np.float64)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise JsonRecordingError(f"{name} contains an invalid numeric value: {exc}") from exc
+
+
 def _axis(data: Any, name: str) -> SensorAxis:
     required = {"timestamps_s", "x", "y", "z", "unit"}
     if not isinstance(data, dict) or set(data) != required:
@@ -40,10 +53,10 @@ def _axis(data: Any, name: str) -> SensorAxis:
         raise JsonRecordingError(f"{name}.unit must be a non-empty string")
     try:
         return SensorAxis(
-            np.asarray(data["timestamps_s"], dtype=np.float64),
-            np.asarray(data["x"], dtype=np.float64),
-            np.asarray(data["y"], dtype=np.float64),
-            np.asarray(data["z"], dtype=np.float64),
+            _numeric_vector(data["timestamps_s"], f"{name}.timestamps_s"),
+            _numeric_vector(data["x"], f"{name}.x"),
+            _numeric_vector(data["y"], f"{name}.y"),
+            _numeric_vector(data["z"], f"{name}.z"),
             data["unit"],
         )
     except (TypeError, ValueError) as exc:
@@ -133,8 +146,8 @@ def recording_from_data(data: Any) -> ImuRecording:
             raise JsonRecordingError(f"temperature must contain exactly {sorted(required)}")
         try:
             temperature = TemperatureSeries(
-                np.asarray(raw_temperature["timestamps_s"], dtype=np.float64),
-                np.asarray(raw_temperature["temperature_c"], dtype=np.float64),
+                _numeric_vector(raw_temperature["timestamps_s"], "temperature.timestamps_s"),
+                _numeric_vector(raw_temperature["temperature_c"], "temperature.temperature_c"),
                 raw_temperature["source"],
                 raw_temperature["sha256"],
             )

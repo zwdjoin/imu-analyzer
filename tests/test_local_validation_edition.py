@@ -5,7 +5,12 @@ import pytest
 
 from imu_analyzer.diagnostics import build_input_diagnostic_report, format_diagnostic_report
 from imu_analyzer.events import recording_fingerprint
-from imu_analyzer.json_io import JsonRecordingError, load_json_recording, save_json_recording
+from imu_analyzer.json_io import (
+    JsonRecordingError,
+    load_json_recording,
+    recording_to_data,
+    save_json_recording,
+)
 from imu_analyzer.recording_io import load_recording
 from imu_analyzer.simulator import Scenario, simulate_recording
 
@@ -62,13 +67,27 @@ def test_json_rejects_nonfinite_duplicate_keys_and_unverified_measured(tmp_path)
     with pytest.raises(JsonRecordingError, match="non-finite"):
         load_json_recording(path)
     recording = simulate_recording(seed=2, duration_s=1)
-    data = json.loads(
-        json.dumps(
-            __import__("imu_analyzer.json_io", fromlist=["recording_to_data"]).recording_to_data(
-                recording
-            )
-        )
-    )
+    data = recording_to_data(recording)
+    data["acceleration"]["x"][0] = True
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(JsonRecordingError, match="numbers only"):
+        load_json_recording(path)
+    data["acceleration"]["x"][0] = "1.0"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(JsonRecordingError, match="numbers only"):
+        load_json_recording(path)
+    data["acceleration"]["x"][0] = float(recording.acceleration.x[0])
+    data["temperature"] = {
+        "timestamps_s": [0.0, 1.0],
+        "temperature_c": [20.0, 21.0],
+        "source": "fixture",
+        "sha256": "0" * 64,
+    }
+    data["temperature"]["temperature_c"][0] = True
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(JsonRecordingError, match="numbers only"):
+        load_json_recording(path)
+    data["temperature"]["temperature_c"][0] = 20.0
     data["source_kind"] = "measured"
     data["source_declaration"] = None
     data["source_verification_basis"] = None
@@ -90,6 +109,10 @@ def test_diagnostic_reports_hash_sampling_source_and_no_accuracy_claim(tmp_path)
         "nominal_rate_hz"
     ] == pytest.approx(100)
     assert report["analysis"]["accuracy_metrics"] == "not_assessed_without_independent_labels"
+    counts = report["recording"]["sample_counts"]
+    assert counts["six_axis_sample_values"] == (
+        3 * counts["acceleration"] + 3 * counts["angular_velocity"] + counts["temperature"]
+    )
     assert "Source kind: simulated" in format_diagnostic_report(report, "text")
 
 
@@ -159,6 +182,8 @@ def test_gui_configures_simulation_imports_json_and_exports_diagnostics(
     window.scenario_selector.setCurrentIndex(window.scenario_selector.findData("gentle_tap"))
     window.seed_selector.setCurrentText("42")
     window.duration_input.setValue(1.0)
+    window.event_baseline_input.setValue(0.3)
+    window.event_threshold_input.setValue(0.02)
     window.acc_rate_input.setValue(50)
     window.gyro_rate_input.setValue(40)
     window.event_amplitude_input.setValue(0.2)
@@ -183,6 +208,38 @@ def test_gui_configures_simulation_imports_json_and_exports_diagnostics(
     )
     window._export_diagnostic_dialog()
     qtbot.waitUntil(diagnostic_path.exists, timeout=10_000)
+    qtbot.waitUntil(lambda: window._diagnostic_thread is None, timeout=10_000)
     result = json.loads(diagnostic_path.read_text(encoding="utf-8"))
     assert result["input"]["file"]["sha256"]
     assert result["source_provenance"]["kind"] == "simulated"
+    event_config = result["analysis"]["parameters"]["event_detection"]
+    assert event_config["baseline_duration_s"] == pytest.approx(0.3)
+    assert event_config["minimum_trigger_threshold"] == pytest.approx(0.02)
+    assert result["analysis"]["parameters"]["workflow"]["event_results_scope"] == (
+        "full_recording_diagnostic"
+    )
+
+
+def test_gui_refuses_close_while_diagnostic_worker_is_running(qtbot):
+    from time import sleep
+
+    from PySide6.QtCore import QThread
+    from PySide6.QtGui import QCloseEvent
+
+    from imu_analyzer.ui import MainWindow
+
+    class SlowThread(QThread):
+        def run(self):
+            sleep(0.2)
+
+    window = MainWindow()
+    qtbot.addWidget(window)
+    thread = SlowThread(window)
+    window._diagnostic_thread = thread
+    thread.start()
+    event = QCloseEvent()
+    window.closeEvent(event)
+    assert not event.isAccepted()
+    assert "still running" in window.status_label.text()
+    assert thread.wait(2000)
+    window._diagnostic_thread = None

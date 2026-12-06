@@ -121,13 +121,23 @@ class _DiagnosticExportThread(QThread):
     completed = Signal(str)
     failed = Signal(str)
 
-    def __init__(self, recording, source_path, destination, output_format, workflow_parameters, parent=None):
+    def __init__(
+        self,
+        recording,
+        source_path,
+        destination,
+        output_format,
+        workflow_parameters,
+        event_configuration,
+        parent=None,
+    ):
         super().__init__(parent)
         self.recording = recording
         self.source_path = source_path
         self.destination = destination
         self.output_format = output_format
         self.workflow_parameters = workflow_parameters
+        self.event_configuration = event_configuration
 
     def run(self) -> None:
         from .diagnostics import build_diagnostic_report, write_diagnostic_report
@@ -137,6 +147,7 @@ class _DiagnosticExportThread(QThread):
                 self.recording,
                 input_path=self.source_path,
                 workflow_parameters=self.workflow_parameters,
+                event_configuration=self.event_configuration,
             )
             write_diagnostic_report(
                 self.destination,
@@ -1257,7 +1268,21 @@ class MainWindow(QMainWindow):
                 "spectral_window": self.window_selector.currentText(),
                 "spectral_segment_length": self.segment_length.value(),
                 "event_detection_enabled_in_gui": self.detect_events_checkbox.isChecked(),
+                "event_results_scope": "full_recording_diagnostic",
+                "event_configuration_source": (
+                    "visible GUI controls; diagnostic summary runs independently of the GUI event toggle"
+                ),
             }
+            event_configuration = EventDetectionConfig(
+                baseline_duration_s=self.event_baseline_input.value(),
+                threshold_sigma=self.event_sigma_input.value(),
+                minimum_trigger_threshold=self.event_threshold_input.value(),
+                release_ratio=self.event_release_ratio_input.value(),
+                release_duration_s=self.event_release_duration_input.value(),
+                minimum_event_duration_s=self.event_minimum_duration_input.value(),
+                baseline_update_rate=self.event_baseline_update_input.value(),
+                rms_window_s=self.event_rms_window_input.value(),
+            )
             self.export_diagnostic_button.setEnabled(False)
             self._diagnostic_thread = _DiagnosticExportThread(
                 self.recording,
@@ -1265,11 +1290,12 @@ class MainWindow(QMainWindow):
                 destination,
                 output_format,
                 workflow_parameters,
+                event_configuration,
                 self,
             )
             self._diagnostic_thread.completed.connect(self._diagnostic_exported)
             self._diagnostic_thread.failed.connect(self._diagnostic_export_failed)
-            self._diagnostic_thread.finished.connect(self._diagnostic_thread.deleteLater)
+            self._diagnostic_thread.finished.connect(self._diagnostic_thread_finished)
             self._diagnostic_thread.start()
         except (OSError, ValueError) as exc:
             QMessageBox.critical(self, "Unable to export diagnostics", str(exc))
@@ -1277,13 +1303,18 @@ class MainWindow(QMainWindow):
     def _diagnostic_exported(self, path: str) -> None:
         self.export_diagnostic_button.setEnabled(self.recording is not None)
         self.status_label.setText(f"Saved diagnostics to {path}")
-        self._diagnostic_thread = None
 
     def _diagnostic_export_failed(self, message: str) -> None:
         self.export_diagnostic_button.setEnabled(self.recording is not None)
         self.status_label.setText(f"Diagnostic export failed: {message}")
         QMessageBox.critical(self, "Unable to export diagnostics", message)
-        self._diagnostic_thread = None
+
+    def _diagnostic_thread_finished(self) -> None:
+        thread = self._diagnostic_thread
+        if thread is not None:
+            thread.wait()
+            thread.deleteLater()
+            self._diagnostic_thread = None
 
     def _load_dialog(self) -> None:
         path, _ = QFileDialog.getOpenFileName(
@@ -1467,6 +1498,12 @@ class MainWindow(QMainWindow):
             self._capture_thread = None
 
     def closeEvent(self, event) -> None:
+        if self._diagnostic_thread is not None and self._diagnostic_thread.isRunning():
+            event.ignore()
+            self.status_label.setText(
+                "Diagnostic export is still running; wait for it to finish before closing."
+            )
+            return
         if self._capture_thread is not None and self._capture_thread.isRunning():
             self._capture_thread.stop_event.set()
             if not self._capture_thread.wait(1500):
