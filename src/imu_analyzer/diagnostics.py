@@ -287,9 +287,7 @@ def _recording_report(
         if result["status"] == "unavailable":
             warnings.append(f"{name} event analysis unavailable: {result['error']}")
     total_samples = (
-        3 * recording.acceleration.sample_count
-        + 3 * recording.angular_velocity.sample_count
-        + (recording.temperature.temperature_c.size if recording.temperature is not None else 0)
+        3 * recording.acceleration.sample_count + 3 * recording.angular_velocity.sample_count
     )
     acc_gyro_timeline = {
         "acceleration_start_s": acc_start,

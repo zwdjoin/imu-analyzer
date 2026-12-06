@@ -1,4 +1,5 @@
 import json
+from dataclasses import replace
 
 import numpy as np
 import pytest
@@ -13,6 +14,7 @@ from imu_analyzer.json_io import (
 )
 from imu_analyzer.recording_io import load_recording
 from imu_analyzer.simulator import Scenario, simulate_recording
+from imu_analyzer.temperature import TemperatureSeries
 
 
 def test_expanded_simulator_scenes_are_seeded_and_explicitly_simulated():
@@ -98,9 +100,13 @@ def test_json_rejects_nonfinite_duplicate_keys_and_unverified_measured(tmp_path)
 
 def test_diagnostic_reports_hash_sampling_source_and_no_accuracy_claim(tmp_path):
     path = tmp_path / "sim.json"
-    save_json_recording(
-        path, simulate_recording(seed=42, duration_s=2, scenario=Scenario.GENTLE_TAP)
+    recording = replace(
+        simulate_recording(seed=42, duration_s=2, scenario=Scenario.GENTLE_TAP),
+        temperature=TemperatureSeries(
+            np.array([0.0, 2.0]), np.array([20.0, 21.0]), "fixture", "0" * 64
+        ),
     )
+    save_json_recording(path, recording)
     report = build_input_diagnostic_report(path)
     assert report["status"] == "valid"
     assert report["source_provenance"]["kind"] == "simulated"
@@ -111,8 +117,9 @@ def test_diagnostic_reports_hash_sampling_source_and_no_accuracy_claim(tmp_path)
     assert report["analysis"]["accuracy_metrics"] == "not_assessed_without_independent_labels"
     counts = report["recording"]["sample_counts"]
     assert counts["six_axis_sample_values"] == (
-        3 * counts["acceleration"] + 3 * counts["angular_velocity"] + counts["temperature"]
+        3 * counts["acceleration"] + 3 * counts["angular_velocity"]
     )
+    assert counts["temperature"] == 2
     assert "Source kind: simulated" in format_diagnostic_report(report, "text")
 
 
