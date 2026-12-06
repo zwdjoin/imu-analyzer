@@ -1,0 +1,361 @@
+{
+  "status": "VALID",
+  "exit_code": 0,
+  "registry": "/workspace/imu-analyzer/docs/PRODUCT_REQUIREMENTS.md",
+  "requirements": [
+    {
+      "id": "REQ-IMU-001",
+      "state": "APPROVED",
+      "approval_recorded": true,
+      "implementation_evidence_recorded": true,
+      "verification_evidence_recorded": true,
+      "product_acceptance": "NOT_ASSESSED"
+    },
+    {
+      "id": "REQ-IMU-002",
+      "state": "VERIFIED",
+      "approval_recorded": true,
+      "implementation_evidence_recorded": true,
+      "verification_evidence_recorded": true,
+      "product_acceptance": "NOT_ASSESSED"
+    },
+    {
+      "id": "REQ-IMU-003",
+      "state": "VERIFIED",
+      "approval_recorded": true,
+      "implementation_evidence_recorded": true,
+      "verification_evidence_recorded": true,
+      "product_acceptance": "NOT_ASSESSED"
+    },
+    {
+      "id": "REQ-IMU-004",
+      "state": "IMPLEMENTED",
+      "approval_recorded": true,
+      "implementation_evidence_recorded": true,
+      "verification_evidence_recorded": true,
+      "product_acceptance": "NOT_ASSESSED"
+    },
+    {
+      "id": "REQ-IMU-005",
+      "state": "VERIFIED",
+      "approval_recorded": true,
+      "implementation_evidence_recorded": true,
+      "verification_evidence_recorded": true,
+      "product_acceptance": "NOT_ASSESSED"
+    },
+    {
+      "id": "REQ-IMU-006",
+      "state": "VERIFIED",
+      "approval_recorded": true,
+      "implementation_evidence_recorded": true,
+      "verification_evidence_recorded": true,
+      "product_acceptance": "NOT_ASSESSED"
+    },
+    {
+      "id": "REQ-IMU-007",
+      "state": "VERIFIED",
+      "approval_recorded": true,
+      "implementation_evidence_recorded": true,
+      "verification_evidence_recorded": true,
+      "product_acceptance": "NOT_ASSESSED"
+    },
+    {
+      "id": "REQ-IMU-008",
+      "state": "VERIFIED",
+      "approval_recorded": true,
+      "implementation_evidence_recorded": true,
+      "verification_evidence_recorded": true,
+      "product_acceptance": "NOT_ASSESSED"
+    },
+    {
+      "id": "REQ-IMU-009",
+      "state": "VERIFIED",
+      "approval_recorded": true,
+      "implementation_evidence_recorded": true,
+      "verification_evidence_recorded": true,
+      "product_acceptance": "NOT_ASSESSED"
+    },
+    {
+      "id": "REQ-IMU-010",
+      "state": "VERIFIED",
+      "approval_recorded": true,
+      "implementation_evidence_recorded": true,
+      "verification_evidence_recorded": true,
+      "product_acceptance": "NOT_ASSESSED"
+    },
+    {
+      "id": "REQ-IMU-011",
+      "state": "APPROVED",
+      "approval_recorded": true,
+      "implementation_evidence_recorded": true,
+      "verification_evidence_recorded": true,
+      "product_acceptance": "NOT_ASSESSED"
+    },
+    {
+      "id": "REQ-IMU-012",
+      "state": "PROPOSED",
+      "approval_recorded": true,
+      "implementation_evidence_recorded": true,
+      "verification_evidence_recorded": true,
+      "product_acceptance": "NOT_ASSESSED"
+    },
+    {
+      "id": "REQ-IMU-013",
+      "state": "IMPLEMENTED",
+      "approval_recorded": true,
+      "implementation_evidence_recorded": true,
+      "verification_evidence_recorded": true,
+      "product_acceptance": "NOT_ASSESSED"
+    },
+    {
+      "id": "REQ-IMU-014",
+      "state": "VERIFIED",
+      "approval_recorded": true,
+      "implementation_evidence_recorded": true,
+      "verification_evidence_recorded": true,
+      "product_acceptance": "NOT_ASSESSED"
+    },
+    {
+      "id": "REQ-IMU-015",
+      "state": "VERIFIED",
+      "approval_recorded": true,
+      "implementation_evidence_recorded": true,
+      "verification_evidence_recorded": true,
+      "product_acceptance": "NOT_ASSESSED"
+    },
+    {
+      "id": "REQ-IMU-016",
+      "state": "VERIFIED",
+      "approval_recorded": true,
+      "implementation_evidence_recorded": true,
+      "verification_evidence_recorded": true,
+      "product_acceptance": "NOT_ASSESSED"
+    },
+    {
+      "id": "REQ-IMU-017",
+      "state": "VERIFIED",
+      "approval_recorded": true,
+      "implementation_evidence_recorded": true,
+      "verification_evidence_recorded": true,
+      "product_acceptance": "NOT_ASSESSED"
+    },
+    {
+      "id": "REQ-IMU-018",
+      "state": "VERIFIED",
+      "approval_recorded": true,
+      "implementation_evidence_recorded": true,
+      "verification_evidence_recorded": true,
+      "product_acceptance": "NOT_ASSESSED"
+    },
+    {
+      "id": "REQ-IMU-019",
+      "state": "IMPLEMENTED",
+      "approval_recorded": true,
+      "implementation_evidence_recorded": true,
+      "verification_evidence_recorded": true,
+      "product_acceptance": "NOT_ASSESSED"
+    },
+    {
+      "id": "REQ-IMU-020",
+      "state": "IMPLEMENTED",
+      "approval_recorded": true,
+      "implementation_evidence_recorded": true,
+      "verification_evidence_recorded": true,
+      "product_acceptance": "NOT_ASSESSED"
+    },
+    {
+      "id": "REQ-IMU-021",
+      "state": "IMPLEMENTED",
+      "approval_recorded": true,
+      "implementation_evidence_recorded": true,
+      "verification_evidence_recorded": true,
+      "product_acceptance": "NOT_ASSESSED"
+    },
+    {
+      "id": "REQ-IMU-022",
+      "state": "IMPLEMENTED",
+      "approval_recorded": true,
+      "implementation_evidence_recorded": true,
+      "verification_evidence_recorded": true,
+      "product_acceptance": "NOT_ASSESSED"
+    },
+    {
+      "id": "REQ-IMU-023",
+      "state": "VERIFIED",
+      "approval_recorded": true,
+      "implementation_evidence_recorded": true,
+      "verification_evidence_recorded": true,
+      "product_acceptance": "NOT_ASSESSED"
+    },
+    {
+      "id": "REQ-IMU-024",
+      "state": "IMPLEMENTED",
+      "approval_recorded": true,
+      "implementation_evidence_recorded": true,
+      "verification_evidence_recorded": true,
+      "product_acceptance": "NOT_ASSESSED"
+    },
+    {
+      "id": "REQ-IMU-025",
+      "state": "IMPLEMENTED",
+      "approval_recorded": true,
+      "implementation_evidence_recorded": true,
+      "verification_evidence_recorded": true,
+      "product_acceptance": "NOT_ASSESSED"
+    },
+    {
+      "id": "REQ-IMU-026",
+      "state": "IMPLEMENTED",
+      "approval_recorded": true,
+      "implementation_evidence_recorded": true,
+      "verification_evidence_recorded": true,
+      "product_acceptance": "NOT_ASSESSED"
+    },
+    {
+      "id": "REQ-IMU-027",
+      "state": "IMPLEMENTED",
+      "approval_recorded": true,
+      "implementation_evidence_recorded": true,
+      "verification_evidence_recorded": true,
+      "product_acceptance": "NOT_ASSESSED"
+    },
+    {
+      "id": "REQ-IMU-028",
+      "state": "APPROVED",
+      "approval_recorded": true,
+      "implementation_evidence_recorded": true,
+      "verification_evidence_recorded": true,
+      "product_acceptance": "NOT_ASSESSED"
+    },
+    {
+      "id": "REQ-IMU-029",
+      "state": "PROPOSED",
+      "approval_recorded": true,
+      "implementation_evidence_recorded": true,
+      "verification_evidence_recorded": true,
+      "product_acceptance": "NOT_ASSESSED"
+    },
+    {
+      "id": "REQ-IMU-030",
+      "state": "PROPOSED",
+      "approval_recorded": true,
+      "implementation_evidence_recorded": true,
+      "verification_evidence_recorded": true,
+      "product_acceptance": "NOT_ASSESSED"
+    },
+    {
+      "id": "REQ-IMU-031",
+      "state": "PROPOSED",
+      "approval_recorded": true,
+      "implementation_evidence_recorded": true,
+      "verification_evidence_recorded": true,
+      "product_acceptance": "NOT_ASSESSED"
+    },
+    {
+      "id": "REQ-IMU-032",
+      "state": "PROPOSED",
+      "approval_recorded": true,
+      "implementation_evidence_recorded": true,
+      "verification_evidence_recorded": true,
+      "product_acceptance": "NOT_ASSESSED"
+    },
+    {
+      "id": "REQ-IMU-033",
+      "state": "PROPOSED",
+      "approval_recorded": true,
+      "implementation_evidence_recorded": true,
+      "verification_evidence_recorded": true,
+      "product_acceptance": "NOT_ASSESSED"
+    },
+    {
+      "id": "REQ-IMU-034",
+      "state": "PROPOSED",
+      "approval_recorded": true,
+      "implementation_evidence_recorded": true,
+      "verification_evidence_recorded": true,
+      "product_acceptance": "NOT_ASSESSED"
+    },
+    {
+      "id": "REQ-IMU-035",
+      "state": "PROPOSED",
+      "approval_recorded": true,
+      "implementation_evidence_recorded": true,
+      "verification_evidence_recorded": true,
+      "product_acceptance": "NOT_ASSESSED"
+    },
+    {
+      "id": "REQ-IMU-036",
+      "state": "PROPOSED",
+      "approval_recorded": true,
+      "implementation_evidence_recorded": true,
+      "verification_evidence_recorded": true,
+      "product_acceptance": "NOT_ASSESSED"
+    },
+    {
+      "id": "REQ-IMU-037",
+      "state": "PROPOSED",
+      "approval_recorded": true,
+      "implementation_evidence_recorded": true,
+      "verification_evidence_recorded": true,
+      "product_acceptance": "NOT_ASSESSED"
+    },
+    {
+      "id": "REQ-IMU-038",
+      "state": "PROPOSED",
+      "approval_recorded": true,
+      "implementation_evidence_recorded": true,
+      "verification_evidence_recorded": true,
+      "product_acceptance": "NOT_ASSESSED"
+    },
+    {
+      "id": "REQ-IMU-039",
+      "state": "PROPOSED",
+      "approval_recorded": true,
+      "implementation_evidence_recorded": true,
+      "verification_evidence_recorded": true,
+      "product_acceptance": "NOT_ASSESSED"
+    },
+    {
+      "id": "REQ-IMU-040",
+      "state": "PROPOSED",
+      "approval_recorded": true,
+      "implementation_evidence_recorded": true,
+      "verification_evidence_recorded": true,
+      "product_acceptance": "NOT_ASSESSED"
+    },
+    {
+      "id": "REQ-IMU-041",
+      "state": "PROPOSED",
+      "approval_recorded": true,
+      "implementation_evidence_recorded": true,
+      "verification_evidence_recorded": true,
+      "product_acceptance": "NOT_ASSESSED"
+    },
+    {
+      "id": "REQ-IMU-042",
+      "state": "PROPOSED",
+      "approval_recorded": true,
+      "implementation_evidence_recorded": true,
+      "verification_evidence_recorded": true,
+      "product_acceptance": "NOT_ASSESSED"
+    },
+    {
+      "id": "REQ-IMU-043",
+      "state": "APPROVED",
+      "approval_recorded": true,
+      "implementation_evidence_recorded": true,
+      "verification_evidence_recorded": true,
+      "product_acceptance": "NOT_ASSESSED"
+    },
+    {
+      "id": "REQ-IMU-044",
+      "state": "IMPLEMENTED",
+      "approval_recorded": true,
+      "implementation_evidence_recorded": true,
+      "verification_evidence_recorded": true,
+      "product_acceptance": "NOT_ASSESSED"
+    }
+  ],
+  "issues": [],
+  "notice": "只检查记录格式和字段存在；不校验证据内容/真实性，不认证批准人，不代表正式产品验收。"
+}

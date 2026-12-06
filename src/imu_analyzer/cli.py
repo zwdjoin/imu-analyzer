@@ -103,7 +103,26 @@ def _parser() -> argparse.ArgumentParser:
     simulate.add_argument("--duration", type=float, default=2.0, help="recording duration in seconds")
     simulate.add_argument("--acc-rate", type=float, default=100.0, help="acceleration sample rate in Hz")
     simulate.add_argument("--gyro-rate", type=float, default=80.0, help="angular velocity sample rate in Hz")
-    simulate.add_argument("--scenario", choices=[scenario.value for scenario in Scenario], default=Scenario.BACKGROUND.value)
+    scenario_names = [scenario.value for scenario in Scenario]
+    scenario_names += [value.replace("_", "-") for value in scenario_names]
+    simulate.add_argument("--scenario", choices=scenario_names, default=Scenario.BACKGROUND.value)
+    simulate.add_argument("--acc-noise", type=float, default=0.003)
+    simulate.add_argument("--gyro-noise", type=float, default=0.2)
+    simulate.add_argument("--event-amplitude", type=float, default=0.35)
+    simulate.add_argument("--event-count", type=int, default=3)
+    simulate.add_argument("--frequency", type=float, default=8.0)
+
+    diagnose = commands.add_parser("diagnose", help="validate a CSV/JSON recording and export a traceable diagnostic")
+    diagnose.add_argument("input", type=Path)
+    diagnose.add_argument("--format", choices=("json", "markdown", "text"), default="text")
+    diagnose.add_argument("--output", type=Path, help="new diagnostic report path; existing files are not overwritten")
+    validate = commands.add_parser("validate", help="run repeatable simulated scenarios without claiming real-world accuracy")
+    validate.add_argument("--scenario", default="all", choices=("all", *scenario_names))
+    validate.add_argument("--seed", type=int, default=123)
+    validate.add_argument("--duration", type=float, default=10.0)
+    validate.add_argument("--acc-rate", type=float, default=100.0)
+    validate.add_argument("--gyro-rate", type=float, default=80.0)
+    validate.add_argument("--output-dir", type=Path, default=Path("imu-validation"))
 
     capture_tcp = commands.add_parser(
         "capture-tcp", help="capture a remote newline-delimited JSON IMU stream to CSV"
@@ -247,7 +266,6 @@ def run(arguments: Sequence[str] | None = None) -> int:
             load_calibration_bundle,
             separate_dynamic_component,
         )
-        from .csv_io import load_csv, save_csv
         from .events import (
             EventDetectionConfig,
             detect_vibration_events,
@@ -257,6 +275,7 @@ def run(arguments: Sequence[str] | None = None) -> int:
         )
         from .filtering import FilterConfig, apply_filter
         from .models import ImuRecording
+        from .recording_io import load_recording, save_recording
         from .sampling import diagnose_sampling, resample_uniform
         from .serialization import (
             calibration_bundle_data,
@@ -267,21 +286,93 @@ def run(arguments: Sequence[str] | None = None) -> int:
             to_json_data,
             write_json_report,
         )
-        from .simulator import Scenario, simulate_csv
+        from .simulator import Scenario, simulate_recording
         from .spectral import calculate_spectral_analysis, parse_frequency_bands
         from .temperature import load_temperature_csv
 
         if args.command == "simulate":
-            samples = simulate_csv(
-                args.output,
+            recording = simulate_recording(
                 seed=args.seed,
                 duration_s=args.duration,
                 acceleration_rate_hz=args.acc_rate,
                 angular_rate_hz=args.gyro_rate,
-                scenario=Scenario(args.scenario),
+                scenario=Scenario(args.scenario.replace("-", "_")),
+                acceleration_noise_std=args.acc_noise,
+                gyro_noise_std=args.gyro_noise,
+                event_amplitude=args.event_amplitude,
+                event_count=args.event_count,
+                frequency_hz=args.frequency,
             )
+            save_recording(args.output, recording)
+            samples = {"acceleration": recording.acceleration.sample_count,
+                       "angular_velocity": recording.angular_velocity.sample_count}
             print(json.dumps({"output": str(args.output), "samples": samples}, ensure_ascii=False))
             return 0
+
+        if args.command == "diagnose":
+            from .diagnostics import build_input_diagnostic_report, format_diagnostic_report
+            from .serialization import paths_refer_to_same_file
+
+            report = build_input_diagnostic_report(args.input)
+            rendered = format_diagnostic_report(report, args.format)
+            if args.output is not None:
+                if paths_refer_to_same_file(args.output, args.input):
+                    raise ValueError("diagnostic output must not overwrite its input")
+                with args.output.open("x", encoding="utf-8", newline="") as stream:
+                    stream.write(rendered)
+                print(json.dumps({"report": str(args.output), "status": report["status"]}))
+            else:
+                print(rendered, end="")
+            return 0 if report["status"] == "valid" else 2
+
+        if args.command == "validate":
+            from .diagnostics import build_diagnostic_report
+            from .events import recording_fingerprint
+
+            scenarios = (
+                [Scenario.STILL, Scenario.GENTLE_TAP, Scenario.SPACED_TAPS,
+                 Scenario.PERIODIC_VIBRATION, Scenario.IRREGULAR_VIBRATION,
+                 Scenario.SLOW_MOTION_ROTATION, Scenario.MIXED_VIBRATION,
+                 Scenario.TRANSIENT_IMPACT_LOW, Scenario.TRANSIENT_IMPACT_MEDIUM,
+                 Scenario.TRANSIENT_IMPACT_HIGH]
+                if args.scenario == "all" else [Scenario(args.scenario.replace("-", "_"))]
+            )
+            args.output_dir.mkdir(parents=True, exist_ok=True)
+            results = []
+            for scenario in scenarios:
+                settings = {
+                    "seed": args.seed, "duration_s": args.duration,
+                    "acceleration_rate_hz": args.acc_rate, "angular_rate_hz": args.gyro_rate,
+                    "scenario": scenario,
+                }
+                recording = simulate_recording(**settings)
+                repeated = simulate_recording(**settings)
+                fingerprint = recording_fingerprint(recording)
+                reproducible = fingerprint == recording_fingerprint(repeated)
+                output = args.output_dir / f"{scenario.value}.json"
+                save_recording(output, recording)
+                report = build_diagnostic_report(recording, input_path=output)
+                results.append({
+                    "scenario": scenario.value,
+                    "output": str(output),
+                    "seed": args.seed,
+                    "reproducible": reproducible,
+                    "sample_counts": report["recording"]["sample_counts"],
+                    "event_counts": {
+                        key: value["event_count"] for key, value in report["analysis"]["events"].items()
+                    },
+                    "source_kind": report["source_provenance"]["kind"],
+                    "detection_performance": "not_assessed_without_independent_labels",
+                })
+            payload = {
+                "schema": "imu_analyzer_validation_run", "schema_version": 1,
+                "status": "passed" if all(item["reproducible"] for item in results) else "failed",
+                "simulated_only": True,
+                "accuracy_claim": "none; no independently labelled real samples supplied",
+                "scenarios": results,
+            }
+            print(json.dumps(payload, ensure_ascii=False, indent=2, allow_nan=False))
+            return 0 if payload["status"] == "passed" else 1
 
         if args.command == "capture-tcp":
             from .providers import TcpJsonProvider
@@ -569,7 +660,7 @@ def run(arguments: Sequence[str] | None = None) -> int:
 
         if args.temperature_c is not None and args.temperature_csv is not None:
             raise ValueError("--temperature-c and --temperature-csv are mutually exclusive")
-        recording = load_csv(args.input)
+        recording = load_recording(args.input)
         if args.start is not None and args.end is None:
             raise ValueError("--end is required when --start is supplied")
         if args.end is not None and args.start is None:
@@ -986,7 +1077,7 @@ def run(arguments: Sequence[str] | None = None) -> int:
         })
         result["report_metadata"] = report_metadata()
         if args.output:
-            save_csv(args.output, recording)
+            save_recording(args.output, recording)
         if args.report:
             write_json_report(args.report, result)
         print(json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False))
