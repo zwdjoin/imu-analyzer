@@ -37,7 +37,7 @@ from PySide6.QtWidgets import (
 
 from .analysis import calculate_sensor_time_domain_features, calculate_statistics
 from .calibration import calibrate_sensor, load_calibration_bundle, separate_dynamic_component
-from .csv_io import CsvFormatError, load_csv, save_csv
+from .csv_io import CsvFormatError
 from .events import (
     EventDetectionConfig,
     detect_vibration_events,
@@ -46,6 +46,7 @@ from .events import (
 )
 from .filtering import FilterConfig, apply_filter
 from .models import ImuRecording, SensorAxis
+from .recording_io import load_recording, save_recording
 from .sampling import diagnose_sampling, resample_uniform
 from .serialization import (
     calibration_bundle_data,
@@ -116,6 +117,39 @@ class _LiveCaptureThread(QThread):
             self.capture_finished.emit(str(result.output), event_paths)
 
 
+class _DiagnosticExportThread(QThread):
+    completed = Signal(str)
+    failed = Signal(str)
+
+    def __init__(self, recording, source_path, destination, output_format, workflow_parameters, parent=None):
+        super().__init__(parent)
+        self.recording = recording
+        self.source_path = source_path
+        self.destination = destination
+        self.output_format = output_format
+        self.workflow_parameters = workflow_parameters
+
+    def run(self) -> None:
+        from .diagnostics import build_diagnostic_report, write_diagnostic_report
+
+        try:
+            report = build_diagnostic_report(
+                self.recording,
+                input_path=self.source_path,
+                workflow_parameters=self.workflow_parameters,
+            )
+            write_diagnostic_report(
+                self.destination,
+                report,
+                output_format=self.output_format,
+                input_path=self.source_path,
+            )
+        except Exception as exc:  # noqa: BLE001 - surface diagnostic failures to the GUI
+            self.failed.emit(str(exc))
+        else:
+            self.completed.emit(str(self.destination))
+
+
 class MainWindow(QMainWindow):
     """Keep plotted data and interaction ranges tied to the source timestamps."""
 
@@ -126,6 +160,7 @@ class MainWindow(QMainWindow):
         self.setWindowTitle("IMU Analyzer")
         self.resize(1100, 720)
         self.recording: ImuRecording | None = None
+        self.recording_path: Path | None = None
         self._playhead_start_s = 0.0
         self._playhead_end_s = 0.0
 
@@ -141,7 +176,41 @@ class MainWindow(QMainWindow):
         self.seed_label = QLabel("Seed")
         self.seed_selector = QComboBox()
         self.seed_selector.addItems(["0", "1", "42", "1234"])
-        self.load_button = QPushButton("Load CSV")
+        self.duration_input = QDoubleSpinBox()
+        self.duration_input.setRange(0.1, 3600)
+        self.duration_input.setValue(10.0)
+        self.duration_input.setSuffix(" s")
+        self.duration_input.setToolTip("Simulated recording duration")
+        self.acc_rate_input = QDoubleSpinBox()
+        self.acc_rate_input.setRange(1, 100_000)
+        self.acc_rate_input.setValue(100)
+        self.acc_rate_input.setSuffix(" Hz ACC")
+        self.gyro_rate_input = QDoubleSpinBox()
+        self.gyro_rate_input.setRange(1, 100_000)
+        self.gyro_rate_input.setValue(80)
+        self.gyro_rate_input.setSuffix(" Hz GYRO")
+        self.acc_noise_input = QDoubleSpinBox()
+        self.acc_noise_input.setRange(0, 1000)
+        self.acc_noise_input.setDecimals(5)
+        self.acc_noise_input.setValue(0.003)
+        self.acc_noise_input.setSuffix(" ACC σ")
+        self.gyro_noise_input = QDoubleSpinBox()
+        self.gyro_noise_input.setRange(0, 1000)
+        self.gyro_noise_input.setDecimals(4)
+        self.gyro_noise_input.setValue(0.2)
+        self.gyro_noise_input.setSuffix(" GYRO σ")
+        self.event_amplitude_input = QDoubleSpinBox()
+        self.event_amplitude_input.setRange(0, 100_000)
+        self.event_amplitude_input.setValue(0.35)
+        self.event_amplitude_input.setSuffix(" event amp")
+        self.event_count_input = QSpinBox()
+        self.event_count_input.setRange(1, 1000)
+        self.event_count_input.setValue(3)
+        self.frequency_input = QDoubleSpinBox()
+        self.frequency_input.setRange(0.001, 100_000)
+        self.frequency_input.setValue(8)
+        self.frequency_input.setSuffix(" Hz tone")
+        self.load_button = QPushButton("Load CSV/JSON")
         self.simulate_button = QPushButton("Generate sample")
         self.live_capture_button = QPushButton("Start TCP capture")
         self.stop_capture_button = QPushButton("Stop capture")
@@ -176,12 +245,14 @@ class MainWindow(QMainWindow):
         for widget in self.live_event_controls:
             widget.setEnabled(False)
         self.live_event_checkbox.toggled.connect(self._set_live_event_controls_enabled)
-        self.save_button = QPushButton("Save CSV")
+        self.save_button = QPushButton("Save CSV/JSON")
         self.save_button.setEnabled(False)
         self.analyze_button = QPushButton("Analyze selection")
         self.analyze_button.setEnabled(False)
         self.export_report_button = QPushButton("Export report")
         self.export_report_button.setEnabled(False)
+        self.export_diagnostic_button = QPushButton("Export diagnostics")
+        self.export_diagnostic_button.setEnabled(False)
         self.detect_events_checkbox = QCheckBox("Detect events")
         self.detect_events_checkbox.setChecked(False)
         self.event_baseline_input = QDoubleSpinBox()
@@ -265,11 +336,18 @@ class MainWindow(QMainWindow):
         self.playhead.setRange(0, 0)
         self.playhead.setEnabled(False)
         for widget in (self.sensor_selector, self.scenario_selector, self.seed_label, self.seed_selector,
+                       self.duration_input,
                        self.load_button, self.simulate_button, self.live_capture_button,
                        self.stop_capture_button, self.save_button,
                        self.play_button, self.pause_button):
             controls.addWidget(widget)
         layout.addLayout(controls)
+        simulation_controls = QHBoxLayout()
+        for widget in (QLabel("Simulation parameters"), self.acc_rate_input, self.gyro_rate_input,
+                       self.acc_noise_input, self.gyro_noise_input, self.event_amplitude_input,
+                       self.event_count_input, self.frequency_input):
+            simulation_controls.addWidget(widget)
+        layout.addLayout(simulation_controls)
         live_event_controls = QHBoxLayout()
         live_event_controls.addWidget(self.live_event_checkbox)
         live_event_controls.addWidget(QLabel("Sensor"))
@@ -298,6 +376,7 @@ class MainWindow(QMainWindow):
         analysis_controls.addWidget(self.temperature_label)
         analysis_controls.addWidget(self.analyze_button)
         analysis_controls.addWidget(self.export_report_button)
+        analysis_controls.addWidget(self.export_diagnostic_button)
         layout.addLayout(analysis_controls)
         event_controls = QHBoxLayout()
         for widget in (
@@ -413,6 +492,7 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.analysis_results)
         self._last_analysis_report: dict[str, object] | None = None
         self._capture_thread: _LiveCaptureThread | None = None
+        self._diagnostic_thread: _DiagnosticExportThread | None = None
         self._live_series = {
             "acceleration": [([], []), ([], []), ([], [])],
             "angular_velocity": [([], []), ([], []), ([], [])],
@@ -435,6 +515,7 @@ class MainWindow(QMainWindow):
         self.save_button.clicked.connect(self._save_dialog)
         self.analyze_button.clicked.connect(self._analyze_selection)
         self.export_report_button.clicked.connect(self._export_report_dialog)
+        self.export_diagnostic_button.clicked.connect(self._export_diagnostic_dialog)
         self.events_table.cellClicked.connect(self._select_event_row)
         self.calibration_button.clicked.connect(self._load_calibration_dialog)
         self.temperature_button.clicked.connect(self._load_temperature_dialog)
@@ -473,8 +554,10 @@ class MainWindow(QMainWindow):
         self.pause_button.setEnabled(False)
         self.play_button.setEnabled(True)
         self.recording = recording
+        self.recording_path = None
         self.save_button.setEnabled(True)
         self.analyze_button.setEnabled(True)
+        self.export_diagnostic_button.setEnabled(True)
         start, end = self._recording_bounds()
         self._playhead_start_s = start
         self._playhead_end_s = end
@@ -593,7 +676,7 @@ class MainWindow(QMainWindow):
             for curve in self.filtered_curves:
                 curve.setData([], [])
             self.status_label.setText(
-                f"{sensor.sample_count} samples · {sensor.duration_s:.6g} s · {sensor.unit} · Raw values"
+                self._sampling_status(sensor)
             )
         finally:
             self.setUpdatesEnabled(True)
@@ -618,6 +701,18 @@ class MainWindow(QMainWindow):
                 f"Peak {result.peak:.6g} {result.unit} · RMS {result.rms:.6g} {result.unit} · "
                 f"{result.sample_count} samples · {result.duration_s:.6g} s"
             )
+
+    @staticmethod
+    def _sampling_status(sensor: SensorAxis) -> str:
+        if sensor.sample_count < 2:
+            quality = "sampling quality unavailable (<2 samples)"
+        else:
+            summary = diagnose_sampling(sensor)
+            quality = (
+                f"{summary.nominal_rate_hz:.6g} Hz · jitter {summary.relative_jitter:.4g} · "
+                f"{'uniform' if summary.is_uniform else 'irregular'}"
+            )
+        return f"{sensor.sample_count} samples · {sensor.duration_s:.6g} s · {sensor.unit} · {quality} · Raw values"
 
     def _invalidate_analysis(self, *_args: object) -> None:
         self._last_analysis_report = None
@@ -1133,11 +1228,71 @@ class MainWindow(QMainWindow):
         except (OSError, ValueError) as exc:
             QMessageBox.critical(self, "Unable to export analysis report", str(exc))
 
+    def _export_diagnostic_dialog(self) -> None:
+        if self.recording is None:
+            return
+        path, selected_filter = QFileDialog.getSaveFileName(
+            self, "Export diagnostics", "diagnostic.txt",
+            "Text (*.txt);;Markdown (*.md);;JSON (*.json)",
+        )
+        if not path:
+            return
+        destination = Path(path)
+        output_format = "json" if selected_filter.startswith("JSON") else (
+            "markdown" if selected_filter.startswith("Markdown") else "text"
+        )
+        suffix = {"json": ".json", "markdown": ".md", "text": ".txt"}[output_format]
+        if destination.suffix.lower() != suffix:
+            destination = destination.with_suffix(suffix)
+        try:
+            analysis_sensor = self._sensor()
+            selection = sorted(self.range_regions[0].getRegion())
+            workflow_parameters = {
+                "gui_sensor": self.sensor_selector.currentData(),
+                "selection_start_s": max(float(analysis_sensor.timestamps_s[0]), selection[0]),
+                "selection_end_s": min(float(analysis_sensor.timestamps_s[-1]), selection[1]),
+                "filter": self.filter_selector.currentText(),
+                "filter_cutoff_hz": self.cutoff_input.text(),
+                "resample_rate_hz": self.resample_rate_input.text(),
+                "spectral_window": self.window_selector.currentText(),
+                "spectral_segment_length": self.segment_length.value(),
+                "event_detection_enabled_in_gui": self.detect_events_checkbox.isChecked(),
+            }
+            self.export_diagnostic_button.setEnabled(False)
+            self._diagnostic_thread = _DiagnosticExportThread(
+                self.recording,
+                self.recording_path,
+                destination,
+                output_format,
+                workflow_parameters,
+                self,
+            )
+            self._diagnostic_thread.completed.connect(self._diagnostic_exported)
+            self._diagnostic_thread.failed.connect(self._diagnostic_export_failed)
+            self._diagnostic_thread.finished.connect(self._diagnostic_thread.deleteLater)
+            self._diagnostic_thread.start()
+        except (OSError, ValueError) as exc:
+            QMessageBox.critical(self, "Unable to export diagnostics", str(exc))
+
+    def _diagnostic_exported(self, path: str) -> None:
+        self.export_diagnostic_button.setEnabled(self.recording is not None)
+        self.status_label.setText(f"Saved diagnostics to {path}")
+        self._diagnostic_thread = None
+
+    def _diagnostic_export_failed(self, message: str) -> None:
+        self.export_diagnostic_button.setEnabled(self.recording is not None)
+        self.status_label.setText(f"Diagnostic export failed: {message}")
+        QMessageBox.critical(self, "Unable to export diagnostics", message)
+        self._diagnostic_thread = None
+
     def _load_dialog(self) -> None:
-        path, _ = QFileDialog.getOpenFileName(self, "Load IMU CSV", "", "CSV files (*.csv);;All files (*)")
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Load IMU recording", "", "Recordings (*.csv *.json);;All files (*)"
+        )
         if path:
             try:
-                self.set_recording(load_csv(path))
+                self.set_recording(load_recording(path))
+                self.recording_path = Path(path)
             except (CsvFormatError, OSError, ValueError) as exc:
                 QMessageBox.critical(self, "Unable to load recording", str(exc))
 
@@ -1145,8 +1300,15 @@ class MainWindow(QMainWindow):
         try:
             recording = simulate_recording(
                 seed=int(self.seed_selector.currentText()),
-                duration_s=10.0,
+                duration_s=self.duration_input.value(),
+                acceleration_rate_hz=self.acc_rate_input.value(),
+                angular_rate_hz=self.gyro_rate_input.value(),
                 scenario=Scenario(self.scenario_selector.currentData()),
+                acceleration_noise_std=self.acc_noise_input.value(),
+                gyro_noise_std=self.gyro_noise_input.value(),
+                event_amplitude=self.event_amplitude_input.value(),
+                event_count=self.event_count_input.value(),
+                frequency_hz=self.frequency_input.value(),
             )
             self.set_recording(recording)
         except (ValueError, RuntimeError) as exc:
@@ -1155,10 +1317,12 @@ class MainWindow(QMainWindow):
     def _save_dialog(self) -> None:
         if self.recording is None:
             return
-        path, _ = QFileDialog.getSaveFileName(self, "Save IMU CSV", "recording.csv", "CSV files (*.csv)")
+        path, _ = QFileDialog.getSaveFileName(
+            self, "Save IMU recording", "recording.csv", "Recordings (*.csv *.json)"
+        )
         if path:
             destination = Path(path)
-            if destination.suffix.lower() != ".csv":
+            if destination.suffix.lower() not in {".csv", ".json"}:
                 destination = destination.with_suffix(".csv")
             if (
                 self.calibration_bundle is not None
@@ -1181,7 +1345,8 @@ class MainWindow(QMainWindow):
                 )
                 return
             try:
-                save_csv(destination, self.recording)
+                save_recording(destination, self.recording)
+                self.recording_path = destination
                 self.status_label.setText(f"Saved raw recording to {destination}")
             except (CsvFormatError, OSError, ValueError) as exc:
                 QMessageBox.critical(self, "Unable to save recording", str(exc))
@@ -1279,7 +1444,8 @@ class MainWindow(QMainWindow):
     def _live_capture_finished(self, path: str, event_paths: tuple[str, ...] | None) -> None:
         self._set_live_capture_active(False)
         try:
-            self.set_recording(load_csv(path))
+            self.set_recording(load_recording(path))
+            self.recording_path = Path(path)
             if event_paths is None:
                 event_summary = "; event windows were disabled"
             elif event_paths:
