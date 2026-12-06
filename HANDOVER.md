@@ -18,7 +18,7 @@
 - 当前分支 `feat/local-validation-edition-0.1`，产品实现提交 `7a2c9ff9e4e40cf7303e48510dbf061e5e90cd83`。复用现有 M1–M4 分析/事件能力，新增 10 个确定性 simulated 场景（含 A1–A8 及低/中/高冲击）、严格版本化 JSON 记录格式与 CSV/JSON dispatch、统一 diagnostics 及 `diagnose`/`validate` CLI、GUI 参数和后台诊断导出、Ubuntu 启动脚本与 README 步骤。
 - 同一实现 SHA 上 `.venv/bin/pytest -q` 194 passed，`ruff check src tests` 通过；新建诊断/JSON模块及测试的 format check、启动脚本语法与 `git diff --check` 通过。全仓 format check 的基线有 36 个文件待格式化（旧 M1–M4 文件也在其中），未批量重排无关代码。证据：`quality/evidence/m4-local-validation-edition-0.1-tests.txt`。
 - `diagnose` 保留 `simulated/measured/unspecified` 来源、输入哈希、独立传感器时间轴、间隔分布、单位/配置、算法/参数、事件、错误与警告；无标签时明确不评准确率，行为未知保持 unknown。坏格式/非有限/时间戳异常直接拒绝，不静默补样。GUI诊断在后台线程运行；150,000 ACC+GYRO 样本的诊断实测约 3.9 秒。
-- MAEF `progress record` 已保存 revision 66，状态 VALID/exit 0；`recover --summary` 仍是 NEEDS_REVALIDATION，因为保留的 stale 历史证据与 Issue #74。M1 Windows/macOS 验收延期；REQ-IMU-013 实测标定、REQ-IMU-025–028 硬件验证仍未完成。M5/M6 未启动。具体本地安装及首轮命令见 README 的 Local Validation Edition 0.1。
+- MAEF `progress record` 已保存 revision 67，`progress check` VALID/exit 0；`recover --summary` 仍是 NEEDS_REVALIDATION，因为保留的 stale 历史证据与 Issue #74。MAEF 0.2.3 已安装；当前 upstream `main` 声明 0.3.0，但未找到该版本正式 release。本任务使用已安装兼容版本与原生 Skill，不修改 MAEF 源码。M1 Windows/macOS 验收延期；REQ-IMU-013 实测标定、REQ-IMU-025–028 硬件验证仍未完成。M5/M6 未启动。具体本地安装及首轮命令见 README 的 Local Validation Edition 0.1。
 - 当前成果尚未推送/创建 PR/取得 CI 或独立评审，不能报告集成或正式验收。下一步提交需求/交接证据及 MAEF 更新，推送本分支并使用同一 PR 门禁集成；普通 PR 授权沿用本任务用户授权。
 
 ### M4-HW01 ASM330LHH 真实硬件批次（2026-12-06）
