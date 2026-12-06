@@ -15,11 +15,12 @@
 
 ### Local Validation Edition 0.1（2026-12-06）
 
-- 当前分支 `feat/local-validation-edition-0.1`，产品实现提交 `7a2c9ff9e4e40cf7303e48510dbf061e5e90cd83`。复用现有 M1–M4 分析/事件能力，新增 10 个确定性 simulated 场景（含 A1–A8 及低/中/高冲击）、严格版本化 JSON 记录格式与 CSV/JSON dispatch、统一 diagnostics 及 `diagnose`/`validate` CLI、GUI 参数和后台诊断导出、Ubuntu 启动脚本与 README 步骤。
-- 同一实现 SHA 上 `.venv/bin/pytest -q` 194 passed，`ruff check src tests` 通过；新建诊断/JSON模块及测试的 format check、启动脚本语法与 `git diff --check` 通过。全仓 format check 的基线有 36 个文件待格式化（旧 M1–M4 文件也在其中），未批量重排无关代码。证据：`quality/evidence/m4-local-validation-edition-0.1-tests.txt`。
-- `diagnose` 保留 `simulated/measured/unspecified` 来源、输入哈希、独立传感器时间轴、间隔分布、单位/配置、算法/参数、事件、错误与警告；无标签时明确不评准确率，行为未知保持 unknown。坏格式/非有限/时间戳异常直接拒绝，不静默补样。GUI诊断在后台线程运行；150,000 ACC+GYRO 样本的诊断实测约 3.9 秒。
-- MAEF `progress record` 已保存 revision 67，`progress check` VALID/exit 0；`recover --summary` 仍是 NEEDS_REVALIDATION，因为保留的 stale 历史证据与 Issue #74。MAEF 0.2.3 已安装；当前 upstream `main` 声明 0.3.0，但未找到该版本正式 release。本任务使用已安装兼容版本与原生 Skill，不修改 MAEF 源码。M1 Windows/macOS 验收延期；REQ-IMU-013 实测标定、REQ-IMU-025–028 硬件验证仍未完成。M5/M6 未启动。具体本地安装及首轮命令见 README 的 Local Validation Edition 0.1。
-- 当前成果尚未推送/创建 PR/取得 CI 或独立评审，不能报告集成或正式验收。下一步提交需求/交接证据及 MAEF 更新，推送本分支并使用同一 PR 门禁集成；普通 PR 授权沿用本任务用户授权。
+- 当前分支 `feat/local-validation-edition-0.1`，最终产品 head `ea1a4205627c869739b82b96652053fe1d28f7f3`，PR [#37](https://github.com/zwdjoin/imu-analyzer/pull/37) 实时状态 OPEN，目标 `main` 当前本地远端引用为 `12d473bea9c6ac7598e4fae0e3ec3e4900304522`。PR 精确 head 的 CI run `47620138058` 中 Python 3.11/3.12 均 SUCCESS。PR 的 GitHub formal reviews 列表为空；此前独立技术复评结论只作为本地评审证据，不能代替 GitHub 账户审批。分支保护 REST 查询返回 403，规则不可见；尚未合并，不报告为集成。
+- 复用现有 M1–M4 分析/事件能力，新增 10 个确定性 simulated 场景（含 A1–A8 及低/中/高冲击）、严格版本化 JSON 记录格式与 CSV/JSON dispatch、统一 diagnostics 及 `diagnose`/`validate` CLI、GUI 参数和后台诊断导出、Ubuntu 启动脚本与 README 步骤。GUI 可配置生成/导入数据并导出分析与诊断；README 给出 Ubuntu 24.04+ 快速启动、Ubuntu 22.04 Python 3.11+ 前置条件及复制短文本 LOG 的方法。
+- 精确 head `ea1a420…` 上 `.venv/bin/pytest -q` 为 195 passed，`ruff check src tests`、新增模块格式检查、shell 语法与 `git diff --check` 均通过。全仓 `ruff format --check src tests` 仍报告 36 个文件需格式化（历史 M1–M4 文件亦在内），未批量改写无关文件。证据：`quality/evidence/m4-local-validation-edition-0.1-final-tests.txt`；精确 head CI 如上。
+- `diagnose` 保留 `simulated/measured/unspecified` 来源、输入 SHA-256、独立传感器时间轴、间隔分布、单位/配置、算法/参数、事件、错误与警告；无标签时不评准确率，行为未知保持 `unknown`。坏格式/非有限/时间戳异常直接拒绝，不静默补样。模拟或导入软件结果不构成 ASM330LHH 实测、真实采样质量/碰撞表现或 M4 正式验收证据。
+- MAEF 0.2.3 隔离 CLI 在 revision 69 上 `progress check` 为 VALID/exit 0（5 changes/27 tasks/143 test records）；执行仍 INCOMPLETE，formal acceptance 为 NOT_ASSESSED。最新 `requirement check --registry docs/PRODUCT_REQUIREMENTS.md` 为 VALID/exit 0（44 项，无 issues）。官方 recovery 的历史 stale 状态未删除或绕过；本批未修改 MAEF 源码。校验原始输出见 `quality/evidence/m4-local-validation-edition-0.1-requirement-check-final.txt`、`quality/evidence/m4-local-validation-edition-0.1-progress-check-final.json`。MAEF Skill 已显式读取；宿主自动加载状态不作额外推断。
+- `REQ-IMU-044` 保持 `IMPLEMENTED`、正式产品验收 `NOT_ASSESSED`；M1 Windows/macOS、REQ-IMU-013 真实设备标定/温度补偿及 REQ-IMU-025–028 真实硬件验收缺口保留。M5/M6 未启动。Local Validation 使用说明及用户可复制的短文本诊断见 README「Ubuntu Local Validation Edition 0.1」。当前 PR 尚未合并；在保护规则不可读且 GitHub formal review 缺失的情况下，不宣称门禁完备或合并。
 
 ### M4-HW01 ASM330LHH 真实硬件批次（2026-12-06）
 
