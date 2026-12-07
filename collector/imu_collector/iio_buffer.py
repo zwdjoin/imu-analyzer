@@ -494,6 +494,11 @@ class IioBufferProvider:
                 break
             except OSError as exc:
                 raise IioBufferError(f"IIO buffer read failed: {exc}") from exc
+            if chunk is None:
+                # Raw nonblocking FileIO returns None, rather than b"", when no
+                # bytes are currently available. Preserve any partial scan.
+                would_block = True
+                break
             if not chunk:
                 break
             if not isinstance(chunk, (bytes, bytearray)) or len(chunk) > request_size:

@@ -258,6 +258,59 @@ class TestIioBuffer(TestCase):
         assert batch is not None
         assert len(batch.samples) == 2
 
+    def test_none_from_nonblocking_fileio_is_temporary_no_data(self):
+        frame = _frame(6)
+
+        class NoneOnceStream:
+            def __init__(self):
+                self.content = bytearray(frame[:5])
+                self.return_none = True
+
+            def read(self, size=-1):
+                if self.content:
+                    count = min(size, len(self.content))
+                    result = bytes(self.content[:count])
+                    del self.content[:count]
+                    return result
+                if self.return_none:
+                    self.return_none = False
+                    return None
+                return b""
+
+            def close(self):
+                self.content.clear()
+
+        stream = NoneOnceStream()
+        provider = IioBufferProvider(stream, _layout())
+        provider.start()
+        with self.assertRaisesRegex(TimeoutError, "complete scan frame"):
+            provider.read_batch()
+        stream.content.extend(frame[5:])
+        batch = provider.read_batch()
+        self.assertEqual(batch.scan_count, 1)
+        self.assertEqual(len(batch.samples), 2)
+
+    def test_nonblocking_fileio_pipe_keeps_partial_scan_until_complete(self):
+        read_fd, write_fd = os.pipe()
+        os.set_blocking(read_fd, False)
+        stream = os.fdopen(read_fd, "rb", buffering=0)
+        provider = IioBufferProvider(stream, _layout(), owns_stream=True)
+        provider.start()
+        frame = _frame(7)
+        try:
+            with self.assertRaises(TimeoutError):
+                provider.read_batch()
+            os.write(write_fd, frame[:7])
+            with self.assertRaises(TimeoutError):
+                provider.read_batch()
+            os.write(write_fd, frame[7:])
+            batch = provider.read_batch()
+            self.assertEqual(batch.scan_count, 1)
+            self.assertEqual(len(batch.samples), 2)
+        finally:
+            provider.stop()
+            os.close(write_fd)
+
     def test_truncated_eof_and_oversized_stream_reads_fail_without_samples(self):
         provider = IioBufferProvider(io.BytesIO(_frame(5)[:7]), _layout())
         provider.start()
