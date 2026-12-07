@@ -4,6 +4,7 @@ import argparse
 import json
 import logging
 import os
+import platform
 import sys
 import tempfile
 import time
@@ -12,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from . import __version__
+from .build_info import BUILD_COMMIT
 from .config import load_config
 from .discovery import discover_devices
 from .errors import CollectorError
@@ -200,6 +202,7 @@ def _stream(config_path: Path) -> dict[str, Any]:
         {
             "device_id": config.device_id,
             "collector_instance_id": collector_instance_id,
+            "collector_build_commit": BUILD_COMMIT,
             "provider": "sysfs_polling",
             "source_kind": config.source_kind,
             "devices": device_snapshot,
@@ -232,6 +235,7 @@ def _stream(config_path: Path) -> dict[str, Any]:
             effective_configuration=effective,
             device_metadata={
                 "provider": "sysfs_polling",
+                "collector_build_commit": BUILD_COMMIT,
                 "collector_instance_id": collector_instance_id,
                 "timestamp_semantics": "host monotonic midpoint of sequential axis reads; not sensor time",
                 "inter_sensor_synchronization": False,
@@ -383,10 +387,49 @@ def _diagnostics(path: Path) -> dict[str, Any]:
         document = json.loads(sidecar.read_text(encoding="utf-8"))
     except (OSError, UnicodeError, ValueError) as exc:
         raise CollectorError(f"cannot read recording metadata {sidecar}: {exc}") from exc
+    if not isinstance(document, dict) or not isinstance(document.get("metadata"), dict):
+        raise CollectorError("recording sidecar must contain a metadata object")
+    metadata = document["metadata"]
+    configuration = metadata.get("configuration_snapshot", {})
+    if not isinstance(configuration, dict):
+        raise CollectorError("recording configuration snapshot must be an object")
+    effective = configuration.get("effective_configuration", {})
+    if not isinstance(effective, dict):
+        effective = {}
+    diagnostics = document.get("diagnostics")
+    observed_rate: dict[str, Any] = {}
+    observed_ranges: dict[str, Any] = {}
+    if isinstance(diagnostics, dict):
+        for sensor, values in diagnostics.items():
+            if not isinstance(values, dict):
+                continue
+            if "host_observation_frequency_hz" in values:
+                observed_rate[sensor] = values["host_observation_frequency_hz"]
+            if "host_observation_time_range_ns" in values:
+                observed_ranges[sensor] = values["host_observation_time_range_ns"]
+    configured_rate = effective.get("sampling_frequency", {})
     return {
         "sidecar": str(sidecar),
-        "source": document.get("metadata", {}).get("source"),
-        "diagnostics": document.get("diagnostics"),
+        "data_file": document.get("data_file"),
+        "format": document.get("format"),
+        "software": {
+            "name": "imu-collector",
+            "version": metadata.get("collector_version", __version__),
+            "build_commit": metadata.get("collector_build_commit", BUILD_COMMIT),
+            "python_runtime": platform.python_version(),
+        },
+        "source": metadata.get("source"),
+        "devices": metadata.get("devices"),
+        "configuration_snapshot": configuration,
+        "sampling_interpretation": {
+            "configured_sampling_frequency_hz": configured_rate,
+            "host_observation_frequency_hz": observed_rate,
+            "host_observation_time_range_ns": observed_ranges,
+            "hardware_output_frequency_proven": False,
+            "hardware_sample_loss_or_duplicate_count_proven": False,
+            "note": "sysfs raw polling measures user-space observations, not sensor conversion timing or FIFO completeness",
+        },
+        "diagnostics": diagnostics,
         "data_file_sha256": document.get("data_file_sha256"),
     }
 
@@ -395,7 +438,11 @@ def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
         if args.action == "version":
-            print(f"imu-collector {__version__} (Python >=3.10, standard library only)")
+            print(
+                f"imu-collector {__version__} build_commit={BUILD_COMMIT} "
+                f"runtime_python={platform.python_version()} "
+                "(Python >=3.10, standard library only)"
+            )
             return 0
         if args.action == "discover":
             devices = [device.to_dict() for device in discover_devices(Path(args.root))]

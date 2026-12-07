@@ -1,0 +1,39 @@
+........2026-12-07 07:47:06,536 INFO stream started: provider=sysfs_polling destination=127.0.0.1:45775 source=simulated
+2026-12-07 07:47:06,537 INFO connecting to Analyzer
+2026-12-07 07:47:06,538 INFO connected to Analyzer 127.0.0.1:45775; device=virtual-sysfs
+2026-12-07 07:47:06,539 INFO connected to Analyzer
+2026-12-07 07:47:06,545 INFO stream completed: batches=3 samples={'acceleration': 3, 'angular_velocity': 3} gaps={'acceleration': 0, 'angular_velocity': 0}
+.......................2026-12-07 07:47:06,593 INFO connecting to Analyzer
+2026-12-07 07:47:06,593 WARNING Analyzer connection lost: OSError
+2026-12-07 07:47:06,593 INFO connecting to Analyzer
+2026-12-07 07:47:06,593 WARNING Analyzer connection lost: OSError
+.2026-12-07 07:47:06,593 INFO connecting to Analyzer
+2026-12-07 07:47:06,593 WARNING Analyzer connection lost: OSError
+2026-12-07 07:47:06,593 INFO connecting to Analyzer
+2026-12-07 07:47:06,593 INFO connected to Analyzer after reconnect
+.2026-12-07 07:47:06,594 WARNING Collector send queue overflowed 1 times
+2026-12-07 07:47:06,594 WARNING Collector send queue overflowed 2 times
+2026-12-07 07:47:06,594 WARNING Collector send queue overflowed 4 times
+2026-12-07 07:47:06,595 WARNING Collector send queue overflowed 8 times
+2026-12-07 07:47:06,595 WARNING Collector send queue overflowed 16 times
+2026-12-07 07:47:06,595 WARNING Collector send queue overflowed 32 times
+2026-12-07 07:47:06,595 WARNING Collector send queue overflowed 64 times
+2026-12-07 07:47:06,596 WARNING Collector send queue overflowed 128 times
+2026-12-07 07:47:06,598 WARNING Collector send queue overflowed 256 times
+2026-12-07 07:47:06,602 WARNING Collector send queue overflowed 512 times
+2026-12-07 07:47:06,608 INFO connecting to Analyzer
+2026-12-07 07:47:06,608 INFO connected to Analyzer
+2026-12-07 07:47:06,611 WARNING Collector send queue overflowed 1024 times
+.2026-12-07 07:47:06,642 INFO connecting to Analyzer
+2026-12-07 07:47:06,642 WARNING Analyzer connection lost: OSError
+2026-12-07 07:47:06,642 INFO connecting to Analyzer
+2026-12-07 07:47:06,642 WARNING Analyzer connection lost: OSError
+2026-12-07 07:47:06,642 INFO connecting to Analyzer
+2026-12-07 07:47:06,642 WARNING Analyzer connection lost: OSError
+2026-12-07 07:47:06,642 INFO connecting to Analyzer
+2026-12-07 07:47:06,642 INFO connected to Analyzer after reconnect
+..........
+----------------------------------------------------------------------
+Ran 44 tests in 0.185s
+
+OK

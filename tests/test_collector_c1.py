@@ -227,6 +227,10 @@ class CollectorC1Tests(unittest.TestCase):
         self.assertIsNone(sample)
         self.assertIn("x:", gap.reason)
         self.assertEqual(provider.diagnostics()["angular_velocity"]["gaps"], 1)
+        self.assertIn(
+            "FileNotFoundError",
+            str(provider.diagnostics()["angular_velocity"]["read_error_reasons"]),
+        )
 
     def test_extreme_raw_conversion_is_a_gap_not_an_uncaught_error(self):
         config_path = _configuration(
@@ -343,6 +347,10 @@ class CollectorC1Tests(unittest.TestCase):
             },
             duration_s=0.003,
             max_samples_per_sensor=2,
+            capture_context={
+                "experiment_label": "simulated-static-fixture",
+                "installation_orientation": "flat-z-up",
+            },
         )
         with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
             self.assertEqual(main(["discover", "--root", str(self.root), "--json"]), 0)
@@ -355,8 +363,32 @@ class CollectorC1Tests(unittest.TestCase):
             json.loads(sidecar.read_text(encoding="utf-8"))["metadata"]["source"]["kind"],
             "simulated",
         )
-        with redirect_stdout(io.StringIO()):
+        diagnostics_output = io.StringIO()
+        with redirect_stdout(diagnostics_output):
             self.assertEqual(main(["diagnostics", str(output)]), 0)
+        summary = json.loads(diagnostics_output.getvalue())
+        self.assertEqual(summary["software"]["name"], "imu-collector")
+        self.assertEqual(summary["software"]["build_commit"], "source-tree")
+        self.assertEqual(summary["devices"]["acceleration"]["path"], str(self.acc))
+        self.assertEqual(
+            summary["configuration_snapshot"].get("capture_context"),
+            {"experiment_label": "simulated-static-fixture", "installation_orientation": "flat-z-up"},
+        )
+        self.assertIn("sampling_frequency", summary["configuration_snapshot"]["effective_configuration"])
+        self.assertFalse(summary["sampling_interpretation"]["hardware_output_frequency_proven"])
+        self.assertFalse(
+            summary["sampling_interpretation"]["hardware_sample_loss_or_duplicate_count_proven"]
+        )
+        self.assertIn(
+            "acceleration",
+            summary["sampling_interpretation"]["host_observation_time_range_ns"],
+        )
+        self.assertEqual(summary["data_file_sha256"], hashlib.sha256(output.read_bytes()).hexdigest())
+
+        version_output = io.StringIO()
+        with redirect_stdout(version_output):
+            self.assertEqual(main(["version"]), 0)
+        self.assertIn("build_commit=source-tree", version_output.getvalue())
 
 
 if __name__ == "__main__":
