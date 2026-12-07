@@ -20,8 +20,9 @@ Separate ACC and GYRO streams retain separate clock IDs and timestamps. Channels
 | Ruff | `.venv/bin/ruff check src tests collector scripts/build_imu_collector.py` | PASS, exit 0 |
 | Formatting | `.venv/bin/ruff format --check collector/imu_collector/iio_buffer.py tests/collector/test_iio_buffer.py` | PASS, exit 0 |
 | CI-equivalent Collector subset | `PYTHONPATH=. uv run pytest -q tests/test_collector_c1.py tests/collector/test_iio_buffer.py` | PASS: 37 tests plus 9 subtests, exit 0 |
-| MAEF requirement registry | `/tmp/maef-0.2.3-venv/bin/maef requirement check --registry docs/PRODUCT_REQUIREMENTS.md` | VALID, 44 requirements, exit 0; output `m4-embedded-collector-c2-requirement-check-r71.json` |
-| MAEF progress journal | `/tmp/maef-0.2.3-venv/bin/maef progress check --project .` | VALID, revision 71, 5 changes/29 tasks/155 tests, acceptance NOT_ASSESSED, exit 0; output `m4-embedded-collector-c2-progress-check-r71.json` |
+| Current CI Collector command | two `PYTHONPATH=. uv run python -m unittest discover` commands for C1 and C2 | PASS: 17 C1 tests + 20 C2 tests, exit 0; output `m4-embedded-collector-c2-uv-unittest-d18e279.log` |
+| MAEF requirement registry | `/tmp/maef-0.2.3-venv/bin/maef requirement check --registry docs/PRODUCT_REQUIREMENTS.md` | VALID, 44 requirements, exit 0; revision 72 output `m4-embedded-collector-c2-requirement-check-r72.json` |
+| MAEF progress journal | `/tmp/maef-0.2.3-venv/bin/maef progress check --project .` | VALID, revision 72, 5 changes/29 tasks/156 tests, acceptance NOT_ASSESSED, exit 0; output `m4-embedded-collector-c2-progress-check-r72.json` |
 
 The current run output is retained in the adjacent `*-d18e279.log` files. Revision 69's earlier 17-test/220-test logs remain at the unsuffixed paths referenced by that immutable progress snapshot; the intervening 18-test/221-test run remains under `*-94fc489.log`. Current output SHA-256 values are:
 
@@ -34,6 +35,8 @@ The current run output is retained in the adjacent `*-d18e279.log` files. Revisi
 - Revision 71 local `progress recover --summary` remains `NEEDS_REVALIDATION`/exit 1 with 25 stale tasks and 151 stale tests (`m4-embedded-collector-c2-recovery-r71.json`). It does not query live GitHub PR status. Historical stale evidence remains intact.
 
 Independent review of `94fc489eda63a3d92b71ed6c5c18010d25f72755` found that nonblocking `FileIO.read()` can return `None`, which was incorrectly treated as EOF. This is fixed at `d18e2794e5e150ed5c3af5438e583530ecca4990`; both a None-returning stream and a real local nonblocking pipe regression pass. The reviewer rechecked the fix commit and reported no remaining blockers. The caller-supplied ownership report is a documented trust boundary: generic sysfs inspection cannot authenticate owner/exclusivity and remains fail-closed. Details are in `m4-embedded-collector-c2-review-fix.md`.
+
+The initial PR #39 CI at `ab19bceb4646e495addd57b72052a7f3319c67c8` failed before Collector tests started because pytest-qt imported Qt before libEGL was installed. The workflow now uses the standard-library unittest discovery commands above. See `m4-embedded-collector-ci-fix.md`; the updated workflow still needs a new GitHub CI run. Remote MAEF recovery for PR #39 at the old head remains `NEEDS_REVALIDATION`/exit 1; its live evidence is `m4-embedded-collector-c2-recovery-r72-pr39.json` and does not supersede stale history or permit bypassing the state machine.
 
 ## Limits
 

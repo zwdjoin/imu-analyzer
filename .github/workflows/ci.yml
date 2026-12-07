@@ -26,7 +26,9 @@ jobs:
         continue-on-error: true
         run: uv run pytest -q tests/test_data_core.py -k 'not main_window'
       - name: Test embedded Collector
-        run: PYTHONPATH=. uv run pytest -q tests/test_collector_c1.py tests/collector/test_iio_buffer.py
+        run: |
+          PYTHONPATH=. uv run python -m unittest discover -s tests -p 'test_collector_c1.py' -v
+          PYTHONPATH=. uv run python -m unittest discover -s tests/collector -p 'test_iio_buffer.py' -v
       - name: Install Qt runtime
         run: sudo apt-get update && sudo apt-get install -y libegl1
       - name: Test desktop GUI

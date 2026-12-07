@@ -1,0 +1,27 @@
+{
+  "status": "VALID",
+  "exit_code": 0,
+  "revision": 72,
+  "issues": [],
+  "counts": {
+    "changes": 5,
+    "tasks": 29,
+    "tests": 156
+  },
+  "execution": {
+    "status": "INCOMPLETE",
+    "incomplete_tasks": [
+      "M1-PLATFORM-ACCEPTANCE",
+      "M4-STREAM-RECORDER",
+      "M4-HW01-SYSFS-POLLING",
+      "M4-EMBEDDED-COLLECTOR-C2",
+      "M4-EMBEDDED-COLLECTOR-C3",
+      "M4-EMBEDDED-COLLECTOR-C4"
+    ]
+  },
+  "acceptance": {
+    "status": "NOT_ASSESSED",
+    "reason": "进度检查只验证记录一致性，不代表产品验收"
+  },
+  "notice": "Coordination records only; no authenticated approval, test execution, task lease or formal acceptance."
+}
