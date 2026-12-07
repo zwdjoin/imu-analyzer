@@ -50,6 +50,7 @@ This batch authorizes software implementation and simulated testing. It does not
 ## Current recovery
 
 - Main base: `12d473bea9c6ac7598e4fae0e3ec3e4900304522` (PR #36).
-- PR #37: OPEN at last live check, head `109a4e14a80c1ff6afcf70ddefd6d67786f6809e`; its status is independent from this branch. The latest known CI is run `47621514840`, Python 3.11/3.12 SUCCESS. GitHub formal reviews were empty and branch-protection API access returned 403 in the preceding task; verify again before any integration.
+- PR #37: OPEN at last live check, head `109a4e14a80c1ff6afcf70ddefd6d67786f6809e`; its status is independent from this branch. CI run `47621514840`, Python 3.11/3.12 SUCCESS. GitHub formal reviews were empty in the preceding task.
+- This workstream's draft PR #38: OPEN/DRAFT at initial head `2d6ee07d4621b41f26256dd815db308a169400f5`; CI run `47738383383`, Python 3.11/3.12 SUCCESS; independent read-only review found no blocking issue. This PR contains only requirement/design/probe records, not Collector runtime code. GitHub branch-protection API returned 403; no merge was attempted.
 - Base main progress was revision 63. MAEF 0.2.3 `progress record` added this task as revision 64 (5 changes/29 tasks/125 test records); `progress check` is VALID/exit 0 with acceptance NOT_ASSESSED. `progress recover` remains `NEEDS_REVALIDATION`/exit 1; historical stale evidence and MAEF Issue #74 are preserved, with no framework changes.
 - No Collector requirement implementation, binary protocol, target toolchain result, or real device validation exists yet.
