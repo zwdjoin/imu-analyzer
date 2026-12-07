@@ -21,7 +21,7 @@
 - MAEF 0.2.3 `progress record` 已正式追加至 revision 86；`progress check` exit 0/VALID，C4 Collector 任务继续保持 IN_PROGRESS（等待最终 PR/CI/独立评审及 TBOX 实测）。revision 84 时 `progress recover --summary` 仍为 NEEDS_REVALIDATION/exit 1 的历史恢复状态保留，未删除旧记录或绕过状态机；真实 TBOX 修复后复测仍待操作员。
 - 已从干净源码提交 `12bdab2472b140557e86b00cac825c01c4e7f59c` 构建独立包 `/tmp/imu-collector-overlayfs.pyz`（42,432 bytes，SHA-256 `9942787a7bb98e1ac855c85edf82e09a8f69f1c04293ecbecbe0dc0928137545`）。Python 3.10.15 `-S` 下 `version`、全局 `--help`、`capture --help` 通过；仅验证开发主机 Python 运行，不代表 TBOX 运行或真实设备采集。
 - `REQ-IMU-045` 继续保持 `APPROVED`。本地模拟文件系统/中断测试不代表真实 TBOX 实测；合并后需操作员以新版 zipapp 在 OverlayFS 使用新的 JSON/CSV 文件名执行采集、核对 sidecar SHA-256 和冲突拒绝结果。仍不访问或修改 IIO/HAL/设备配置，不改变 TCP/旧协议，不启动 M5/M6。
-- 后续入口：该功能分支待推送/建立或更新普通功能 PR；针对最终提交 SHA 完成独立 Reviewer、Python 3.11/3.12 CI、MAEF 校验及授权门禁后再合并。PR/CI/Reviewer/merge 实时状态以 GitHub 为准；真实 TBOX 复测等待用户操作员。
+- PR #45 已打开并推送。Reviewer 首轮审查 head `dd1906c12e4e1ddeb8252aee9521f3c1913eef5b` 未发现代码阻断项；该 head 的 Python 3.11/3.12 CI run `47797334398` 通过。Reviewer 指出本交接与 revision 86 next_action 仍误写为等待建 PR；本次记录修正会形成新 head，因此以上 CI/Review 只属于历史 SHA，必须按 PR 实时 head 重新核对并复评，再按门禁合并。后续硬件步骤仍是操作员在 TBOX 用新版包实测 OverlayFS；PR/CI/Reviewer/merge 的当前值以 GitHub 为准。
 
 ### Collector JSON language policy (2026-12-07)
 
