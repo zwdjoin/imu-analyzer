@@ -16,11 +16,12 @@ from .serialization import report_metadata
 
 
 def _batch_sample_count(batch: ProviderBatch) -> int:
-    return sum(
+    structured_count = sum(
         sensor.sample_count
         for sensor in (batch.acceleration, batch.angular_velocity)
         if sensor is not None
     ) + (batch.temperature.timestamps_s.size if batch.temperature is not None else 0)
+    return max(structured_count, len(batch.raw_samples))
 
 
 def _batch_payload_bytes(batch: ProviderBatch) -> int:
@@ -34,6 +35,9 @@ def _batch_payload_bytes(batch: ProviderBatch) -> int:
         size += len(batch.temperature.source_clock.encode("utf-8"))
     size += sum(len(key.encode("utf-8")) + len(value.encode("utf-8")) for key, value in batch.clock_metadata)
     size += sum(len(gap.reason.encode("utf-8")) + 128 for gap in batch.gaps)
+    for sample in batch.raw_samples:
+        size += 128 + len(sample.sensor.encode("utf-8")) + len(sample.source_clock.encode("utf-8"))
+        size += sum(len(axis.encode("utf-8")) + len(str(value)) + 32 for axis, value in sample.raw_values)
     return size
 
 
@@ -299,6 +303,7 @@ class EventTriggeredRecorder:
         source_verification_basis: str | None = None,
         source_classification_basis: str | None = None,
         provenance_metadata: dict[str, object] | None = None,
+        metadata: tuple[tuple[str, str], ...] = (),
     ) -> None:
         self.source = source
         self.source_kind = source_kind
@@ -307,6 +312,7 @@ class EventTriggeredRecorder:
         self.source_verification_basis = source_verification_basis
         self.source_classification_basis = source_classification_basis
         self.provenance_metadata = dict(provenance_metadata or report_metadata())
+        self.metadata = {**self.metadata, **dict(metadata)}
 
     def _save(self, capture: EventCapture) -> Path:
         from .streaming import StreamingCsvWriter

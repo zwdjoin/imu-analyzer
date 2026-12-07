@@ -124,6 +124,21 @@ def _parser() -> argparse.ArgumentParser:
     capture_tcp.add_argument("--max-line-bytes", type=int, default=1_048_576)
     _add_event_capture_arguments(capture_tcp)
 
+    capture_collector = commands.add_parser(
+        "capture-collector",
+        help="listen for a versioned embedded Collector binary stream and capture to CSV",
+    )
+    capture_collector.add_argument("output", type=Path, help="new CSV path; existing files are not overwritten")
+    capture_collector.add_argument("--listen-host", default="0.0.0.0", help="bind address; default accepts LAN interfaces")
+    capture_collector.add_argument("--port", type=int, default=9101)
+    capture_collector.add_argument("--duration", type=float, help="stop after this many seconds")
+    capture_collector.add_argument("--max-batches", type=int, help="stop after receiving this many sample frames")
+    capture_collector.add_argument("--unbounded", action="store_true", help="permit open-ended disk growth until the Collector ends")
+    capture_collector.add_argument("--accept-timeout", type=float, default=300.0)
+    capture_collector.add_argument("--read-timeout", type=float, default=2.0)
+    capture_collector.add_argument("--max-samples-per-stream", type=int, default=256)
+    _add_event_capture_arguments(capture_collector)
+
     capture_iio_virtual = commands.add_parser(
         "capture-iio-virtual", help="decode a software IIO scan fixture; never opens or configures hardware"
     )
@@ -339,6 +354,60 @@ def run(arguments: Sequence[str] | None = None) -> int:
                 "gap_count": result.gap_count,
                 "event_outputs": [str(path) for path in event_recorder.saved] if event_recorder else [],
                 "elapsed_s": result.elapsed_s,
+            }, ensure_ascii=False))
+            return 0
+
+        if args.command == "capture-collector":
+            from .providers import CollectorFramedProvider
+            from .streaming import CaptureInterruptedError, capture_stream
+
+            if args.duration is None and args.max_batches is None and not args.unbounded:
+                raise ValueError(
+                    "set --duration or --max-batches; pass --unbounded to allow open-ended capture"
+                )
+            event_recorder = _make_event_recorder(args)
+            stop_event = threading.Event()
+            provider = CollectorFramedProvider(
+                args.listen_host,
+                args.port,
+                accept_timeout_s=args.accept_timeout,
+                read_timeout_s=args.read_timeout,
+                max_samples_per_stream=args.max_samples_per_stream,
+                stop_event=stop_event,
+            )
+            previous_sigint = None
+            if threading.current_thread() is threading.main_thread():
+                previous_sigint = signal.getsignal(signal.SIGINT)
+                signal.signal(signal.SIGINT, lambda _signum, _frame: stop_event.set())
+            try:
+                print(
+                    f"imu-analyzer: listening for unauthenticated Collector v1 peer on "
+                    f"{args.listen_host}:{args.port}; use a trusted LAN",
+                    file=sys.stderr,
+                )
+                result = capture_stream(
+                    provider,
+                    args.output,
+                    duration_s=args.duration,
+                    max_batches=args.max_batches,
+                    stop_event=stop_event,
+                    event_recorder=event_recorder,
+                    source_declaration=args.source_declaration,
+                    source_verification_basis=args.source_verification_basis,
+                )
+            except CaptureInterruptedError as exc:
+                print(f"imu-analyzer: {exc}", file=sys.stderr)
+                return 3
+            finally:
+                if previous_sigint is not None:
+                    signal.signal(signal.SIGINT, previous_sigint)
+            print(json.dumps({
+                "output": str(result.output),
+                "batch_count": result.batch_count,
+                "acceleration_samples": result.acceleration_samples,
+                "angular_velocity_samples": result.angular_velocity_samples,
+                "temperature_samples": result.temperature_samples,
+                "gap_count": result.gap_count,
             }, ensure_ascii=False))
             return 0
 

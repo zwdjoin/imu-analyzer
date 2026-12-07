@@ -23,6 +23,11 @@ def main():
             stage / "imu_collector",
             ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
         )
+        shutil.copytree(
+            root / "src" / "imu_wire",
+            stage / "imu_wire",
+            ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
+        )
         zipapp.create_archive(
             str(stage), str(output), interpreter="/usr/bin/env python3.10", compressed=True
         )

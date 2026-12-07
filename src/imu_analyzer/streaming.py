@@ -1,4 +1,5 @@
 """Bounded-memory continuous capture writing for provider batches."""
+
 from __future__ import annotations
 
 import csv
@@ -104,8 +105,10 @@ class StreamingCsvWriter:
             if value is not None and (not isinstance(value, str) or not value.strip()):
                 raise ValueError(f"capture {name} must be a non-empty string when provided")
         if source_kind == "measured" and not (
-            isinstance(source_declaration, str) and source_declaration.strip()
-            and isinstance(source_verification_basis, str) and source_verification_basis.strip()
+            isinstance(source_declaration, str)
+            and source_declaration.strip()
+            and isinstance(source_verification_basis, str)
+            and source_verification_basis.strip()
         ):
             raise ValueError("measured capture requires a declaration and verification basis")
         if max_gap_entries < 0:
@@ -123,7 +126,8 @@ class StreamingCsvWriter:
             "software-generated source; not measured"
             if source_kind == "simulated"
             else "TCP provider does not independently verify physical source"
-            if source.startswith("tcp://") else "source classification supplied by capture operator"
+            if source.startswith("tcp://")
+            else "source classification supplied by capture operator"
         )
         self.metadata = dict(metadata)
         self.provenance_metadata = dict(provenance_metadata or report_metadata())
@@ -152,18 +156,33 @@ class StreamingCsvWriter:
             if any(path.exists() for path in (self.destination, self.sidecar, self.capture_log)):
                 raise FileExistsError(f"capture output already exists: {self.destination}")
             self._csv_file = tempfile.NamedTemporaryFile(  # noqa: SIM115 - retained for incremental writes
-                "w", encoding="utf-8", newline="", dir=self.destination.parent,
-                prefix=f".{self.destination.name}.", suffix=".partial", delete=False,
+                "w",
+                encoding="utf-8",
+                newline="",
+                dir=self.destination.parent,
+                prefix=f".{self.destination.name}.",
+                suffix=".partial",
+                delete=False,
             )
             self._csv_temp_path = Path(self._csv_file.name)
             self._log_file = tempfile.NamedTemporaryFile(  # noqa: SIM115 - retained for incremental writes
-                "w", encoding="utf-8", newline="", dir=self.destination.parent,
-                prefix=f".{self.capture_log.name}.", suffix=".partial", delete=False,
+                "w",
+                encoding="utf-8",
+                newline="",
+                dir=self.destination.parent,
+                prefix=f".{self.capture_log.name}.",
+                suffix=".partial",
+                delete=False,
             )
             self._log_temp_path = Path(self._log_file.name)
             self._temperature_file = tempfile.NamedTemporaryFile(  # noqa: SIM115 - retained for incremental writes
-                "w", encoding="utf-8", newline="", dir=self.destination.parent,
-                prefix=f".{self.destination.name}.temperature.", suffix=".partial", delete=False,
+                "w",
+                encoding="utf-8",
+                newline="",
+                dir=self.destination.parent,
+                prefix=f".{self.destination.name}.temperature.",
+                suffix=".partial",
+                delete=False,
             )
             self.temperature_spool_path = Path(self._temperature_file.name)
             self._csv_file.write(",".join(REQUIRED_COLUMNS) + "\n")
@@ -208,10 +227,14 @@ class StreamingCsvWriter:
                 raise ValueError(f"{name} source clock cannot change within a recording")
         gaps = list(batch.gaps)
         if self._sequence >= 0 and batch.sequence > self._sequence + 1:
-            gaps.insert(0, ProviderGap(
-                "stream", "provider batch sequence discontinuity",
-                missing_batches=batch.sequence - self._sequence - 1,
-            ))
+            gaps.insert(
+                0,
+                ProviderGap(
+                    "stream",
+                    "provider batch sequence discontinuity",
+                    missing_batches=batch.sequence - self._sequence - 1,
+                ),
+            )
         gap_documents = [_gap_dict(gap) for gap in gaps]
         self._gap_count += len(gap_documents)
         for document in gap_documents:
@@ -235,13 +258,15 @@ class StreamingCsvWriter:
                     row.extend(_number(float(getattr(samples, axis)[index])) for axis in "xyz")
             self._csv_file.write(",".join(row) + "\n")
         if batch.temperature is not None:
-            self._csv_writer.writerows(zip(
-                batch.temperature.timestamps_s,
-                batch.temperature.temperature_c,
-                strict=True,
-            ))
+            self._csv_writer.writerows(
+                zip(
+                    batch.temperature.timestamps_s,
+                    batch.temperature.temperature_c,
+                    strict=True,
+                )
+            )
             self._temperature_samples += batch.temperature.timestamps_s.size
-        self._log_file.write(json.dumps({
+        log_record = {
             "sequence": batch.sequence,
             "acceleration_clock": batch.acceleration_clock,
             "angular_velocity_clock": batch.angular_velocity_clock,
@@ -258,9 +283,31 @@ class StreamingCsvWriter:
                         strict=True,
                     )
                 ]
-                if batch.temperature is not None else []
+                if batch.temperature is not None
+                else []
             ),
-        }, ensure_ascii=False, allow_nan=False, sort_keys=True, separators=(",", ":")) + "\n")
+        }
+        if batch.raw_samples:
+            log_record["raw_samples"] = [
+                {
+                    "sensor": sample.sensor,
+                    "sequence": sample.sequence,
+                    "timestamp_ns": sample.timestamp_ns,
+                    "clock": sample.source_clock,
+                    "raw": dict(sample.raw_values),
+                }
+                for sample in batch.raw_samples
+            ]
+        self._log_file.write(
+            json.dumps(
+                log_record,
+                ensure_ascii=False,
+                allow_nan=False,
+                sort_keys=True,
+                separators=(",", ":"),
+            )
+            + "\n"
+        )
         self._last_times.update(current_times)
         self._source_clocks.update(current_clocks)
         self._sequence = batch.sequence
@@ -304,9 +351,9 @@ class StreamingCsvWriter:
         self._write_temperature_column(stream, 0)
         stream.write('],"temperature_c":[')
         self._write_temperature_column(stream, 1)
-        stream.write("],\"source\":")
+        stream.write('],"source":')
         stream.write(json.dumps(f"{self.source}:temperature", ensure_ascii=False))
-        stream.write(",\"sha256\":")
+        stream.write(',"sha256":')
         stream.write(json.dumps(digest))
         stream.write("}")
 
@@ -332,15 +379,23 @@ class StreamingCsvWriter:
             }
             for setting in self.configuration.settings
         ]
-        metadata.update({
-            "capture_configuration": json.dumps(configuration, sort_keys=True, separators=(",", ":")),
-            "sample_gaps": json.dumps(self._gap_entries, sort_keys=True, separators=(",", ":")),
-            "sample_gap_count": str(self._gap_count),
-            "sample_gap_history_truncated": str(self._gap_history_truncated).lower(),
-            "source_clocks": json.dumps(self._source_clocks, sort_keys=True, separators=(",", ":")),
-            "capture_status": self._capture_status,
-            "report_metadata": json.dumps(self.provenance_metadata, sort_keys=True, separators=(",", ":")),
-        })
+        metadata.update(
+            {
+                "capture_configuration": json.dumps(
+                    configuration, sort_keys=True, separators=(",", ":")
+                ),
+                "sample_gaps": json.dumps(self._gap_entries, sort_keys=True, separators=(",", ":")),
+                "sample_gap_count": str(self._gap_count),
+                "sample_gap_history_truncated": str(self._gap_history_truncated).lower(),
+                "source_clocks": json.dumps(
+                    self._source_clocks, sort_keys=True, separators=(",", ":")
+                ),
+                "capture_status": self._capture_status,
+                "report_metadata": json.dumps(
+                    self.provenance_metadata, sort_keys=True, separators=(",", ":")
+                ),
+            }
+        )
         if self._capture_error is not None:
             metadata["capture_error"] = self._capture_error
         metadata_path: Path | None = None
@@ -354,16 +409,23 @@ class StreamingCsvWriter:
             ("acceleration_unit", self._units["acceleration"]),
             ("angular_velocity_unit", self._units["angular_velocity"]),
             ("metadata", metadata),
-            ("capture_log", {
-                "path": self.capture_log.name,
-                "sha256": log_digest,
-                "records": self._batch_count,
-            }),
+            (
+                "capture_log",
+                {
+                    "path": self.capture_log.name,
+                    "sha256": log_digest,
+                    "records": self._batch_count,
+                },
+            ),
         ]
         try:
             with tempfile.NamedTemporaryFile(
-                "w", encoding="utf-8", dir=self.destination.parent,
-                prefix=f".{self.sidecar.name}.", suffix=".partial", delete=False,
+                "w",
+                encoding="utf-8",
+                dir=self.destination.parent,
+                prefix=f".{self.sidecar.name}.",
+                suffix=".partial",
+                delete=False,
             ) as stream:
                 metadata_path = Path(stream.name)
                 stream.write("{\n")
@@ -486,12 +548,23 @@ def capture_stream(
     try:
         effective = provider.start(requested or CaptureConfiguration())
         started_provider = True
+        # Network listeners may wait for a peer during start(); capture duration
+        # measures the recording interval after the provider is ready.
+        started = time.monotonic()
+        provider_metadata = tuple(getattr(provider, "recording_metadata", ()))
+        combined_metadata = tuple(metadata) + provider_metadata
+        provider_declaration = source_declaration or getattr(provider, "source_declaration", None)
+        provider_verification_basis = source_verification_basis or getattr(
+            provider, "source_verification_basis", None
+        )
+        provider_classification_basis = getattr(provider, "source_classification_basis", None)
         writer = StreamingCsvWriter(
             destination,
             source=provider.source,
             source_kind=provider.source_kind,
             configuration=effective,
-            source_classification_basis=(
+            source_classification_basis=provider_classification_basis
+            or (
                 "software-generated provider stream; not measured"
                 if provider.source_kind == "simulated"
                 else "TCP provider source is not independently verified"
@@ -499,21 +572,25 @@ def capture_stream(
                 else "IIO device path does not independently verify physical source"
                 if provider.source_kind == "unspecified" and provider.source.startswith("iio:")
                 else "sysfs raw paths do not independently verify physical source"
-                if provider.source_kind == "unspecified" and provider.source.startswith("sysfs-iio:")
+                if provider.source_kind == "unspecified"
+                and provider.source.startswith("sysfs-iio:")
                 else None
             ),
-            source_declaration=source_declaration,
-            source_verification_basis=source_verification_basis,
+            source_declaration=provider_declaration,
+            source_verification_basis=provider_verification_basis,
             provenance_metadata=(capture_provenance := report_metadata()),
-            metadata=metadata,
+            metadata=combined_metadata,
         )
         if event_recorder is not None:
             event_recorder.start(
-                provider.source, provider.source_kind, effective,
-                source_declaration=source_declaration,
-                source_verification_basis=source_verification_basis,
+                provider.source,
+                provider.source_kind,
+                effective,
+                source_declaration=provider_declaration,
+                source_verification_basis=provider_verification_basis,
                 source_classification_basis=writer.source_classification_basis,
                 provenance_metadata=capture_provenance,
+                metadata=combined_metadata,
             )
         while True:
             if stop_event is not None and stop_event.is_set():

@@ -28,7 +28,7 @@ jobs:
       - name: Test embedded Collector
         run: |
           PYTHONPATH=. uv run python -m unittest discover -s tests -p 'test_collector_c1.py' -v
-          PYTHONPATH=. uv run python -m unittest discover -s tests/collector -p 'test_iio_buffer.py' -v
+          PYTHONPATH=.:src:collector uv run python -m unittest discover -s tests/collector -p 'test_*.py' -v
       - name: Install Qt runtime
         run: sudo apt-get update && sudo apt-get install -y libegl1
       - name: Test desktop GUI

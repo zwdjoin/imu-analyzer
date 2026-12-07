@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "sysfs_root": "/sys/bus/iio/devices",
+  "poll_interval_s": 0.1,
+  "duration_s": 60.0,
+  "max_samples_per_sensor": 600,
+  "primary_device_paths": {
+    "acceleration": "/sys/bus/iio/devices/iio:deviceN",
+    "angular_velocity": "/sys/bus/iio/devices/iio:deviceM",
+    "temperature": "/sys/bus/iio/devices/iio:deviceK"
+  },
+  "require_temperature": false,
+  "log_level": "INFO",
+  "server_host": "192.168.1.20",
+  "server_port": 9101,
+  "device_id": "replace-with-local-device-label",
+  "source_kind": "unspecified"
+}
