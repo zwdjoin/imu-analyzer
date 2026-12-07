@@ -21,8 +21,11 @@ Separate ACC and GYRO streams retain separate clock IDs and timestamps. Channels
 | Formatting | `.venv/bin/ruff format --check collector/imu_collector/iio_buffer.py tests/collector/test_iio_buffer.py` | PASS, exit 0 |
 | CI-equivalent Collector subset | `PYTHONPATH=. uv run pytest -q tests/test_collector_c1.py tests/collector/test_iio_buffer.py` | PASS: 37 tests plus 9 subtests, exit 0 |
 | Current CI Collector command | two `PYTHONPATH=. uv run python -m unittest discover` commands for C1 and C2 | PASS: 17 C1 tests + 20 C2 tests, exit 0; output `m4-embedded-collector-c2-uv-unittest-d18e279.log` |
+| GitHub CI at exact PR head `19e2fc98fd3919f1e8f65d1eba373e16623b3a6f` | Actions run `47750215668` | PASS: Python 3.11 and 3.12 jobs, including Collector tests, exit 0; captured API summary `m4-embedded-collector-c2-ci-47750215668.json` |
 | MAEF requirement registry | `/tmp/maef-0.2.3-venv/bin/maef requirement check --registry docs/PRODUCT_REQUIREMENTS.md` | VALID, 44 requirements, exit 0; revision 72 output `m4-embedded-collector-c2-requirement-check-r72.json` |
 | MAEF progress journal | `/tmp/maef-0.2.3-venv/bin/maef progress check --project .` | VALID, revision 72, 5 changes/29 tasks/156 tests, acceptance NOT_ASSESSED, exit 0; output `m4-embedded-collector-c2-progress-check-r72.json` |
+| MAEF requirement registry (updated checkpoint) | `/tmp/maef-0.2.3-venv/bin/maef requirement check --registry docs/PRODUCT_REQUIREMENTS.md` | VALID, 44 requirements, exit 0; revision 73 output `m4-embedded-collector-c2-requirement-check-r73.json` |
+| MAEF progress journal (updated checkpoint) | `/tmp/maef-0.2.3-venv/bin/maef progress check --project .` | VALID, revision 73, 5 changes/29 tasks/157 tests, acceptance NOT_ASSESSED, exit 0; output `m4-embedded-collector-c2-progress-check-r73.json` |
 
 The current run output is retained in the adjacent `*-d18e279.log` files. Revision 69's earlier 17-test/220-test logs remain at the unsuffixed paths referenced by that immutable progress snapshot; the intervening 18-test/221-test run remains under `*-94fc489.log`. Current output SHA-256 values are:
 
@@ -36,7 +39,9 @@ The current run output is retained in the adjacent `*-d18e279.log` files. Revisi
 
 Independent review of `94fc489eda63a3d92b71ed6c5c18010d25f72755` found that nonblocking `FileIO.read()` can return `None`, which was incorrectly treated as EOF. This is fixed at `d18e2794e5e150ed5c3af5438e583530ecca4990`; both a None-returning stream and a real local nonblocking pipe regression pass. The reviewer rechecked the fix commit and reported no remaining blockers. The caller-supplied ownership report is a documented trust boundary: generic sysfs inspection cannot authenticate owner/exclusivity and remains fail-closed. Details are in `m4-embedded-collector-c2-review-fix.md`.
 
-The initial PR #39 CI at `ab19bceb4646e495addd57b72052a7f3319c67c8` failed before Collector tests started because pytest-qt imported Qt before libEGL was installed. The workflow now uses the standard-library unittest discovery commands above. See `m4-embedded-collector-ci-fix.md`; the updated workflow still needs a new GitHub CI run. Remote MAEF recovery for PR #39 at the old head remains `NEEDS_REVALIDATION`/exit 1; its live evidence is `m4-embedded-collector-c2-recovery-r72-pr39.json` and does not supersede stale history or permit bypassing the state machine.
+The initial CI runner issue was resolved by switching Collector unittest suites away from pytest auto-plugin loading. PR head `19e2fc98fd3919f1e8f65d1eba373e16623b3a6f` CI run `47750215668` passed on Python 3.11/3.12; independent review at that exact head found no blocker. Evidence is `m4-embedded-collector-c2-ci-47750215668.json` and `m4-embedded-collector-c2-review-19e2fc9.md`. A subsequent docs-only sync requires the final exact-head check to be refreshed.
+
+The initial PR #39 CI at `ab19bceb4646e495addd57b72052a7f3319c67c8` failed before Collector tests started because pytest-qt imported Qt before libEGL was installed. The workflow now uses the standard-library unittest discovery commands above; exact updated head `19e2fc9` passed both GitHub CI jobs, and independent review found no blocker. See `m4-embedded-collector-ci-fix.md` and `m4-embedded-collector-c2-review-19e2fc9.md`. Remote MAEF recovery for PR #39 remains `NEEDS_REVALIDATION`/exit 1; its evidence is retained in `m4-embedded-collector-c2-recovery-r72-pr39.json` and does not supersede stale history or permit bypassing the state machine.
 
 ## Limits
 

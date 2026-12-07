@@ -18,4 +18,4 @@ The Collector tests use only `unittest.TestCase` and the Python standard library
 - C2: 20 tests passed.
 - Both commands exited 0; raw output is in `m4-embedded-collector-c2-uv-unittest-d18e279.log` (SHA-256 `b00f0bd941da5f5b0561cad9ea4e40a98fbf55f95d97cd151a7e989683390dc9`).
 
-The updated workflow has not yet run on GitHub. CI for the next PR head is pending; the failed run remains preserved and has not been represented as a product test failure or success.
+The updated workflow passed on PR head `19e2fc98fd3919f1e8f65d1eba373e16623b3a6f` in Actions run `47750215668`; both Python 3.11 and 3.12 jobs and the Collector test step succeeded. The exact-run API summary is `m4-embedded-collector-c2-ci-47750215668.json`. The original failed run remains preserved and is not represented as a product test failure. A later documentation-only change still needs its own exact-head CI confirmation.
