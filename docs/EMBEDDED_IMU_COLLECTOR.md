@@ -2,7 +2,7 @@
 
 Date: 2026-12-07
 Requirement: `REQ-IMU-045`
-Stage: C1 Python 3.10 standard-library runtime and host simulation tests are implemented locally; initial independent review findings have been fixed, with final re-review and PR integration pending. C2–C4 remain planned.
+Stage: C1 Python 3.10 standard-library runtime and host simulation tests are implemented and pushed in PR #38. Initial independent review findings were fixed. C2–C4 remain planned.
 
 ## Existing capability fit
 
@@ -43,7 +43,7 @@ The protocol proposal must be turned into a small normative document and shared 
 
 ## C1 runtime and deployment
 
-The standalone source is under `collector/imu_collector/`; it uses Python 3.10 standard-library modules only. C1 exposes `version`, `discover`, `inspect`, `capture`, and `diagnostics`. Discovery reports current IIO selectors and attributes but never selects by device number. Capture requires explicit absolute paths copied from `inspect`, refuses a device whose name or resolved path contains `mirror`, reads raw values plus scale/offset, and never writes sysfs. Missing sensor timestamps remain null. Frequency statistics describe host-side observation intervals only; sysfs raw polling cannot prove that every hardware conversion was observed or establish ACC/GYRO synchronization. Capture is bounded to 10,000 samples per sensor by default and 50,000 maximum per sensor; the sequence is host poll-attempt order, not a hardware FIFO sequence. JSON/CSV is first written to a unique same-directory temporary file and atomically published without overwriting; the sidecar is published last and is the completion marker. Treat a data file without its sidecar as incomplete.
+The standalone source is under `collector/imu_collector/`; it uses Python 3.10 standard-library modules only. C1 exposes `version`, `discover`, `inspect`, `capture`, and `diagnostics`. Discovery reports current IIO selectors and attributes but never selects by device number. Capture requires explicit absolute paths copied from `inspect`, refuses a device whose name or resolved path contains `mirror`, reads raw values plus scale/offset, and never writes sysfs. Missing sensor timestamps remain null. Frequency statistics describe host-side observation intervals only; sysfs raw polling cannot prove that every hardware conversion was observed or establish ACC/GYRO synchronization. Capture is bounded to 10,000 samples per sensor by default and 50,000 maximum per sensor; the sequence is host poll-attempt order, not a hardware FIFO sequence. JSON/CSV is first written to a unique same-directory temporary file and atomically published without overwriting; the sidecar is published last and is the completion marker. This uses same-filesystem hard links: if the target output filesystem disallows hard links, capture fails safely and publishes no completed pair. Treat a data file without its sidecar as incomplete.
 
 Build on a host with Python 3.10 or later:
 
