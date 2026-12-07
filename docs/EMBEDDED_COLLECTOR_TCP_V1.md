@@ -1,8 +1,8 @@
 # Embedded Collector TCP protocol v1
 
-Status: implemented software contract for C3. It has been exercised with local simulated sockets; it has not been exercised on TBOX or a physical IIO device.
+Status: versioned software contract with the backward-compatible C4 capability extension. It has been exercised with local simulated sockets; it has not been exercised on TBOX or a physical IIO device.
 
-The Collector opens an outbound TCP connection to IMU Analyzer. The protocol is deliberately one-way for sample data; the Analyzer can only accept transport parameters and cannot ask the Collector to change ODR, range, scan elements, or any other hardware setting. Version 1 supports one Collector connection per Analyzer capture and has no reconnect or retransmit queue; those are C4 work.
+The Collector opens an outbound TCP connection to IMU Analyzer. Protocol v1 retains its original C3 handshake and sample frames. Optional ACK and lifecycle-control messages are negotiated using a reserved capability list in `HELLO.device_metadata`; a peer that does not request capabilities receives the original `WELCOME` field set. The Analyzer cannot change ODR, range, scan elements, or any other hardware setting. Reconnection creates a new transport session; batches already accepted by the host writer are ACKed, and a batch without ACK may be retried. This is bounded best-effort delivery, not durable retransmission across Collector process restart.
 
 ## Frame header
 
@@ -29,12 +29,19 @@ TCP reads may split or combine frames. Receivers read exactly the declared lengt
 | Analyzer → Collector | `ERROR` (4) | 0 | Generic JSON rejection; does not echo untrusted input |
 | Collector → Analyzer | `SAMPLES` (3) | 0, 1, … | Binary sample/gap records |
 | Collector → Analyzer | `END` (5) | Next frame sequence | JSON stop reason |
+| Analyzer → Collector | `ACK` (6) | Accepted `SAMPLES` sequence | JSON `{"status":"accepted"}` after host writer flush |
+| Analyzer → Collector | `COMMAND` (7) | Monotonic command sequence | JSON `command_id` and one allowed `action` |
+| Collector → Analyzer | `COMMAND_RESULT` (8) | Same command sequence | JSON command result |
 
 `HELLO` has exactly these fields: `protocol_version`, `device_id`, `software_version`, `source_kind`, `source_declaration`, `source_verification_basis`, `streams`, `requested_configuration`, `effective_configuration`, `device_metadata`. `source_kind` is `simulated`, `measured`, or `unspecified`. A measured claim needs a declaration and verification basis, but the receiver records `collector_peer_authenticated=false`: the values are peer declarations, not authenticated facts. Software fixtures must use `simulated`.
 
 Each stream entry has exactly `id`, `sensor`, `axes`, `unit`, `clock_id`, `timestamp_unit`, `timestamp_kind`, `raw_signed_mask`. Timestamp unit is integer nanoseconds (`ns`); `timestamp_kind` is `sensor` or `host_observation` and names what the clock value actually measures. Supported sensor/axes are `acceleration:[x,y,z]`, `angular_velocity:[x,y,z]`, and `temperature:[value]` (unit `degC`). Every stream has its own source clock and sample sequence; the receiver does not align, interpolate, or replace these timestamps with arrival time.
 
-Configuration entries have exactly `name`, `value`, `unit`, `status`, where status is `observed`, `simulated`, or `unknown`. Unknown effective values must be null. Requested and effective settings are kept separately. The Analyzer's WELCOME only negotiates transport framing and sample count; it performs no hardware configuration writes.
+Configuration entries have exactly `name`, `value`, `unit`, `status`, where status is `observed`, `simulated`, or `unknown`. Unknown effective values must be null. Requested and effective settings are kept separately. The Analyzer's WELCOME only negotiates transport framing and sample count; it performs no hardware configuration writes. An optional `collector_capabilities` array is returned only when the Collector advertises `_collector_protocol_capabilities` in HELLO metadata. Supported values are `batch_ack_v1` and `remote_control_v1`; peers with no requested capabilities receive the original C3 WELCOME fields.
+
+For `batch_ack_v1`, the receiver ACKs a frame only after `capture_stream` decodes it, appends it to the capture writer, flushes CSV/raw JSONL/temperature spool, and completes the configured batch callback. A disconnect before ACK can cause retransmission; the receiver uses stream-local sample sequences to diagnose and ignore already-seen samples. This is not an exactly-once or durable spool guarantee. The Collector's bounded queue reports dropped/abandoned batch, byte, sample, and gap counts; sequence discontinuities and capture gaps remain explicit.
+
+For `remote_control_v1`, only `start`, `stop`, `status`, and `device_info` actions are accepted. No configuration-write action exists. The Analyzer receiver API sends these commands over the existing session. Commands share the unauthenticated transport channel and need the same network restrictions as sample frames.
 
 ## Binary sample payload
 
@@ -48,7 +55,7 @@ Each gap record is `!BBHQqH` followed by 1–256 UTF-8 reason bytes: stream ID (
 
 TCP v1 has no encryption or peer authentication. Use only on a trusted, isolated LAN or a separately protected tunnel. The Analyzer binds only to the address the operator selects (the CLI/UI default is convenient for LAN use); firewall and network isolation are operator responsibilities. Device metadata and configuration reject credential-like field names and are size bounded; credentials are not protocol fields. CRC detects accidental corruption and is not authentication.
 
-The C3 implementation accepts one peer/session and bounded individual frames but does not yet provide a reconnect strategy, send queue, retry persistence, status command, long-run back-pressure diagnostics or multi-client arbitration. These remain C4 work. This document defines what is implemented in `src/imu_wire/protocol.py`; it does not imply C4 or hardware acceptance.
+One Analyzer capture accepts one Collector identity at a time and can accept a reconnecting session from that same identity/configuration. Frames, queues, control JSON and backoff are bounded. There is no authentication, encryption, multi-client arbitration, durable offline spool, or exactly-once delivery. Receiver diagnostics are saved in capture sidecar metadata; sender status includes connection, reconnect, queue, drop and abandonment counters.
 
 ## Current software commands
 
@@ -58,4 +65,4 @@ On the Ubuntu Analyzer host, start a bounded capture before the Collector:
 imu-analyzer capture-collector collector-capture.csv --listen-host 0.0.0.0 --port 9101 --duration 60
 ```
 
-The GUI has a **Listen for Collector** action with the same unauthenticated trusted-LAN warning. On the embedded device, `imu-collector stream --config imu-collector.json` uses the currently implemented read-only sysfs polling path, not the C2 IIO buffer provider. Use only a simulated fixture for software validation; do not put measured data in the config unless the data source has been independently verified. The protocol does not implement peer authentication or encryption, so expose the listener only on a trusted isolated network or protected tunnel. Reconnect, buffering between disconnects and automatic recovery are not part of C3.
+The GUI has a **Listen for Collector** action with the same unauthenticated trusted-LAN boundary. On the embedded device, `imu-collector stream --config imu-collector.json` uses read-only sysfs polling and host-observation timestamps. The generic CLI does not open physical IIO buffers because buffer ownership cannot be established safely in a generic environment; virtual IIO-to-TCP flow is tested in software. Use only simulated fixtures for software validation. TCP v1 does not authenticate or encrypt peers; keep the listener on an isolated trusted LAN or protected tunnel.

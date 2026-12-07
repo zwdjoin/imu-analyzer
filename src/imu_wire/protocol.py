@@ -36,6 +36,9 @@ class FrameType(IntEnum):
     SAMPLES = 3
     ERROR = 4
     END = 5
+    ACK = 6
+    COMMAND = 7
+    COMMAND_RESULT = 8
 
 
 @dataclass(frozen=True, slots=True)
@@ -228,6 +231,47 @@ def recv_frame(peer: socket.socket) -> Frame | None:
     payload = _recv_exact(peer, payload_length)
     assert payload is not None
     return decode_frame(header + payload)
+
+
+class FrameReader:
+    """Incremental bounded reader that preserves partial frames across timeouts."""
+
+    def __init__(self) -> None:
+        self._buffer = bytearray()
+        self._expected_length: int | None = None
+
+    def read(self, peer: socket.socket) -> Frame | None:
+        while True:
+            if self._expected_length is None and len(self._buffer) >= HEADER.size:
+                header = bytes(self._buffer[: HEADER.size])
+                magic, version, _kind, flags, payload_length, _sequence, _checksum = HEADER.unpack(
+                    header
+                )
+                if magic != MAGIC:
+                    raise ProtocolError("invalid frame magic")
+                if version != VERSION:
+                    raise ProtocolError(f"unsupported protocol version {version}")
+                if flags != 0:
+                    raise ProtocolError("unsupported frame flags")
+                if payload_length > MAX_FRAME_BYTES:
+                    raise ProtocolError(f"frame payload exceeds {MAX_FRAME_BYTES} bytes")
+                self._expected_length = HEADER.size + payload_length
+            if self._expected_length is not None and len(self._buffer) >= self._expected_length:
+                encoded = bytes(self._buffer[: self._expected_length])
+                del self._buffer[: self._expected_length]
+                self._expected_length = None
+                return decode_frame(encoded)
+            needed = (
+                HEADER.size - len(self._buffer)
+                if self._expected_length is None
+                else self._expected_length - len(self._buffer)
+            )
+            chunk = peer.recv(needed)
+            if not chunk:
+                if not self._buffer:
+                    return None
+                raise ProtocolError("TCP stream ended inside a frame")
+            self._buffer.extend(chunk)
 
 
 def send_frame(

@@ -14,5 +14,12 @@
   "server_host": "192.168.1.20",
   "server_port": 9101,
   "device_id": "replace-with-local-device-label",
-  "source_kind": "unspecified"
+  "source_kind": "unspecified",
+  "status_file": "imu-collector-status.json",
+  "queue_max_batches": 128,
+  "queue_max_bytes": 4194304,
+  "reconnect_attempts": 0,
+  "reconnect_initial_s": 0.25,
+  "reconnect_max_s": 5.0,
+  "socket_timeout_s": 3.0
 }
