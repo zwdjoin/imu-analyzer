@@ -1,7 +1,8 @@
 # Embedded Collector C2: simulated IIO parser and reader
 
-Implementation commit: `94fc489eda63a3d92b71ed6c5c18010d25f72755`  
-Requirement: `REQ-IMU-045` (still `APPROVED`; no product acceptance inferred)  
+Implementation commit: `d18e2794e5e150ed5c3af5438e583530ecca4990`
+
+Requirement: `REQ-IMU-045` (still `APPROVED`; no product acceptance inferred)
 Evidence created: 2026-12-07
 
 ## Scope exercised
@@ -14,23 +15,25 @@ Separate ACC and GYRO streams retain separate clock IDs and timestamps. Channels
 
 | Runtime/check | Command | Result |
 |---|---|---|
-| Python 3.10.15 | `PYTHONPATH=. /tmp/imu-collector-python/cpython-3.10.15-linux-x86_64-gnu/bin/python3.10 -m unittest discover -s tests/collector -p 'test_iio_buffer.py' -v` | PASS: 18 tests, exit 0 |
-| Project Python 3.11.18 | `PYTHONPATH=. .venv/bin/pytest -q` | PASS: 221 tests plus 9 subtests, exit 0 |
+| Python 3.10.15 | `PYTHONPATH=. /tmp/imu-collector-python/cpython-3.10.15-linux-x86_64-gnu/bin/python3.10 -m unittest discover -s tests/collector -p 'test_iio_buffer.py' -v` | PASS: 20 tests, exit 0 |
+| Project Python 3.11.18 | `PYTHONPATH=. .venv/bin/pytest -q` | PASS: 223 tests plus 9 subtests, exit 0 |
 | Ruff | `.venv/bin/ruff check src tests collector scripts/build_imu_collector.py` | PASS, exit 0 |
 | Formatting | `.venv/bin/ruff format --check collector/imu_collector/iio_buffer.py tests/collector/test_iio_buffer.py` | PASS, exit 0 |
-| CI-equivalent Collector subset | `PYTHONPATH=. uv run pytest -q tests/test_collector_c1.py tests/collector/test_iio_buffer.py` | PASS: 35 tests plus 9 subtests, exit 0 |
-| MAEF requirement registry | `/tmp/maef-0.2.3-venv/bin/maef requirement check --registry docs/PRODUCT_REQUIREMENTS.md` | VALID, 44 requirements, exit 0 |
-| MAEF progress journal | `/tmp/maef-0.2.3-venv/bin/maef progress check --project .` | VALID, revision 69, 5 changes/29 tasks/143 tests, acceptance NOT_ASSESSED, exit 0 |
+| CI-equivalent Collector subset | `PYTHONPATH=. uv run pytest -q tests/test_collector_c1.py tests/collector/test_iio_buffer.py` | PASS: 37 tests plus 9 subtests, exit 0 |
+| MAEF requirement registry | `/tmp/maef-0.2.3-venv/bin/maef requirement check --registry docs/PRODUCT_REQUIREMENTS.md` | VALID, 44 requirements, exit 0; output `m4-embedded-collector-c2-requirement-check-r71.json` |
+| MAEF progress journal | `/tmp/maef-0.2.3-venv/bin/maef progress check --project .` | VALID, revision 71, 5 changes/29 tasks/155 tests, acceptance NOT_ASSESSED, exit 0; output `m4-embedded-collector-c2-progress-check-r71.json` |
 
-The current run output is retained in the adjacent `*-94fc489.log` files. Revision 69's earlier 17-test/220-test logs remain at the unsuffixed paths referenced by that immutable progress snapshot. Current output SHA-256 values are:
+The current run output is retained in the adjacent `*-d18e279.log` files. Revision 69's earlier 17-test/220-test logs remain at the unsuffixed paths referenced by that immutable progress snapshot; the intervening 18-test/221-test run remains under `*-94fc489.log`. Current output SHA-256 values are:
 
-- Python 3.10.15: `55ad17c0ab79bc4cb07ae4829820d020261831a4f7b1c57e57dc404ffe3f1f13`
-- Python 3.11 full regression: `5b56ada885c8283585ae952111e49f821c2498df96859b713186bab698e7775b`
+- Python 3.10.15: `aa387a43d367255ae9fc97d1f2a827f7ba988215b2c19eacfb07035427ae0c61`
+- Python 3.11 full regression: `334fd052c5832269a7ef41d7f7aff74226f1d3a94f2d7fa71083a023db485963`
 - Ruff: `82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18`
 - Formatting: `3bc53bf3e981a98a34a852e175bf9b77af841edea74fca595d9aedcbaf9a4938`
-- CI-equivalent Collector subset: `2651366684ff91144dddacd733522fc5009472516e2d0368bd512d01c55a09cc`
-- Requirement check JSON: see `m4-embedded-collector-c2-requirement-check.json`.
-- Progress check JSON: see `m4-embedded-collector-c2-progress-check-r69.json`.
+- CI-equivalent Collector subset: `a437d3961705b4c2a1d8451e2f64b7729f4218940419553e4418c52e2e57e282`
+- The earlier revision 69 progress snapshot and check remain available as immutable historical evidence. Current requirement/progress reports are adjacent to this report.
+- Revision 71 local `progress recover --summary` remains `NEEDS_REVALIDATION`/exit 1 with 25 stale tasks and 151 stale tests (`m4-embedded-collector-c2-recovery-r71.json`). It does not query live GitHub PR status. Historical stale evidence remains intact.
+
+Independent review of `94fc489eda63a3d92b71ed6c5c18010d25f72755` found that nonblocking `FileIO.read()` can return `None`, which was incorrectly treated as EOF. This is fixed at `d18e2794e5e150ed5c3af5438e583530ecca4990`; both a None-returning stream and a real local nonblocking pipe regression pass. The reviewer rechecked the fix commit and reported no remaining blockers. The caller-supplied ownership report is a documented trust boundary: generic sysfs inspection cannot authenticate owner/exclusivity and remains fail-closed. Details are in `m4-embedded-collector-c2-review-fix.md`.
 
 ## Limits
 
