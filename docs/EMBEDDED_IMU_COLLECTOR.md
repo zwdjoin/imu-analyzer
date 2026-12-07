@@ -2,7 +2,7 @@
 
 Date: 2026-12-07
 Requirement: `REQ-IMU-045`
-Stage: C1 Python 3.10 standard-library runtime and host simulation tests are implemented locally; independent review and PR integration remain pending. C2–C4 remain planned.
+Stage: C1 Python 3.10 standard-library runtime and host simulation tests are implemented locally; initial independent review findings have been fixed, with final re-review and PR integration pending. C2–C4 remain planned.
 
 ## Existing capability fit
 
@@ -43,7 +43,7 @@ The protocol proposal must be turned into a small normative document and shared 
 
 ## C1 runtime and deployment
 
-The standalone source is under `collector/imu_collector/`; it uses Python 3.10 standard-library modules only. C1 exposes `version`, `discover`, `inspect`, `capture`, and `diagnostics`. Discovery reports current IIO selectors and attributes but never selects by device number. Capture requires explicit absolute paths copied from `inspect`, refuses a device named as a mirror, reads raw values plus scale/offset, and never writes sysfs. Missing sensor timestamps remain null. Frequency statistics describe host-side observation intervals only; sysfs raw polling cannot prove that every hardware conversion was observed or establish ACC/GYRO synchronization. Capture is bounded to 10,000 samples per sensor by default and 50,000 maximum per sensor; the sequence is host poll-attempt order, not a hardware FIFO sequence.
+The standalone source is under `collector/imu_collector/`; it uses Python 3.10 standard-library modules only. C1 exposes `version`, `discover`, `inspect`, `capture`, and `diagnostics`. Discovery reports current IIO selectors and attributes but never selects by device number. Capture requires explicit absolute paths copied from `inspect`, refuses a device whose name or resolved path contains `mirror`, reads raw values plus scale/offset, and never writes sysfs. Missing sensor timestamps remain null. Frequency statistics describe host-side observation intervals only; sysfs raw polling cannot prove that every hardware conversion was observed or establish ACC/GYRO synchronization. Capture is bounded to 10,000 samples per sensor by default and 50,000 maximum per sensor; the sequence is host poll-attempt order, not a hardware FIFO sequence. JSON/CSV is first written to a unique same-directory temporary file and atomically published without overwriting; the sidecar is published last and is the completion marker. Treat a data file without its sidecar as incomplete.
 
 Build on a host with Python 3.10 or later:
 
@@ -62,9 +62,9 @@ python3.10 imu-collector.pyz diagnostics capture.json
 sha256sum capture.json capture.json.metadata.json
 ```
 
-Do not configure mirror paths, change sensor settings, touch any buffer control, or stop a HAL service. Capture outputs are created exclusively and not overwritten. The sidecar classifies this unverified source as `unspecified`, records readback configuration and a SHA-256 of the data file. The CLI has no credential-bearing configuration or network operation in C1. Remove the copied `.pyz`, JSON configuration, and capture files manually to uninstall; no system package or service is installed.
+Do not configure mirror paths, change sensor settings, touch any buffer control, or stop a HAL service. Capture outputs are atomically published without overwrite. The sidecar classifies this unverified source as `unspecified`, records readback configuration and a SHA-256 of the data file. The CLI has no credential-bearing configuration or network operation in C1. Remove the copied `.pyz`, JSON configuration, and capture files manually to uninstall; no system package or service is installed.
 
-Development-host software evidence for this batch is recorded in `quality/evidence/m4-embedded-collector-c1.md`. It is not TBOX execution or real ASM330LHH verification. C2 buffer, C3 TCP/Ubuntu receiver and C4 reconnect/end-to-end work have not started.
+Development-host software evidence for the initial C1 implementation and independent-review fixes is recorded in `quality/evidence/m4-embedded-collector-c1.md` and `quality/evidence/m4-embedded-collector-c1-reviewfix.md`. It is not TBOX execution or real ASM330LHH verification. C2 buffer, C3 TCP/Ubuntu receiver and C4 reconnect/end-to-end work have not started.
 
 ## Hardware and acceptance boundary
 

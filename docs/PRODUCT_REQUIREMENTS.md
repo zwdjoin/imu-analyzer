@@ -676,6 +676,6 @@
 - 实施授权：允许在 IMU Analyzer 仓库内自主细化设计、实现 C1–C4 软件、建立模拟 IIO/TCP fixtures、运行自动化测试、评审修复并按普通 PR 门禁集成。不得要求 Codex 访问 TBOX；本项不授权本会话连接/采集真实设备、争抢或更改真实 buffer/ODR/量程、停止 Sensor HAL、修改驱动或进行实车测试。不得启动 M5/M6，不修改 MAEF 源码。
 - 实现证据：C1 源码位于 `collector/imu_collector/`，包含 Python 3.10 标准库 CLI、IIO sysfs 只读发现/inspect、显式 primary 路径采样、raw 与 scale/offset 换算、host monotonic 观测时间、gap/频率诊断、JSON/CSV 与 metadata sidecar/SHA-256；zipapp 构建入口为 `scripts/build_imu_collector.py`。该项仍在本地未集成功能分支，C2–C4 未实现。架构边界见 `docs/EMBEDDED_IMU_COLLECTOR.md`。
 - 集成证据：尚无；将在本项功能 PR 记录精确 head、CI 和评审。
-- 测试证据：独立模拟 IIO 测试 `tests/test_collector_c1.py` 已在 Python 3.10.15 上执行（记录见 `quality/evidence/m4-embedded-collector-c1.md`）；仅使用临时目录模拟 sysfs，不访问真实 `/sys/bus/iio/devices`。用户提供的目标探测结果与开发机验证不能替代 TBOX 运行、驱动、IIO 属性权限、buffer 或真实采样质量验收。
+- 测试证据：独立模拟 IIO 测试 `tests/test_collector_c1.py` 已在 Python 3.10.15/项目 Python 3.11 上执行；初始实现及独立评审修复分别记录于 `quality/evidence/m4-embedded-collector-c1.md` 和 `quality/evidence/m4-embedded-collector-c1-reviewfix.md`。仅使用临时目录模拟 sysfs，不访问真实 `/sys/bus/iio/devices`。用户提供的目标探测结果与开发机验证不能替代 TBOX 运行、驱动、IIO 属性权限、buffer 或真实采样质量验收。
 - 验收证据：无；模拟测试和软件集成不构成真实 ASM330LHH/TBOX 验收。
 - 状态依据：需求基线已批准且获得 M4 软件实施授权，具体实现、集成和验收仍待完成；REQ-IMU-028 的真实配置/采样率/设备频响标准不降低，M5/M6 未启动。
