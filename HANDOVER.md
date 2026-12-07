@@ -15,15 +15,14 @@
 
 ### M4-HW 真实部署恢复点（2026-12-07）
 
-- 最新 GitHub main：`760cfb466acc1f37f2d95adad39efbd9d5edf6be`。PR #38–#41（C1–C4 Collector）均已合并；PR #41 最终 head `46b5708e882a2b5950419e73bb2535b89eac6593` 的 CI run `47768948555` Python 3.11/3.12 成功，独立评审通过并绑定该 head。旧恢复摘要“推送 PR #41”已经解决；MAEF revision81历史仍保留，不回写/删除历史记录。
-- 本轮分支 `feature/m4-hw-deployment` 从最新 main 创建。已实现 zipapp build commit 标识、详细本地/Ubuntu 采集诊断摘要、限时采样标签和一次性只读检查工具，并补齐 primary sysfs capture、TCP 和实时分析操作步骤。完整说明见 `docs/M4_HW_DEPLOYMENT.md`。
-- 工作区验证：Python 3.11.18 全量 pytest 258 passed/11 subtests；Python 3.10.15 C1 17 passed、stdlib Collector 38 passed；Ruff lint、shell `sh -n`、MAEF requirement check 均通过。真实 ARM64/TBOX 尚未运行。具体日志见 `quality/evidence/m4-hw-deployment-*`；初次测试中的错误断言位置已修正后重跑全绿，失败原因留存于验证报告。
-- 最新用户消息允许操作者在其本地 Ubuntu/TBOX 按 `docs/M4_HW_DEPLOYMENT.md` 执行只读 primary discovery/inspect、限时 sysfs capture 与可信 LAN stream 验证，并将完整终端输出回贴。Codex 执行环境没有 TBOX/ADB/SSH/真实 IIO/HAL 访问；没有设备操作已发生。
-- 硬件约束仍有效：不写 sysfs、不配置 ODR/scale、不启停或打开 Buffer、不读取 `/dev/iio:*`、不访问 mirror raw、不停止/修改 `sensor_hal_daemon`、不修改驱动、不做实车操作。Collector package只做 sequential sysfs polling，不得把 host observation rate 当 hardware ODR/无丢样证明；身份/来源未核验保持 `unspecified`。
-- 现有 REQ-IMU-045 为唯一需求，本轮沿用且不升级 VERIFIED。已合并软件/模拟证据与待现场数据分开；A–E 硬件验收等操作者回贴后逐项判断。HAL/SensorService 和 primary/mirror FIFO 关系目前无可观察数据，保留未知。M5/M6 未启动。
-- 过往 `progress recover` revision81 返回 NEEDS_REVALIDATION/exit1，摘要内的 C4 待推送 next_action 过时，说明 MAEF recovery 对已 squash 合并/新分支状态未自动更新；保留原摘要和 stale evidence。本轮在产品 MAEF ledger 中使用官方 `progress record` 更新有效 checkpoint，再运行 progress/requirement checks，不能据 VALID/CI 推断正式硬件验收。
-- 部署/复制步骤、`scp`、检查、primary inspect、10秒静态/30秒台架试验、Ubuntu 60秒 Collector listener、事件/谱分析和用户回贴清单见 [`docs/M4_HW_DEPLOYMENT.md`](docs/M4_HW_DEPLOYMENT.md)。TBOX 的源代码包使用 `scripts/build_imu_collector.py`; build SHA 需与当前已提交源 commit 一致。Package path/sha在最终交付时回报。
-
+- GitHub main 当前为 `6d6d2b99e82ae48d742a9141701a963b52105ceb`。C1–C4 PR #38–#41 和部署/诊断 PR #42 已集成。PR #42 最终 head `91b8a2798d70c199ddb8e8a3e60c3cdf2367278d` 的 Actions run `47774993412` Python 3.11/3.12 成功；独立复评针对同一 head 无遗留项；squash merge 为当前 main SHA。
+- PR #42 增加 git build/dirty provenance 的 Python zipapp、Collector 采集诊断、操作者本地只读 IIO 检查脚本、TBOX 配置模板、Ubuntu capture 摘要和完整现场步骤。说明见 [`docs/M4_HW_DEPLOYMENT.md`](docs/M4_HW_DEPLOYMENT.md)。
+- 合并前最终验证：Python 3.11.18 全量 pytest **263 passed/11 subtests**；Python 3.10.15 provenance、摘要脚本和 Collector 专项 **44 tests passed**；Ruff、MAEF requirement check 与 progress check 均通过。详细日志位于 `quality/evidence/m4-hw-deployment-*`。
+- 可复制 zipapp `/tmp/imu-collector.pyz` build commit `456a9e6aa35530d4bd537d57d0255aaf82bf19b3`，SHA-256 `ec5f5e3ffc6312aa41f95cef093df2a4f710a4435b27785ab8516e82494d5aac`。Python 3.10.15 `-S` version/help 与 simulated IIO 检查通过；模拟主机 x86_64/glibc 2.41，不构成 TBOX/ARM64 证据。
+- 用户已授权其本地操作员按部署手册在 primary 设备执行只读发现/inspect、限时 sysfs capture 和可信 LAN stream，再复制终端输出。Codex 没有 TBOX/ADB/SSH/真实 IIO/HAL 接入；本轮未操作硬件。
+- 不写 sysfs/ODR/scale，不访问 mirror raw、不启停或打开 Buffer、不读 `/dev/iio:*`、不停止 Sensor HAL、不改驱动、不做实车操作。host observation rate 不代表真实 ODR 或无丢样证明；HAL/SensorService、FIFO 所有权、实际时钟和真实事件样本均未知。
+- `REQ-IMU-045` 仍为 `APPROVED`；软件/模拟验证和真实硬件验收保持分开。等用户现场输出后逐项评估 ASM330LHH 接入、采样质量、真实振动表现、HAL 可行性及剩余问题；M5/M6 未启动。
+- MAEF 0.2.3 revision 84 progress check 为 VALID；remote recovery 仍 `NEEDS_REVALIDATION`/exit 1，历史 C4/其他 stale tasks/tests 保留。PR #42 的 GitHub CI、独立评审及合并状态为该交付的远端权威记录；未修改 MAEF 源码或删除历史。
 ### 历史 C4 软件交付记录（已由 PR #41 集成，2026-12-07）
 
 - C4 当前恢复点：本地分支 `feat/m4-embedded-collector-c4` 基于 main `d60f58441316dab4c8ae92d19339d4cbee5893e3`。PR #38/#39/#40 均已合并；PR #41 初始 head `a722bb2a9c761cbbab30991a3068b0ffeedf5ae8` 的 CI run `47767551779` Python 3.11/3.12 均 SUCCESS。独立评审发现 over-limit 及其他拒绝帧可能漏计 `invalid_frames`；实现已由 `3d2fffea51e0307fb7e56b645f43c79a059ea074` 修复，随后测试提交 `4f34a0d57f02f8f69db44d714bf913015b48973` 增加 malformed END/control 与 unexpected frame 的计数断言。当前本地待推送 revision81 检查点；最终 PR head CI/复评/合并需重新核实。保护副本仍在 `/tmp/imu-c4-preserve-20261207/`。
