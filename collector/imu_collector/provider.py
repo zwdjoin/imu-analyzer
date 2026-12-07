@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from . import __version__
+from .build_info import BUILD_COMMIT
 from .config import CollectorConfig
 from .discovery import discover_devices
 from .errors import CaptureError, DiscoveryError
@@ -143,6 +144,7 @@ def capture_metadata(
     return {
         "schema_version": 1,
         "collector_version": __version__,
+        "collector_build_commit": BUILD_COMMIT,
         "source": {
             "kind": source_kind,
             "declaration": "sysfs polling; device identity and physical origin are not independently authenticated",
@@ -165,6 +167,7 @@ def capture_metadata(
             "max_samples_per_sensor": config.max_samples_per_sensor,
             "primary_device_paths": dict(config.primary_device_paths),
             "require_temperature": config.require_temperature,
+            "capture_context": dict(config.capture_context),
             "requested_hardware_configuration": "none; Collector C1 performs no sysfs writes",
             "effective_configuration": {
                 "sampling_frequency": {
@@ -193,6 +196,7 @@ class SysfsPollingProvider:
         self._sample_times: dict[str, list[int]] = {name: [] for name in _SENSOR_ORDER}
         self._read_durations_ns: dict[str, list[int]] = {name: [] for name in _SENSOR_ORDER}
         self._gap_counts: dict[str, int] = {name: 0 for name in _SENSOR_ORDER}
+        self._gap_reason_counts: dict[str, dict[str, int]] = {name: {} for name in _SENSOR_ORDER}
         self._warnings: list[str] = []
         for sensor, device in self.selected.items():
             if device is not None:
@@ -210,6 +214,14 @@ class SysfsPollingProvider:
             self.selected[sensor] is not None
             and self._attempts[sensor] < self.config.max_samples_per_sensor
         )
+
+    def _record_gap(self, sensor: str, reason: str) -> None:
+        self._gap_counts[sensor] += 1
+        reasons = self._gap_reason_counts[sensor]
+        if reason in reasons or len(reasons) < 16:
+            reasons[reason] = reasons.get(reason, 0) + 1
+        else:
+            reasons["other_unlisted_errors"] = reasons.get("other_unlisted_errors", 0) + 1
 
     def sample_attempt(self, sensor: str) -> tuple[SensorSample | None, GapRecord | None]:
         device = self.selected[sensor]
@@ -236,7 +248,7 @@ class SysfsPollingProvider:
                     raise PermissionError("raw sysfs path is not readable")
                 raw = _read_integer(channel.raw_path)
             except (OSError, UnicodeError, ValueError, PermissionError) as exc:
-                errors.append(f"{axis_name}: {exc}")
+                errors.append(f"{axis_name}: {exc.__class__.__name__}: {exc}")
                 duration_total += max(0, time.monotonic_ns() - read_start)
                 continue
             read_end = time.monotonic_ns()
@@ -270,18 +282,20 @@ class SysfsPollingProvider:
         observed = group_start + ((group_end - group_start) // 2)
         self._read_durations_ns[sensor].append(duration_total)
         if errors:
-            self._gap_counts[sensor] += 1
             reason = "; ".join(errors)
+            self._record_gap(sensor, reason)
             return None, GapRecord(sensor, sequence, observed, reason)
         expected_keys = {axis or "value" for axis, _ in channels}
         if set(raw_values) != expected_keys:
-            self._gap_counts[sensor] += 1
-            return None, GapRecord(sensor, sequence, observed, "incomplete sensor sample")
+            reason = "incomplete sensor sample"
+            self._record_gap(sensor, reason)
+            return None, GapRecord(sensor, sequence, observed, reason)
         previous = self._last_observed_ns[sensor]
         if previous is not None and observed <= previous:
-            self._gap_counts[sensor] += 1
+            reason = "host monotonic observation timestamp did not increase"
+            self._record_gap(sensor, reason)
             return None, GapRecord(
-                sensor, sequence, observed, "host monotonic observation timestamp did not increase"
+                sensor, sequence, observed, reason
             )
         self._last_observed_ns[sensor] = observed
         self._sample_times[sensor].append(observed)
@@ -324,7 +338,12 @@ class SysfsPollingProvider:
                 "attempts": self._attempts[sensor],
                 "samples": len(times),
                 "gaps": self._gap_counts[sensor],
+                "read_error_reasons": dict(self._gap_reason_counts[sensor]),
                 "sensor_timestamp_available": False,
+                "host_observation_time_range_ns": {
+                    "first": times[0] if times else None,
+                    "last": times[-1] if times else None,
+                },
                 "host_observation_frequency_hz": 1.0 / mean_interval
                 if mean_interval and mean_interval > 0
                 else None,

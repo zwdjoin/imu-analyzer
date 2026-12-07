@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "sysfs_root": "/sys/bus/iio/devices",
+  "poll_interval_s": 0.01,
+  "duration_s": 60.0,
+  "max_samples_per_sensor": 6000,
+  "primary_device_paths": {
+    "acceleration": "/sys/bus/iio/devices/iio:deviceN",
+    "angular_velocity": "/sys/bus/iio/devices/iio:deviceM",
+    "temperature": "/sys/bus/iio/devices/iio:deviceK"
+  },
+  "require_temperature": true,
+  "log_level": "INFO",
+  "server_host": "REPLACE_WITH_UBUNTU_LAN_IP",
+  "server_port": 9101,
+  "device_id": "tbox-lab-imu",
+  "source_kind": "unspecified",
+  "status_file": "./imu-collector-status.json",
+  "queue_max_batches": 128,
+  "queue_max_bytes": 4194304,
+  "reconnect_attempts": 0,
+  "reconnect_initial_s": 0.25,
+  "reconnect_max_s": 5.0,
+  "socket_timeout_s": 3.0
+}

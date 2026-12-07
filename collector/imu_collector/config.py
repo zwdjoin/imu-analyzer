@@ -30,7 +30,10 @@ _ALLOWED_KEYS = {
     "reconnect_initial_s",
     "reconnect_max_s",
     "socket_timeout_s",
+    "capture_context",
 }
+
+_CAPTURE_CONTEXT_KEYS = {"experiment_label", "installation_orientation"}
 
 
 @dataclass(frozen=True)
@@ -55,6 +58,7 @@ class CollectorConfig:
     reconnect_initial_s: float
     reconnect_max_s: float
     socket_timeout_s: float
+    capture_context: dict[str, str]
 
 
 def _reject_constant(value: str) -> None:
@@ -131,6 +135,14 @@ def load_config(path: Path, *, require_output: bool = True) -> CollectorConfig:
         raise ConfigurationError(
             "temperature is required but no primary temperature device path is configured"
         )
+    capture_context = raw.get("capture_context", {})
+    if not isinstance(capture_context, dict) or set(capture_context) - _CAPTURE_CONTEXT_KEYS:
+        raise ConfigurationError(
+            "capture_context may contain only experiment_label and installation_orientation"
+        )
+    for key, value in capture_context.items():
+        if not isinstance(value, str) or not value.strip() or len(value) > 128:
+            raise ConfigurationError(f"capture_context.{key} must contain 1 to 128 characters")
     max_samples = raw.get("max_samples_per_sensor", 10000)
     if (
         isinstance(max_samples, bool)
@@ -205,4 +217,5 @@ def load_config(path: Path, *, require_output: bool = True) -> CollectorConfig:
         reconnect_initial_s=reconnect_initial_s,
         reconnect_max_s=reconnect_max_s,
         socket_timeout_s=socket_timeout_s,
+        capture_context=dict(capture_context),
     )

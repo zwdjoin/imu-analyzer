@@ -1,0 +1,9 @@
+usage: summarize_analyzer_capture.py [-h] recording
+
+Print a copyable summary for an IMU Analyzer Collector CSV capture.
+
+positional arguments:
+  recording   Analyzer CSV capture path
+
+options:
+  -h, --help  show this help message and exit

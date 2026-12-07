@@ -215,6 +215,7 @@ class CollectorClientStdlibTests(unittest.TestCase):
         self.assertEqual(failure, [])
         hello = received["hello"]
         self.assertEqual(hello["source_kind"], "simulated")
+        self.assertEqual(hello["device_metadata"]["collector_build_commit"], "source-tree")
         self.assertTrue(
             all(item["timestamp_kind"] == "host_observation" for item in hello["streams"])
         )
