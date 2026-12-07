@@ -1,4 +1,5 @@
 """Shared acquisition contract; providers never silently align or fill raw samples."""
+
 from __future__ import annotations
 
 import hashlib
@@ -98,6 +99,43 @@ class TemperatureBatch:
 
 
 @dataclass(frozen=True, slots=True)
+class ProviderRawSample:
+    """Exact source integer values retained beside their physical-value batch."""
+
+    sensor: Literal["acceleration", "angular_velocity", "temperature"]
+    sequence: int
+    timestamp_ns: int
+    source_clock: str
+    raw_values: tuple[tuple[str, int], ...]
+
+    def __post_init__(self) -> None:
+        axes = {
+            "acceleration": {"x", "y", "z"},
+            "angular_velocity": {"x", "y", "z"},
+            "temperature": {"value"},
+        }
+        if self.sensor not in axes:
+            raise ValueError("raw sample sensor is invalid")
+        if (
+            not isinstance(self.sequence, int)
+            or isinstance(self.sequence, bool)
+            or self.sequence < 0
+        ):
+            raise ValueError("raw sample sequence must be non-negative")
+        if isinstance(self.timestamp_ns, bool) or not isinstance(self.timestamp_ns, int):
+            raise TypeError("raw sample timestamp_ns must be an integer")
+        if not self.source_clock.strip():
+            raise ValueError("raw sample source clock must not be empty")
+        keys = [key for key, _ in self.raw_values]
+        if set(keys) != axes[self.sensor] or len(keys) != len(set(keys)):
+            raise ValueError("raw sample axes must exactly match its sensor")
+        if any(
+            isinstance(value, bool) or not isinstance(value, int) for _, value in self.raw_values
+        ):
+            raise ValueError("raw sample values must be integers")
+
+
+@dataclass(frozen=True, slots=True)
 class ProviderBatch:
     sequence: int
     acceleration: SensorAxis | None = None
@@ -107,11 +145,20 @@ class ProviderBatch:
     acceleration_clock: str | None = None
     angular_velocity_clock: str | None = None
     clock_metadata: tuple[tuple[str, str], ...] = ()
+    raw_samples: tuple[ProviderRawSample, ...] = ()
 
     def __post_init__(self) -> None:
         if self.sequence < 0:
             raise ValueError("batch sequence must be non-negative")
-        if not any((self.acceleration, self.angular_velocity, self.temperature, self.gaps)):
+        if not any(
+            (
+                self.acceleration,
+                self.angular_velocity,
+                self.temperature,
+                self.gaps,
+                self.raw_samples,
+            )
+        ):
             raise ValueError("batch must contain samples or an explicit gap")
         for name, samples, clock in (
             ("acceleration", self.acceleration, self.acceleration_clock),
@@ -161,7 +208,8 @@ class RecordingAssembler:
         self.source_declaration = source_declaration
         self.source_verification_basis = source_verification_basis
         self.source_classification_basis = source_classification_basis or (
-            f"software provider {source}" if source_kind == "simulated"
+            f"software provider {source}"
+            if source_kind == "simulated"
             else "source classification supplied by capture operator"
         )
         self.metadata = metadata
@@ -213,11 +261,13 @@ class RecordingAssembler:
                 raise ValueError(f"{name} unit cannot change within a recording")
             self._sensor_units[name] = samples.unit
         if self._last_sequence >= 0 and batch.sequence > self._last_sequence + 1:
-            self._sequence_gaps.append(ProviderGap(
-                "stream",
-                "provider batch sequence discontinuity",
-                missing_batches=batch.sequence - self._last_sequence - 1,
-            ))
+            self._sequence_gaps.append(
+                ProviderGap(
+                    "stream",
+                    "provider batch sequence discontinuity",
+                    missing_batches=batch.sequence - self._last_sequence - 1,
+                )
+            )
         self._last_times.update(current_times)
         self._source_clock_names.update(current_clocks)
         self._batches.append(batch)
@@ -225,10 +275,14 @@ class RecordingAssembler:
 
     def finish(self) -> ImuRecording:
         acc = [batch.acceleration for batch in self._batches if batch.acceleration is not None]
-        gyro = [batch.angular_velocity for batch in self._batches if batch.angular_velocity is not None]
+        gyro = [
+            batch.angular_velocity for batch in self._batches if batch.angular_velocity is not None
+        ]
         temp = [batch.temperature for batch in self._batches if batch.temperature is not None]
         if not acc or not gyro:
-            raise ValueError("recording requires real ACC and GYRO samples; missing channels are not synthesized")
+            raise ValueError(
+                "recording requires real ACC and GYRO samples; missing channels are not synthesized"
+            )
         acceleration = _join_axes(acc)
         angular_velocity = _join_axes(gyro)
         temperature = None
@@ -264,7 +318,8 @@ class RecordingAssembler:
                 "missing_samples": gap.missing_samples,
                 "missing_batches": gap.missing_batches,
             }
-            for batch in self._batches for gap in batch.gaps
+            for batch in self._batches
+            for gap in batch.gaps
         ]
         settings = [
             {
@@ -277,12 +332,15 @@ class RecordingAssembler:
             for setting in self.configuration.settings
         ]
         metadata = dict(self.metadata)
-        metadata["capture_configuration"] = json.dumps(settings, sort_keys=True, separators=(",", ":"))
+        metadata["capture_configuration"] = json.dumps(
+            settings, sort_keys=True, separators=(",", ":")
+        )
         metadata["sample_gaps"] = json.dumps(gap_data, sort_keys=True, separators=(",", ":"))
         metadata["source_clocks"] = json.dumps(_source_clocks(self._batches), sort_keys=True)
         clock_metadata = [
             {"sequence": batch.sequence, "metadata": dict(batch.clock_metadata)}
-            for batch in self._batches if batch.clock_metadata
+            for batch in self._batches
+            if batch.clock_metadata
         ]
         metadata["source_clock_metadata"] = json.dumps(clock_metadata, sort_keys=True)
         return ImuRecording(
@@ -310,7 +368,9 @@ def _join_axes(axes: list[SensorAxis]) -> SensorAxis:
 
 def _source_clocks(batches: list[ProviderBatch]) -> dict[str, list[str]]:
     clocks: dict[str, set[str]] = {
-        "acceleration": set(), "angular_velocity": set(), "temperature": set()
+        "acceleration": set(),
+        "angular_velocity": set(),
+        "temperature": set(),
     }
     for batch in batches:
         if batch.acceleration is not None:

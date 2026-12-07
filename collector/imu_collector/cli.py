@@ -57,6 +57,12 @@ def _parser() -> argparse.ArgumentParser:
         help="declare a simulated fixture only when the selected sysfs tree is synthetic",
     )
     capture.set_defaults(action="capture")
+    stream = sub.add_parser(
+        "stream",
+        help="send bounded read-only sysfs polling batches to an Analyzer Collector v1 listener",
+    )
+    stream.add_argument("--config", required=True, help="JSON device/network configuration")
+    stream.set_defaults(action="stream")
     diagnostics = sub.add_parser("diagnostics", help="summarize a capture sidecar")
     diagnostics.add_argument("recording", help="recording sidecar path or data file path")
     diagnostics.set_defaults(action="diagnostics")
@@ -75,6 +81,8 @@ def _find_device(root: Path, selector: str) -> dict[str, Any]:
 
 def _capture(config_path: Path, source_kind: str = "unspecified") -> dict[str, Any]:
     config = load_config(config_path)
+    if config.output is None:
+        raise CollectorError("capture requires an output path")
     logging.basicConfig(
         level=getattr(logging, config.log_level),
         format="%(asctime)s %(levelname)s %(message)s",
@@ -120,6 +128,163 @@ def _capture(config_path: Path, source_kind: str = "unspecified") -> dict[str, A
         "gaps": len(gaps),
         "diagnostics": diagnostics,
         "files": saved,
+    }
+
+
+def _stream(config_path: Path) -> dict[str, Any]:
+    config = load_config(config_path, require_output=False)
+    if not config.server_host or config.server_port is None or not config.device_id:
+        raise CollectorError("stream config requires server_host, server_port and device_id")
+    logging.basicConfig(
+        level=getattr(logging, config.log_level),
+        format="%(asctime)s %(levelname)s %(message)s",
+        stream=sys.stderr,
+    )
+    provider = SysfsPollingProvider(config, source_kind=config.source_kind)
+    if not {"acceleration", "angular_velocity"}.issubset(provider.active_sensors()):
+        raise CollectorError("stream requires selected acceleration and angular_velocity devices")
+
+    from imu_wire.protocol import StreamSpec
+
+    from .iio_buffer import IioBatch, IioGap, IioSample
+    from .tcp_client import CollectorTcpClient
+
+    streams: list[StreamSpec] = []
+    for sensor, stream_id, axes in (
+        ("acceleration", 1, ("x", "y", "z")),
+        ("angular_velocity", 2, ("x", "y", "z")),
+        ("temperature", 3, ("value",)),
+    ):
+        device = provider.selected[sensor]
+        if device is None:
+            continue
+        channels = (
+            device.channels[sensor]
+            if sensor != "temperature"
+            else {"value": device.temperature}
+        )
+        units = {channel.unit for channel in channels.values() if channel is not None}
+        if len(units) != 1 or None in units:
+            raise CollectorError(f"{sensor} channels do not provide one explicit physical unit")
+        streams.append(
+            StreamSpec(
+                stream_id,
+                sensor,
+                axes,
+                next(iter(units)),
+                "CLOCK_MONOTONIC:host_observation",
+                (1 << len(axes)) - 1,
+                "host_observation",
+            )
+        )
+
+    device_snapshot = {
+        sensor: {
+            "selector": device.selector,
+            "name": device.name,
+            "path": device.path,
+            "sampling_frequency": device.sampling_frequency.get(sensor),
+        }
+        for sensor, device in provider.selected.items()
+        if device is not None
+    }
+    requested = [{"name": "sysfs_poll_interval_s", "value": config.poll_interval_s, "unit": "s"}]
+    effective = [
+        {
+            "name": f"sampling_frequency_{sensor}_hz",
+            "value": device.sampling_frequency.get(sensor),
+            "unit": "Hz",
+            "status": (
+                config.source_kind
+                if config.source_kind == "simulated" and device.sampling_frequency.get(sensor) is not None
+                else "observed" if device.sampling_frequency.get(sensor) is not None else "unknown"
+            ),
+        }
+        for sensor, device in provider.selected.items()
+        if device is not None
+    ]
+    streams_client = CollectorTcpClient(
+        config.server_host,
+        config.server_port,
+        device_id=config.device_id,
+        streams=tuple(streams),
+        source_kind=config.source_kind,
+        source_declaration="read-only sysfs polling; XYZ axes are read sequentially",
+        requested_configuration=requested,
+        effective_configuration=effective,
+        device_metadata={
+            "provider": "sysfs_polling",
+            "timestamp_semantics": "host monotonic midpoint of sequential axis reads; not sensor time",
+            "inter_sensor_synchronization": False,
+            "poll_interval_s": config.poll_interval_s,
+            "devices": device_snapshot,
+        },
+    )
+    attempts = 0
+    sample_counts = {sensor: 0 for sensor in provider.active_sensors()}
+    gap_counts = {sensor: 0 for sensor in provider.active_sensors()}
+    end_at = time.monotonic() + config.duration_s
+    next_poll = time.monotonic()
+    _LOG.info(
+        "stream started: provider=sysfs_polling destination=%s:%d source=%s",
+        config.server_host,
+        config.server_port,
+        config.source_kind,
+    )
+    try:
+        streams_client.connect()
+        while time.monotonic() < end_at and any(
+            provider.can_read_more(sensor) for sensor in provider.active_sensors()
+        ):
+            samples: list[IioSample] = []
+            gaps: list[IioGap] = []
+            for sensor in provider.active_sensors():
+                if not provider.can_read_more(sensor):
+                    continue
+                sample, gap = provider.sample_attempt(sensor)
+                if sample is not None:
+                    samples.append(
+                        IioSample(
+                            sensor,
+                            sample.sequence,
+                            sample.host_observed_monotonic_ns,
+                            "CLOCK_MONOTONIC:host_observation",
+                            sample.raw,
+                            sample.physical,
+                            sample.unit or "",
+                        )
+                    )
+                    sample_counts[sensor] += 1
+                if gap is not None:
+                    gaps.append(
+                        IioGap(sensor, gap.sequence, gap.host_observed_monotonic_ns, gap.reason)
+                    )
+                    gap_counts[sensor] += 1
+            streams_client.send_batch(
+                IioBatch(attempts, 1, tuple(samples), tuple(gaps))
+            )
+            attempts += 1
+            next_poll += config.poll_interval_s
+            remaining = next_poll - time.monotonic()
+            if remaining > 0 and time.monotonic() < end_at:
+                time.sleep(remaining)
+            elif remaining < -config.poll_interval_s:
+                next_poll = time.monotonic()
+    except (OSError, ValueError) as exc:
+        raise CollectorError(f"Collector TCP stream failed: {exc}") from exc
+    finally:
+        streams_client.close()
+    _LOG.info("stream completed: batches=%d samples=%s gaps=%s", attempts, sample_counts, gap_counts)
+    return {
+        "result": "ok",
+        "source_kind": config.source_kind,
+        "destination": f"{config.server_host}:{config.server_port}",
+        "timestamp_kind": "host_observation",
+        "sensor_timestamps_available": False,
+        "batches": attempts,
+        "samples": sample_counts,
+        "gaps": gap_counts,
+        "diagnostics": provider.diagnostics(),
     }
 
 
@@ -175,6 +340,9 @@ def main(argv: list[str] | None = None) -> int:
         if args.action == "capture":
             result = _capture(Path(args.config), source_kind=args.source_kind)
             _json_print(result)
+            return 0
+        if args.action == "stream":
+            _json_print(_stream(Path(args.config)))
             return 0
         if args.action == "diagnostics":
             _json_print(_diagnostics(Path(args.recording)))

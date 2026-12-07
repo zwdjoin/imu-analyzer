@@ -73,6 +73,7 @@ class _LiveCaptureThread(QThread):
         destination: Path,
         duration_s: float,
         event_capture: tuple[str, float, float, float] | None = None,
+        collector_listener: bool = False,
     ) -> None:
         super().__init__()
         self.host = host
@@ -80,13 +81,18 @@ class _LiveCaptureThread(QThread):
         self.destination = destination
         self.duration_s = duration_s
         self.event_capture = event_capture
+        self.collector_listener = collector_listener
         self.stop_event = threading.Event()
 
     def run(self) -> None:
-        from .providers import TcpJsonProvider
+        from .providers import CollectorFramedProvider, TcpJsonProvider
         from .streaming import capture_stream
 
-        provider = TcpJsonProvider(self.host, self.port)
+        provider = (
+            CollectorFramedProvider(self.host, self.port, stop_event=self.stop_event)
+            if self.collector_listener
+            else TcpJsonProvider(self.host, self.port)
+        )
         event_recorder = None
         if self.event_capture is not None:
             from .event_capture import (
@@ -144,6 +150,7 @@ class MainWindow(QMainWindow):
         self.load_button = QPushButton("Load CSV")
         self.simulate_button = QPushButton("Generate sample")
         self.live_capture_button = QPushButton("Start TCP capture")
+        self.collector_capture_button = QPushButton("Listen for Collector")
         self.stop_capture_button = QPushButton("Stop capture")
         self.stop_capture_button.setEnabled(False)
         self.live_event_checkbox = QCheckBox("Save threshold event windows")
@@ -266,6 +273,7 @@ class MainWindow(QMainWindow):
         self.playhead.setEnabled(False)
         for widget in (self.sensor_selector, self.scenario_selector, self.seed_label, self.seed_selector,
                        self.load_button, self.simulate_button, self.live_capture_button,
+                       self.collector_capture_button,
                        self.stop_capture_button, self.save_button,
                        self.play_button, self.pause_button):
             controls.addWidget(widget)
@@ -431,6 +439,7 @@ class MainWindow(QMainWindow):
         self.load_button.clicked.connect(self._load_dialog)
         self.simulate_button.clicked.connect(self._generate)
         self.live_capture_button.clicked.connect(self._start_live_capture)
+        self.collector_capture_button.clicked.connect(self._start_collector_capture)
         self.stop_capture_button.clicked.connect(self._stop_live_capture)
         self.save_button.clicked.connect(self._save_dialog)
         self.analyze_button.clicked.connect(self._analyze_selection)
@@ -1241,12 +1250,69 @@ class MainWindow(QMainWindow):
             self.stop_capture_button.setEnabled(False)
             self.status_label.setText("Stopping capture after the current provider read…")
 
+    def _start_collector_capture(self) -> None:
+        if self._capture_thread is not None and self._capture_thread.isRunning():
+            return
+        host, accepted = QInputDialog.getText(
+            self, "Collector receiver", "Bind host (unauthenticated v1; use a trusted LAN)", text="0.0.0.0"
+        )
+        if not accepted or not host.strip():
+            return
+        port, accepted = QInputDialog.getInt(
+            self, "Collector receiver", "TCP port", value=9101, min=1, max=65535
+        )
+        if not accepted:
+            return
+        duration, accepted = QInputDialog.getDouble(
+            self, "Collector receiver", "Duration (seconds)", value=30.0, min=0.1, max=86400.0, decimals=1
+        )
+        if not accepted:
+            return
+        path, _ = QFileDialog.getSaveFileName(
+            self, "Save Collector capture", "collector-capture.csv", "CSV files (*.csv)"
+        )
+        if not path:
+            return
+        destination = Path(path)
+        if destination.suffix.lower() != ".csv":
+            destination = destination.with_suffix(".csv")
+        if destination.exists():
+            QMessageBox.critical(self, "Unable to start capture", "The selected output already exists.")
+            return
+        if self._capture_thread is not None:
+            self._capture_thread.deleteLater()
+        self._live_series = {
+            "acceleration": [([], []), ([], []), ([], [])],
+            "angular_velocity": [([], []), ([], []), ([], [])],
+        }
+        event_capture = None
+        if self.live_event_checkbox.isChecked():
+            event_capture = (
+                self.live_event_sensor_selector.currentData(),
+                self.live_event_threshold_input.value(),
+                self.live_event_pre_input.value(),
+                self.live_event_post_input.value(),
+            )
+        self._capture_thread = _LiveCaptureThread(
+            host.strip(), port, destination, duration,
+            event_capture=event_capture, collector_listener=True,
+        )
+        self._capture_thread.batch_received.connect(self._update_live_capture)
+        self._capture_thread.capture_finished.connect(self._live_capture_finished)
+        self._capture_thread.capture_failed.connect(self._live_capture_failed)
+        self._set_live_capture_active(True)
+        self.status_label.setText(
+            f"Listening on {host.strip()}:{port} for an unauthenticated Collector v1 peer; use a trusted LAN."
+        )
+        self._capture_thread.start()
+
     def _set_live_event_controls_enabled(self, enabled: bool) -> None:
         for widget in self.live_event_controls:
             widget.setEnabled(enabled)
 
     def _set_live_capture_active(self, active: bool) -> None:
         self.live_capture_button.setEnabled(not active)
+        self.collector_capture_button.setEnabled(not active)
         self.stop_capture_button.setEnabled(active)
         self.live_event_checkbox.setEnabled(not active)
         self._set_live_event_controls_enabled(

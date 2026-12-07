@@ -19,13 +19,17 @@ _ALLOWED_KEYS = {
     "primary_device_paths",
     "require_temperature",
     "log_level",
+    "server_host",
+    "server_port",
+    "device_id",
+    "source_kind",
 }
 
 
 @dataclass(frozen=True)
 class CollectorConfig:
     sysfs_root: Path
-    output: Path
+    output: Path | None
     output_format: str
     poll_interval_s: float
     duration_s: float
@@ -33,6 +37,10 @@ class CollectorConfig:
     primary_device_paths: dict[str, str]
     require_temperature: bool
     log_level: str
+    server_host: str | None
+    server_port: int | None
+    device_id: str | None
+    source_kind: str
 
 
 def _reject_constant(value: str) -> None:
@@ -48,7 +56,7 @@ def _finite_positive(value: Any, name: str, maximum: float) -> float:
     return result
 
 
-def load_config(path: Path) -> CollectorConfig:
+def load_config(path: Path, *, require_output: bool = True) -> CollectorConfig:
     path = Path(path)
     try:
         raw = json.loads(path.read_text(encoding="utf-8"), parse_constant=_reject_constant)
@@ -65,11 +73,14 @@ def load_config(path: Path) -> CollectorConfig:
     if output_format not in ("json", "csv"):
         raise ConfigurationError("format must be json or csv")
     output_value = raw.get("output")
-    if not isinstance(output_value, str) or not output_value.strip():
+    if output_value is None and not require_output:
+        output = None
+    elif not isinstance(output_value, str) or not output_value.strip():
         raise ConfigurationError("output must be a non-empty path")
-    output = Path(output_value)
-    if not output.is_absolute():
-        output = path.parent / output
+    else:
+        output = Path(output_value)
+        if not output.is_absolute():
+            output = path.parent / output
     root_value = raw.get("sysfs_root", "/sys/bus/iio/devices")
     if not isinstance(root_value, str) or not root_value.strip():
         raise ConfigurationError("sysfs_root must be a non-empty path")
@@ -121,6 +132,22 @@ def load_config(path: Path) -> CollectorConfig:
         "ERROR",
     ):
         raise ConfigurationError("log_level must be DEBUG, INFO, WARNING or ERROR")
+    server_host = raw.get("server_host")
+    if server_host is not None and (not isinstance(server_host, str) or not server_host.strip()):
+        raise ConfigurationError("server_host must be a non-empty hostname or IP address")
+    server_port = raw.get("server_port")
+    if server_port is not None and (
+        isinstance(server_port, bool) or not isinstance(server_port, int) or not 1 <= server_port <= 65535
+    ):
+        raise ConfigurationError("server_port must be an integer between 1 and 65535")
+    device_id = raw.get("device_id")
+    if device_id is not None and (
+        not isinstance(device_id, str) or not device_id.strip() or len(device_id) > 128
+    ):
+        raise ConfigurationError("device_id must contain 1 to 128 characters")
+    source_kind = raw.get("source_kind", "unspecified")
+    if source_kind not in ("unspecified", "simulated"):
+        raise ConfigurationError("source_kind must be unspecified or simulated")
     return CollectorConfig(
         sysfs_root=sysfs_root,
         output=output,
@@ -131,4 +158,8 @@ def load_config(path: Path) -> CollectorConfig:
         primary_device_paths={key: str(value) for key, value in primary_paths.items()},
         require_temperature=require_temperature,
         log_level=log_level.upper(),
+        server_host=server_host,
+        server_port=server_port,
+        device_id=device_id,
+        source_kind=source_kind,
     )
