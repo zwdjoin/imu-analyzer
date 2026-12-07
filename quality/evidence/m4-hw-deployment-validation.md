@@ -50,3 +50,9 @@
 - MAEF 0.2.3 `progress record` 将部署准备和 6 项证据写入 revision 82；`progress check` 为 `VALID`, exit 0。检查的 `execution` 仍是 `INCOMPLETE`，因为真实 TBOX 操作尚待用户且历史 M4 task remains open；这不是验收。当前 progress snapshot 和机器输出见 `/.maef/progress.json` 与 `m4-hw-deployment-maef-progress-check.json`。
 - MAEF revision 83 records the independent-review fixes against code commit `d50a2f40a0db9a93eef84472055e75d4006dc1f6` and three bound test artifacts. `progress check` is VALID, exit 0; execution remains incomplete pending PR gates and operator-run TBOX evidence.
 - Rebuilt the final Python 3.10.15 zipapp at clean source commit `456a9e6aa35530d4bd537d57d0255aaf82bf19b3`; SHA-256 `ec5f5e3ffc6312aa41f95cef093df2a4f710a4435b27785ab8516e82494d5aac`. `-S` version/help and the simulated read-only script pass. The artifact identifies only the build source; simulated host is still x86_64/glibc 2.41, not TBOX/ARM64.
+
+## PR #42 集成闭环
+
+- GitHub PR #42 已 squash merge：最终 reviewed head `91b8a2798d70c199ddb8e8a3e60c3cdf2367278d`，merge/main commit `6d6d2b99e82ae48d742a9141701a963b52105ceb`。
+- Python 3.11/3.12 CI run `47774993412` 均 SUCCESS；独立复评在最终 head 无遗留项。首轮 review findings 和修复见前节及 `m4-hw-deployment-pr42-final.json`。
+- MAEF progress revision 84 将部署准备任务记录为 DONE，并将当前任务转到 `M4-HW01-SYSFS-POLLING`；`progress check` VALID/exit 0，执行整体仍 INCOMPLETE，接受状态 NOT_ASSESSED。REQ-IMU-045 仍 APPROVED，等待用户本地 TBOX/Ubuntu 输出。

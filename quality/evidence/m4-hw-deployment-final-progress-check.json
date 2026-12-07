@@ -1,12 +1,12 @@
 {
   "status": "VALID",
   "exit_code": 0,
-  "revision": 83,
+  "revision": 84,
   "issues": [],
   "counts": {
     "changes": 6,
     "tasks": 30,
-    "tests": 188
+    "tests": 189
   },
   "execution": {
     "status": "INCOMPLETE",
@@ -14,8 +14,7 @@
       "M1-PLATFORM-ACCEPTANCE",
       "M4-STREAM-RECORDER",
       "M4-HW01-SYSFS-POLLING",
-      "M4-EMBEDDED-COLLECTOR-C4",
-      "M4-HW-DEPLOYMENT-PREP"
+      "M4-EMBEDDED-COLLECTOR-C4"
     ]
   },
   "acceptance": {
