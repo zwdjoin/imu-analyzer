@@ -1,0 +1,333 @@
+"""Isolated sysfs simulation tests for the standalone C1 runtime."""
+
+import hashlib
+import io
+import json
+import tempfile
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+from unittest import mock
+
+from collector.imu_collector.cli import main
+from collector.imu_collector.config import load_config
+from collector.imu_collector.discovery import discover_devices
+from collector.imu_collector.errors import CaptureError, ConfigurationError, DiscoveryError
+from collector.imu_collector.provider import SysfsPollingProvider
+from collector.imu_collector.recording import write_recording
+
+
+def _write(path, value):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(str(value), encoding="ascii")
+
+
+def _make_device(root, index, name, sensor, axes=True, channels=True):
+    path = root / (f"iio:device{index}")
+    path.mkdir(parents=True)
+    _write(path / "name", name)
+    if sensor == "accel":
+        prefix = "in_accel"
+    elif sensor == "gyro":
+        prefix = "in_anglvel"
+    else:
+        prefix = "in_temp"
+    if channels:
+        names = (
+            ["x", "y", "z"] if axes and sensor != "temp" else (["x"] if sensor != "temp" else [""])
+        )
+        for axis in names:
+            suffix = f"_{axis}_raw" if axis else "_raw"
+            _write(path / (prefix + suffix), "10")
+        _write(path / (prefix + "_scale"), "0.5")
+        _write(path / (prefix + "_offset"), "2")
+    _write(
+        path
+        / (
+            "in_accel_sampling_frequency"
+            if sensor == "accel"
+            else "in_anglvel_sampling_frequency"
+            if sensor == "gyro"
+            else "in_temp_sampling_frequency"
+        ),
+        "104",
+    )
+    scan = path / "scan_elements"
+    _write(scan / (prefix + "_x_en"), "0")
+    _write(scan / (prefix + "_x_index"), "0")
+    _write(scan / (prefix + "_x_type"), "le:s16/16>>0")
+    return path
+
+
+def _configuration(root, output, paths, **overrides):
+    value = {
+        "schema_version": 1,
+        "sysfs_root": str(root),
+        "output": str(output),
+        "format": "json",
+        "poll_interval_s": 0.001,
+        "duration_s": 0.01,
+        "max_samples_per_sensor": 20,
+        "primary_device_paths": paths,
+    }
+    value.update(overrides)
+    config_file = root.parent / "collector.json"
+    config_file.write_text(json.dumps(value), encoding="utf-8")
+    return config_file
+
+
+class CollectorC1Tests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.base = Path(self.temp.name)
+        self.root = self.base / "sys" / "bus" / "iio" / "devices"
+        self.root.mkdir(parents=True)
+        self.acc = _make_device(self.root, 8, "sensor-accel-primary", "accel")
+        self.gyro = _make_device(self.root, 12, "sensor-gyro-primary", "gyro")
+        self.tempdev = _make_device(self.root, 21, "sensor-temp", "temp")
+
+    def test_discovery_tracks_changed_device_indices_and_properties(self):
+        devices = discover_devices(self.root)
+        self.assertEqual(
+            [item.selector for item in devices], ["iio:device12", "iio:device21", "iio:device8"]
+        )
+        accel = next(item for item in devices if item.path == str(self.acc))
+        self.assertEqual(accel.sampling_frequency["acceleration"], "104")
+        self.assertEqual(
+            accel.channels["acceleration"]["x"].scale_path, str(self.acc / "in_accel_scale")
+        )
+        self.assertEqual(
+            accel.scan_elements["in_accel_x"], {"en": "0", "index": "0", "type": "le:s16/16>>0"}
+        )
+
+    def test_attribute_absence_and_injected_access_denial_are_reported(self):
+        (self.acc / "in_accel_y_raw").unlink()
+        devices = discover_devices(
+            self.root, access_fn=lambda path, mode: not path.endswith("in_accel_x_raw")
+        )
+        accel = next(item for item in devices if item.path == str(self.acc))
+        self.assertTrue(any("incomplete" in item for item in accel.errors))
+        self.assertFalse(accel.channels["acceleration"]["x"].raw_access.readable)
+
+    def test_primary_poll_records_raw_physical_and_separate_host_clock(self):
+        config_path = _configuration(
+            self.root,
+            self.base / "capture.json",
+            {
+                "acceleration": str(self.acc),
+                "angular_velocity": str(self.gyro),
+                "temperature": str(self.tempdev),
+            },
+        )
+        provider = SysfsPollingProvider(load_config(config_path))
+        sample, gap = provider.sample_attempt("acceleration")
+        self.assertIsNone(gap)
+        self.assertIsNone(sample.sensor_timestamp_ns)
+        self.assertEqual(sample.sensor_clock, "unavailable_sysfs_raw")
+        self.assertEqual(sample.raw, {"x": 10, "y": 10, "z": 10})
+        self.assertEqual(sample.physical["x"], 6.0)
+        self.assertGreaterEqual(
+            sample.host_read_end_monotonic_ns, sample.host_read_start_monotonic_ns
+        )
+        self.assertEqual(provider.metadata["source"]["kind"], "unspecified")
+
+    def test_temperature_conversion_uses_scale_and_offset(self):
+        config_path = _configuration(
+            self.root,
+            self.base / "capture.json",
+            {
+                "acceleration": str(self.acc),
+                "angular_velocity": str(self.gyro),
+                "temperature": str(self.tempdev),
+            },
+        )
+        provider = SysfsPollingProvider(load_config(config_path))
+        sample, gap = provider.sample_attempt("temperature")
+        self.assertIsNone(gap)
+        self.assertEqual(sample.raw, {"value": 10})
+        self.assertEqual(sample.physical, {"value": 6.0})
+        self.assertEqual(sample.unit, "degC")
+
+    def test_missing_scale_keeps_raw_and_does_not_fabricate_physical_value(self):
+        config_path = _configuration(
+            self.root,
+            self.base / "capture.json",
+            {"acceleration": str(self.acc), "angular_velocity": str(self.gyro)},
+        )
+        (self.acc / "in_accel_scale").unlink()
+        provider = SysfsPollingProvider(load_config(config_path))
+        sample, gap = provider.sample_attempt("acceleration")
+        self.assertIsNone(gap)
+        self.assertEqual(sample.raw["x"], 10)
+        self.assertIsNone(sample.physical["x"])
+        self.assertTrue(
+            any(
+                "physical conversion unavailable" in warning
+                for warning in provider.diagnostics()["warnings"]
+            )
+        )
+
+    def test_diagnostics_reports_abnormal_observation_intervals(self):
+        config_path = _configuration(
+            self.root,
+            self.base / "capture.json",
+            {"acceleration": str(self.acc), "angular_velocity": str(self.gyro)},
+        )
+        provider = SysfsPollingProvider(load_config(config_path))
+        provider._sample_times["acceleration"] = [0, 1_000_000_000, 1_001_000_000]
+        summary = provider.diagnostics()["acceleration"]
+        self.assertEqual(
+            summary["host_observation_interval_s"]["abnormal_count_vs_poll_interval"], 1
+        )
+        self.assertEqual(summary["host_observation_frequency_hz"], 1.0 / 0.5005)
+
+    def test_csv_capture_records_rows_and_sidecar_hash(self):
+        output = self.base / "result.csv"
+        result = write_recording(output, "csv", {"source": {"kind": "simulated"}}, [], [], {})
+        self.assertIn("record_type,sensor,sequence", output.read_text(encoding="utf-8"))
+        self.assertEqual(result["sha256"], hashlib.sha256(output.read_bytes()).hexdigest())
+
+    def test_repeated_polling_is_bounded_and_releases_file_descriptors(self):
+        config_path = _configuration(
+            self.root,
+            self.base / "capture.json",
+            {
+                "acceleration": str(self.acc),
+                "angular_velocity": str(self.gyro),
+            },
+            max_samples_per_sensor=100,
+        )
+        provider = SysfsPollingProvider(load_config(config_path))
+        fd_root = Path("/proc/self/fd")
+        before = len(list(fd_root.iterdir())) if fd_root.is_dir() else None
+        for _ in range(100):
+            sample, gap = provider.sample_attempt("acceleration")
+            self.assertIsNotNone(sample)
+            self.assertIsNone(gap)
+        after = len(list(fd_root.iterdir())) if fd_root.is_dir() else None
+        self.assertFalse(provider.can_read_more("acceleration"))
+        self.assertEqual(provider.diagnostics()["acceleration"]["samples"], 100)
+        if before is not None:
+            self.assertEqual(after, before)
+
+    def test_bad_raw_and_runtime_read_failure_make_gaps_without_samples(self):
+        config_path = _configuration(
+            self.root,
+            self.base / "capture.json",
+            {"acceleration": str(self.acc), "angular_velocity": str(self.gyro)},
+        )
+        provider = SysfsPollingProvider(load_config(config_path))
+        _write(self.acc / "in_accel_y_raw", "NaN")
+        sample, gap = provider.sample_attempt("acceleration")
+        self.assertIsNone(sample)
+        self.assertIn("base-10 integer", gap.reason)
+        (self.gyro / "in_anglvel_x_raw").unlink()
+        sample, gap = provider.sample_attempt("angular_velocity")
+        self.assertIsNone(sample)
+        self.assertIn("x:", gap.reason)
+        self.assertEqual(provider.diagnostics()["angular_velocity"]["gaps"], 1)
+
+    def test_missing_primary_and_mirror_selection_fail_closed(self):
+        mirror = _make_device(self.root, 40, "gyro-mirror", "gyro")
+        config_path = _configuration(
+            self.root,
+            self.base / "capture.json",
+            {"acceleration": str(self.acc), "angular_velocity": str(mirror)},
+        )
+        with self.assertRaises(DiscoveryError):
+            SysfsPollingProvider(load_config(config_path))
+        config_path = _configuration(
+            self.root,
+            self.base / "capture.json",
+            {"acceleration": str(self.base / "absent"), "angular_velocity": str(self.gyro)},
+        )
+        with self.assertRaises(DiscoveryError):
+            SysfsPollingProvider(load_config(config_path))
+
+    def test_capture_refuses_primary_with_unreadable_raw_channel(self):
+        config_path = _configuration(
+            self.root,
+            self.base / "capture.json",
+            {
+                "acceleration": str(self.acc),
+                "angular_velocity": str(self.gyro),
+            },
+        )
+        with (
+            mock.patch("collector.imu_collector.discovery.os.access", return_value=False),
+            self.assertRaisesRegex(DiscoveryError, "not readable"),
+        ):
+            SysfsPollingProvider(load_config(config_path))
+
+    def test_config_rejects_unknown_fields_and_nonfinite_poll(self):
+        config_path = _configuration(
+            self.root,
+            self.base / "capture.json",
+            {"acceleration": str(self.acc), "angular_velocity": str(self.gyro)},
+            surprise=True,
+        )
+        with self.assertRaisesRegex(ConfigurationError, "unsupported config keys"):
+            load_config(config_path)
+        config_path = _configuration(
+            self.root,
+            self.base / "capture.json",
+            {"acceleration": str(self.acc), "angular_velocity": str(self.gyro)},
+            poll_interval_s=float("inf"),
+        )
+        config_path.write_text(config_path.read_text().replace("Infinity", "NaN"), encoding="utf-8")
+        with self.assertRaises(ConfigurationError):
+            load_config(config_path)
+
+    def test_recording_hash_sidecar_source_and_no_overwrite(self):
+        output = self.base / "result.json"
+        result = write_recording(
+            output, "json", {"source": {"kind": "simulated"}}, [], [], {"samples": 0}
+        )
+        self.assertEqual(result["sha256"], hashlib.sha256(output.read_bytes()).hexdigest())
+        saved = json.loads(Path(result["sidecar"]).read_text(encoding="utf-8"))
+        self.assertEqual(saved["metadata"]["source"]["kind"], "simulated")
+        with self.assertRaises(CaptureError):
+            write_recording(output, "json", {}, [], [], {})
+
+    def test_write_failure_is_reported(self):
+        output = self.base / "readonly" / "capture.json"
+        with (
+            mock.patch(
+                "collector.imu_collector.recording.Path.mkdir",
+                side_effect=PermissionError("denied"),
+            ),
+            self.assertRaises(CaptureError),
+        ):
+            write_recording(output, "json", {}, [], [], {})
+
+    def test_cli_discover_capture_and_diagnostics_stay_in_simulated_sysfs(self):
+        output = self.base / "cli-capture.json"
+        config_path = _configuration(
+            self.root,
+            output,
+            {
+                "acceleration": str(self.acc),
+                "angular_velocity": str(self.gyro),
+                "temperature": str(self.tempdev),
+            },
+            duration_s=0.003,
+            max_samples_per_sensor=2,
+        )
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            self.assertEqual(main(["discover", "--root", str(self.root), "--json"]), 0)
+            self.assertEqual(
+                main(["capture", "--config", str(config_path), "--source-kind", "simulated"]), 0
+            )
+        sidecar = output.with_suffix(".json.metadata.json")
+        self.assertTrue(sidecar.exists())
+        self.assertEqual(
+            json.loads(sidecar.read_text(encoding="utf-8"))["metadata"]["source"]["kind"],
+            "simulated",
+        )
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(main(["diagnostics", str(output)]), 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

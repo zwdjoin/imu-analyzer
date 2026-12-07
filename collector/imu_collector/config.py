@@ -1,0 +1,134 @@
+"""Strict JSON configuration for C1 sysfs polling."""
+
+import json
+import math
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from .errors import ConfigurationError
+
+_ALLOWED_KEYS = {
+    "schema_version",
+    "sysfs_root",
+    "output",
+    "format",
+    "poll_interval_s",
+    "duration_s",
+    "max_samples_per_sensor",
+    "primary_device_paths",
+    "require_temperature",
+    "log_level",
+}
+
+
+@dataclass(frozen=True)
+class CollectorConfig:
+    sysfs_root: Path
+    output: Path
+    output_format: str
+    poll_interval_s: float
+    duration_s: float
+    max_samples_per_sensor: int
+    primary_device_paths: dict[str, str]
+    require_temperature: bool
+    log_level: str
+
+
+def _reject_constant(value: str) -> None:
+    raise ValueError(f"non-finite JSON number {value!r} is not allowed")
+
+
+def _finite_positive(value: Any, name: str, maximum: float) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ConfigurationError(f"{name} must be a number")
+    result = float(value)
+    if not math.isfinite(result) or result <= 0 or result > maximum:
+        raise ConfigurationError(f"{name} must be finite and between 0 and {maximum}")
+    return result
+
+
+def load_config(path: Path) -> CollectorConfig:
+    path = Path(path)
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"), parse_constant=_reject_constant)
+    except (OSError, UnicodeError, ValueError, json.JSONDecodeError) as exc:
+        raise ConfigurationError(f"cannot read JSON config {path}: {exc}") from exc
+    if not isinstance(raw, dict):
+        raise ConfigurationError("config root must be a JSON object")
+    unknown = sorted(set(raw) - _ALLOWED_KEYS)
+    if unknown:
+        raise ConfigurationError("unsupported config keys: {}".format(", ".join(unknown)))
+    if raw.get("schema_version") != 1 or isinstance(raw.get("schema_version"), bool):
+        raise ConfigurationError("schema_version must be integer 1")
+    output_format = raw.get("format", "json")
+    if output_format not in ("json", "csv"):
+        raise ConfigurationError("format must be json or csv")
+    output_value = raw.get("output")
+    if not isinstance(output_value, str) or not output_value.strip():
+        raise ConfigurationError("output must be a non-empty path")
+    output = Path(output_value)
+    if not output.is_absolute():
+        output = path.parent / output
+    root_value = raw.get("sysfs_root", "/sys/bus/iio/devices")
+    if not isinstance(root_value, str) or not root_value.strip():
+        raise ConfigurationError("sysfs_root must be a non-empty path")
+    sysfs_root = Path(root_value)
+    if not sysfs_root.is_absolute():
+        sysfs_root = path.parent / sysfs_root
+    primary_paths = raw.get("primary_device_paths")
+    if not isinstance(primary_paths, dict):
+        raise ConfigurationError(
+            "primary_device_paths must explicitly select the observed primary devices"
+        )
+    if (
+        not isinstance(primary_paths.get("acceleration"), str)
+        or not primary_paths["acceleration"].strip()
+    ):
+        raise ConfigurationError("primary_device_paths.acceleration is required")
+    if (
+        not isinstance(primary_paths.get("angular_velocity"), str)
+        or not primary_paths["angular_velocity"].strip()
+    ):
+        raise ConfigurationError("primary_device_paths.angular_velocity is required")
+    allowed_roles = {"acceleration", "angular_velocity", "temperature"}
+    if set(primary_paths) - allowed_roles:
+        raise ConfigurationError("primary_device_paths contains an unsupported sensor role")
+    for sensor_path in primary_paths.values():
+        if not Path(sensor_path).is_absolute():
+            raise ConfigurationError(
+                "primary_device_paths must contain absolute paths copied from inspect"
+            )
+    require_temperature = raw.get("require_temperature", False)
+    if not isinstance(require_temperature, bool):
+        raise ConfigurationError("require_temperature must be true or false")
+    if require_temperature and "temperature" not in primary_paths:
+        raise ConfigurationError(
+            "temperature is required but no primary temperature device path is configured"
+        )
+    max_samples = raw.get("max_samples_per_sensor", 10000)
+    if (
+        isinstance(max_samples, bool)
+        or not isinstance(max_samples, int)
+        or not 1 <= max_samples <= 50000
+    ):
+        raise ConfigurationError("max_samples_per_sensor must be an integer between 1 and 50000")
+    log_level = raw.get("log_level", "INFO")
+    if not isinstance(log_level, str) or log_level.upper() not in (
+        "DEBUG",
+        "INFO",
+        "WARNING",
+        "ERROR",
+    ):
+        raise ConfigurationError("log_level must be DEBUG, INFO, WARNING or ERROR")
+    return CollectorConfig(
+        sysfs_root=sysfs_root,
+        output=output,
+        output_format=output_format,
+        poll_interval_s=_finite_positive(raw.get("poll_interval_s", 0.1), "poll_interval_s", 60.0),
+        duration_s=_finite_positive(raw.get("duration_s", 10.0), "duration_s", 86400.0),
+        max_samples_per_sensor=max_samples,
+        primary_device_paths={key: str(value) for key, value in primary_paths.items()},
+        require_temperature=require_temperature,
+        log_level=log_level.upper(),
+    )

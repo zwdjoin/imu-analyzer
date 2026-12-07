@@ -2,7 +2,7 @@
 
 Date: 2026-12-07
 Requirement: `REQ-IMU-045`
-Stage: C1 is active; final deployment-language selection is gated on target-toolchain facts.
+Stage: C1 Python 3.10 standard-library runtime and host simulation tests are implemented locally; independent review and PR integration remain pending. C2–C4 remain planned.
 
 ## Existing capability fit
 
@@ -13,15 +13,13 @@ Stage: C1 is active; final deployment-language selection is gated on target-tool
 | `TcpJsonProvider` / `capture-tcp` | Preserve as the compatibility path for newline-delimited JSON and reuse batch validation, recording, sidecar, reconnect and analysis behavior where the new transport can adapt into the same batch contract. | It has no versioned handshake and no binary frame parser. Replacing its wire format would break existing clients. The new transport must be additive and versioned. |
 | `ProviderBatch`, `RecordingAssembler`, streaming capture, CSV/sidecar, GUI and analysis | Keep as the Ubuntu-side data and analysis pipeline; new decoded batches should enter here rather than creating a second recording or analysis system. | The model uses NumPy and is a host application contract, not the embedded deployment ABI. |
 
-Conclusion: the current IIO adapters cannot be imported unchanged as the embedded Collector device layer because they depend on NumPy and the Analyzer object model, and the real IIO provider assumes a pre-enabled caller-selected buffer. Their semantics and tests are reusable. The embedded runtime should be a separate, dependency-light executable; the actual language cannot yet be selected safely.
+Conclusion: the current IIO adapters cannot be imported unchanged as the embedded Collector device layer because they depend on NumPy and the Analyzer object model, and the real IIO provider assumes a pre-enabled caller-selected buffer. Their semantics and tests are reusable. The user selected an independent Python 3.10 standard-library runtime; the Collector package does not import the Analyzer package.
 
 ## Target toolchain gate
 
-The current Cloud development host reports x86_64, Python 3.12.14, GCC/G++ 14.2.0 and glibc 2.41. No AArch64 cross C++ compiler was found. These are host facts only. `/home/nio/IMU_ENVIRONMENT_REPORT.md` and the TBOX environment are not mounted in this workspace. Therefore there is no verified target Python version, C/C++ compiler, libc/linker ABI, or supported executable format. Do not infer ARM64 compatibility from this host and do not finalize Python/C/C++ based on it.
+The user supplied these TBOX facts: aarch64, Linux 5.15.170, QTI Linux robotics platform, Python 3.10.15, glibc 2.35, no GCC/G++/Clang, ldd, or readelf. These select the Python 3.10 standard-library implementation and pure-Python zipapp/source deployment. They are user-reported environment facts, not an independently executed probe or proof of IIO device access. Cloud host facts (x86_64, Python 3.12.14, glibc 2.41) are not target compatibility evidence.
 
-Run `scripts/probe_collector_target.sh` on the intended embedded Linux userspace and save its complete output. The script only inspects runtime/toolchain metadata; it does not enumerate or open IIO devices. In particular, a Linux kernel version alone does not establish whether the userspace is glibc, musl, Bionic, or which ABI a binary must use.
-
-Until those facts are available, keep the deployment-language decision blocked. Independent work can specify the protocol and tests, and the Ubuntu receiver can be implemented in the existing Python application. The actual Collector binary, ARM64 package and on-device build instructions depend on the target report.
+The runtime imports only Python standard-library modules and targets Python >=3.10. It needs no pip, compiler, NumPy/SciPy, GUI, or Analyzer package on TBOX. A `.pyz` can be built on the development host and run by the target's Python interpreter. The user-provided Python/glibc versions do not prove that the target filesystem permits running the bundle or accessing selected IIO attributes; manual validation remains outstanding. The supplied environment information does not authorize or establish sensor access. C1 only reads the explicitly selected sysfs raw/scale/offset attributes; it never enables or modifies buffers or sensor settings.
 
 ## Proposed component boundaries
 
@@ -42,6 +40,31 @@ The protocol proposal must be turned into a small normative document and shared 
 | C2 | IIO buffer provider and scan metadata parser | fixtures for endian/sign/storage bits/shift/alignment/timestamp and partial frame; active/unknown occupancy refuses; independent sample rates and clocks; bounded reads and resource cleanup. No physical buffer access in this work session. |
 | C3 | versioned TCP client/server adapter and Analyzer integration | simulated collector and local server; handshake/version mismatch; length/CRC/truncation/duplicate/gap; independent ACC/GYRO clocks; reconnect; legacy JSON-lines regression; CSV/sidecar and GUI event path. |
 | C4 | diagnostics, bounded queues, reconnect/status and deployment handbooks | overflow/backoff/secret-redaction tests; long-run resource release; ARM64 build/install/uninstall reproduction on target-compatible toolchain; manual TBOX steps, explicitly separate from software test claims. |
+
+## C1 runtime and deployment
+
+The standalone source is under `collector/imu_collector/`; it uses Python 3.10 standard-library modules only. C1 exposes `version`, `discover`, `inspect`, `capture`, and `diagnostics`. Discovery reports current IIO selectors and attributes but never selects by device number. Capture requires explicit absolute paths copied from `inspect`, refuses a device named as a mirror, reads raw values plus scale/offset, and never writes sysfs. Missing sensor timestamps remain null. Frequency statistics describe host-side observation intervals only; sysfs raw polling cannot prove that every hardware conversion was observed or establish ACC/GYRO synchronization. Capture is bounded to 10,000 samples per sensor by default and 50,000 maximum per sensor; the sequence is host poll-attempt order, not a hardware FIFO sequence.
+
+Build on a host with Python 3.10 or later:
+
+```sh
+python3 scripts/build_imu_collector.py --output dist/imu-collector.pyz
+python3.10 dist/imu-collector.pyz --help
+```
+
+Copy `dist/imu-collector.pyz` and `docs/imu-collector.example.json` to TBOX. On TBOX, first run only `python3.10 imu-collector.pyz version`, `discover`, and `inspect`; do not assume the user-reported primary selectors. After an operator confirms safe, readable primary sysfs paths and separately authorizes a capture, copy those paths into a private JSON config and run:
+
+```sh
+python3.10 imu-collector.pyz discover --json
+python3.10 imu-collector.pyz inspect --device <selector>
+python3.10 imu-collector.pyz capture --config imu-collector.json
+python3.10 imu-collector.pyz diagnostics capture.json
+sha256sum capture.json capture.json.metadata.json
+```
+
+Do not configure mirror paths, change sensor settings, touch any buffer control, or stop a HAL service. Capture outputs are created exclusively and not overwritten. The sidecar classifies this unverified source as `unspecified`, records readback configuration and a SHA-256 of the data file. The CLI has no credential-bearing configuration or network operation in C1. Remove the copied `.pyz`, JSON configuration, and capture files manually to uninstall; no system package or service is installed.
+
+Development-host software evidence for this batch is recorded in `quality/evidence/m4-embedded-collector-c1.md`. It is not TBOX execution or real ASM330LHH verification. C2 buffer, C3 TCP/Ubuntu receiver and C4 reconnect/end-to-end work have not started.
 
 ## Hardware and acceptance boundary
 
