@@ -1,0 +1,72 @@
+..2026-12-07 07:03:20,717 INFO stream started: provider=sysfs_polling destination=127.0.0.1:59315 source=simulated
+2026-12-07 07:03:20,718 INFO connecting to Analyzer
+2026-12-07 07:03:20,719 INFO connected to Analyzer 127.0.0.1:59315; device=virtual-sysfs
+2026-12-07 07:03:20,719 INFO connected to Analyzer
+2026-12-07 07:03:20,724 INFO stream completed: batches=3 samples={'acceleration': 3, 'angular_velocity': 3} gaps={'acceleration': 0, 'angular_velocity': 0}
+.2026-12-07 07:03:20,731 INFO connected to Analyzer 127.0.0.1:38991; device=virtual-asm330
+.2026-12-07 07:03:20,752 INFO connected to Analyzer 127.0.0.1:42907; device=virtual-asm330
+.2026-12-07 07:03:20,759 INFO connected to Analyzer 127.0.0.1:51207; device=virtual-asm330
+2026-12-07 07:03:20,769 INFO connected to Analyzer 127.0.0.1:51207; device=virtual-asm330
+..2026-12-07 07:03:20,781 INFO connecting to Analyzer
+2026-12-07 07:03:20,782 INFO connected to Analyzer 127.0.0.1:38779; device=virtual-asm330
+2026-12-07 07:03:20,782 INFO connected to Analyzer
+2026-12-07 07:03:20,794 WARNING Analyzer connection lost: OSError
+2026-12-07 07:03:20,795 INFO connecting to Analyzer
+2026-12-07 07:03:20,795 WARNING Analyzer connection lost: ConnectionRefusedError
+.2026-12-07 07:03:20,802 INFO connected to Analyzer 127.0.0.1:49967; device=virtual-asm330
+2026-12-07 07:03:20,809 INFO connected to Analyzer 127.0.0.1:45381; device=virtual-asm330
+.2026-12-07 07:03:20,815 INFO connected to Analyzer 127.0.0.1:39823; device=virtual-asm330
+2026-12-07 07:03:20,821 INFO connected to Analyzer 127.0.0.1:39823; device=virtual-asm330
+.2026-12-07 07:03:20,828 INFO connecting to Analyzer
+2026-12-07 07:03:20,829 INFO connected to Analyzer 127.0.0.1:58641; device=virtual-asm330
+2026-12-07 07:03:20,829 INFO connected to Analyzer
+.2026-12-07 07:03:20,935 INFO connecting to Analyzer
+2026-12-07 07:03:20,936 INFO connected to Analyzer 127.0.0.1:33351; device=virtual-asm330
+2026-12-07 07:03:20,936 INFO connected to Analyzer
+2026-12-07 07:03:20,948 WARNING Analyzer connection lost: OSError
+2026-12-07 07:03:20,999 INFO connecting to Analyzer
+2026-12-07 07:03:21,000 INFO connected to Analyzer 127.0.0.1:33351; device=virtual-asm330
+2026-12-07 07:03:21,000 INFO connected to Analyzer after reconnect
+.2026-12-07 07:03:21,016 INFO connected to Analyzer 127.0.0.1:54087; device=virtual-asm330
+.2026-12-07 07:03:21,064 INFO connected to Analyzer 127.0.0.1:58541; device=virtual-asm330
+.2026-12-07 07:03:21,071 INFO connected to Analyzer 127.0.0.1:41329; device=virtual-asm330
+.2026-12-07 07:03:21,077 INFO connected to Analyzer 127.0.0.1:41557; device=virtual-asm330
+.2026-12-07 07:03:21,134 INFO connecting to Analyzer
+2026-12-07 07:03:21,135 INFO connected to Analyzer 127.0.0.1:47155; device=virtual-asm330
+2026-12-07 07:03:21,135 INFO connected to Analyzer
+.......................2026-12-07 07:03:21,174 INFO connecting to Analyzer
+2026-12-07 07:03:21,175 WARNING Analyzer connection lost: OSError
+2026-12-07 07:03:21,175 INFO connecting to Analyzer
+2026-12-07 07:03:21,175 WARNING Analyzer connection lost: OSError
+.2026-12-07 07:03:21,175 INFO connecting to Analyzer
+2026-12-07 07:03:21,175 WARNING Analyzer connection lost: OSError
+2026-12-07 07:03:21,175 INFO connecting to Analyzer
+2026-12-07 07:03:21,175 INFO connected to Analyzer after reconnect
+.2026-12-07 07:03:21,176 WARNING Collector send queue overflowed 1 times
+2026-12-07 07:03:21,176 WARNING Collector send queue overflowed 2 times
+2026-12-07 07:03:21,176 WARNING Collector send queue overflowed 4 times
+2026-12-07 07:03:21,176 WARNING Collector send queue overflowed 8 times
+2026-12-07 07:03:21,177 WARNING Collector send queue overflowed 16 times
+2026-12-07 07:03:21,177 WARNING Collector send queue overflowed 32 times
+2026-12-07 07:03:21,178 WARNING Collector send queue overflowed 64 times
+2026-12-07 07:03:21,179 WARNING Collector send queue overflowed 128 times
+2026-12-07 07:03:21,181 WARNING Collector send queue overflowed 256 times
+2026-12-07 07:03:21,187 INFO connecting to Analyzer
+2026-12-07 07:03:21,187 INFO connected to Analyzer
+2026-12-07 07:03:21,188 WARNING Collector send queue overflowed 512 times
+2026-12-07 07:03:21,200 WARNING Collector send queue overflowed 1024 times
+.2026-12-07 07:03:21,229 INFO connecting to Analyzer
+2026-12-07 07:03:21,229 WARNING Analyzer connection lost: OSError
+2026-12-07 07:03:21,229 INFO connecting to Analyzer
+2026-12-07 07:03:21,229 WARNING Analyzer connection lost: OSError
+2026-12-07 07:03:21,229 INFO connecting to Analyzer
+2026-12-07 07:03:21,229 WARNING Analyzer connection lost: OSError
+2026-12-07 07:03:21,229 INFO connecting to Analyzer
+2026-12-07 07:03:21,229 INFO connected to Analyzer after reconnect
+..........
+----------------------------------------------------------------------
+Ran 52 tests in 0.585s
+
+OK
+elapsed=0.876
+exit_code=0

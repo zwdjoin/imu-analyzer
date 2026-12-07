@@ -51,7 +51,7 @@ The stress test also submits 2,000 batches against a deliberately slow simulated
 
 The failure-injection integration test simulates a full host disk during capture flush. It verifies that no ACK is sent, Collector reports the batch abandoned, and the host preserves an interrupted capture sidecar. Other socket tests cover Analyzer restart, Collector process restart/sequence epoch reset, partial frames, duplicate and missing frame sequences, capability negotiation, command allowlist, and legacy receive behavior.
 
-The first independent review of PR #41 head `a722bb2a9c761cbbab30991a3068b0ffeedf5ae8` found that several protocol rejection paths did not increment `invalid_frames`, despite raising `ProtocolError`. The fix counts malformed END/control/unexpected frame paths and both negotiated/caller sample-limit rejections, without double-counting payload decode failures. Regression assertions verify the diagnostic counter. Post-fix full-suite, Collector TCP suite and Ruff outputs are in `m4-embedded-collector-c4-reviewfix-*.log`; the updated PR head must receive its own CI and independent re-review.
+The first independent review of PR #41 head `a722bb2a9c761cbbab30991a3068b0ffeedf5ae8` found that several protocol rejection paths did not increment `invalid_frames`, despite raising `ProtocolError`. The fix counts malformed END/control/unexpected frame paths and both negotiated/caller sample-limit rejections, without double-counting payload decode failures. Regression assertions verify the diagnostic counter. The follow-up review noted the malformed END/control/unexpected-type branches lacked individual assertions; a new test now covers invalid END control and unexpected ACK frames as well. The updated Collector suite passes 52 tests and the TCP suite passes 14 tests; outputs are in `m4-embedded-collector-c4-reviewfix2-*.log`. The final post-test commit still requires its exact-head CI and review.
 
 ## Reproduction commands
 
@@ -81,6 +81,7 @@ Command stdout/stderr and exit codes are retained in sibling files:
 - Revision 79 outputs: `m4-embedded-collector-c4-maef-progress-check-r79.json`, `m4-embedded-collector-c4-maef-requirement-r79.json`, and `m4-embedded-collector-c4-maef-recovery-r79.json`, each with a sibling `.exit-code` file.
 - Revision 80 outputs: `m4-embedded-collector-c4-maef-progress-check-r80.json`, `m4-embedded-collector-c4-maef-requirement-r80.json`, and `m4-embedded-collector-c4-maef-recovery-r80.json`, each with a sibling `.exit-code` file.
 - Review-fix output: `m4-embedded-collector-c4-reviewfix-full-py311.log`, `m4-embedded-collector-c4-reviewfix-tcp-py311.log`, and `m4-embedded-collector-c4-reviewfix-ruff.log`.
+- Follow-up diagnostic-assertion output: `m4-embedded-collector-c4-reviewfix2-collector-py311.log` and `m4-embedded-collector-c4-reviewfix2-tcp-py311.log`.
 
 The zipapp built from this candidate has SHA-256 `9c2ac77c78a9c3d5f0759ff9758e6d9f06481d7503ea78d617e7896bb352f97a` (the build output is in `/tmp`, not a committed ARM64 binary).
 

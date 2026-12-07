@@ -356,6 +356,33 @@ class CollectorTcpIntegrationTests(unittest.TestCase):
             provider.stop()
             worker.join(timeout=2)
 
+    def test_invalid_end_control_and_unexpected_frame_increment_invalid_counter(self) -> None:
+        invalid_frames = (
+            (FrameType.END, encode_control({"reason": "unsupported"})),
+            (FrameType.ACK, b""),
+        )
+        for message_type, payload in invalid_frames:
+            with self.subTest(message_type=message_type.name):
+                port = _free_port()
+                provider = CollectorFramedProvider(
+                    "127.0.0.1", port, accept_timeout_s=3, read_timeout_s=1
+                )
+                worker, result = self._start_provider(provider)
+                client = _client(port)
+                try:
+                    self._wait_for_listener(provider)
+                    client.connect()
+                    worker.join(timeout=2)
+                    self.assertNotIn("error", result)
+                    send_frame(client._socket, message_type, 0, payload)
+                    with self.assertRaises(ProtocolError):
+                        provider.read_batch()
+                    self.assertEqual(provider.diagnostics["invalid_frames"], 1)
+                finally:
+                    client.close(send_end=False)
+                    provider.stop()
+                    worker.join(timeout=2)
+
     def test_unexpected_disconnect_waits_a_bounded_time_for_reconnect(self) -> None:
         port = _free_port()
         provider = CollectorFramedProvider(
