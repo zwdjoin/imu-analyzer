@@ -326,6 +326,13 @@ class StreamingCsvWriter:
             stream.close()
         self._closed = True
 
+    def flush(self) -> None:
+        """Push the current CSV, temperature and trace-log buffers to the OS."""
+        if self._closed:
+            raise RuntimeError("capture writer is closed")
+        for stream in (self._csv_file, self._log_file, self._temperature_file):
+            stream.flush()
+
     def _temperature_digest(self) -> str | None:
         if self._temperature_samples < 2:
             return None
@@ -612,12 +619,25 @@ def capture_stream(
                 event_recorder.on_batch(batch, received_monotonic_s=received_monotonic_s)
             if on_batch is not None:
                 on_batch(batch)
+            writer.flush()
+            acknowledge = getattr(provider, "acknowledge", None)
+            if callable(acknowledge):
+                acknowledge(batch)
+
+        def record_provider_diagnostics() -> None:
+            diagnostics = getattr(provider, "diagnostics", None)
+            if isinstance(diagnostics, dict):
+                writer.metadata["provider_diagnostics"] = json.dumps(
+                    diagnostics, sort_keys=True, separators=(",", ":")
+                )
+
         if event_recorder is not None:
             event_recorder.finish()
             event_recorder_finished = True
         if not writer.has_sensor_samples:
             writer.abort()
             raise ValueError("capture ended before both ACC and GYRO samples were received")
+        record_provider_diagnostics()
         output = writer.finalize()
         return CaptureRunResult(
             output,
@@ -640,6 +660,11 @@ def capture_stream(
                     exc.add_note(f"event-window finalization also failed: {finalize_exc!r}")
         if writer is not None:
             if writer.has_sensor_samples and not writer._closed:
+                diagnostics = getattr(provider, "diagnostics", None)
+                if isinstance(diagnostics, dict):
+                    writer.metadata["provider_diagnostics"] = json.dumps(
+                        diagnostics, sort_keys=True, separators=(",", ":")
+                    )
                 writer.mark_interrupted(str(exc))
                 output = writer.finalize()
                 raise CaptureInterruptedError(str(exc), output) from exc

@@ -5,19 +5,21 @@ from __future__ import annotations
 import json
 import math
 import socket
+import threading
 import time
+import uuid
 from collections.abc import Callable
 
 import numpy as np
 
 from imu_wire.protocol import (
+    FrameReader,
     FrameType,
     ProtocolError,
     StreamSpec,
     decode_control,
     decode_samples,
     encode_control,
-    recv_frame,
     send_frame,
 )
 
@@ -155,6 +157,7 @@ class CollectorFramedProvider:
         port: int,
         *,
         accept_timeout_s: float = 300.0,
+        reconnect_wait_s: float = 30.0,
         read_timeout_s: float = 2.0,
         max_samples_per_stream: int = _WELCOME_MAX_SAMPLES,
         stop_event=None,
@@ -168,6 +171,8 @@ class CollectorFramedProvider:
             raise ValueError("accept timeout must be finite and positive")
         if not math.isfinite(read_timeout_s) or read_timeout_s <= 0:
             raise ValueError("read timeout must be finite and positive")
+        if not math.isfinite(reconnect_wait_s) or reconnect_wait_s <= 0:
+            raise ValueError("reconnect wait must be finite and positive")
         if (
             isinstance(max_samples_per_stream, bool)
             or not isinstance(max_samples_per_stream, int)
@@ -177,6 +182,7 @@ class CollectorFramedProvider:
         self.host = host
         self.port = port
         self.accept_timeout_s = accept_timeout_s
+        self.reconnect_wait_s = reconnect_wait_s
         self.read_timeout_s = read_timeout_s
         self.max_samples_per_stream = max_samples_per_stream
         self.stop_event = stop_event
@@ -200,6 +206,39 @@ class CollectorFramedProvider:
         self._requested_settings: dict[str, tuple[object, str | None, str]] = {}
         self._effective_settings: dict[str, tuple[object, str | None, str]] = {}
         self._recording_metadata: tuple[tuple[str, str], ...] = ()
+        self._session_signature: str | None = None
+        self._collector_instance_id: str | None = None
+        self._reconnect_reason = "Collector reconnected after transport interruption"
+        self._reconnected = False
+        self._collector_capabilities: tuple[str, ...] = ()
+        self._send_lock = threading.Lock()
+        self._frame_reader: FrameReader | None = None
+        self._command_condition = threading.Condition()
+        self._command_sequence = 0
+        self._pending_commands: dict[int, dict[str, object]] = {}
+        self._last_acknowledged_frame_sequence: int | None = None
+        self._frames_received = 0
+        self._duplicate_frames = 0
+        self._missing_frame_count = 0
+        self._duplicate_samples = 0
+        self._missing_sample_count = 0
+        self._invalid_frames = 0
+        self._non_monotonic_timestamps = 0
+        self._collector_process_restarts = 0
+
+    @property
+    def diagnostics(self) -> dict[str, object]:
+        return {
+            "frames_received": self._frames_received,
+            "duplicate_frames": self._duplicate_frames,
+            "missing_frames": self._missing_frame_count,
+            "duplicate_samples": self._duplicate_samples,
+            "missing_samples": self._missing_sample_count,
+            "invalid_frames": self._invalid_frames,
+            "non_monotonic_timestamps": self._non_monotonic_timestamps,
+            "collector_process_restarts": self._collector_process_restarts,
+            "collector_instance_id_current": self._collector_instance_id or "unknown",
+        }
 
     @property
     def source(self) -> str:
@@ -248,54 +287,8 @@ class CollectorFramedProvider:
             raise RuntimeError("Collector receiver is already running")
         self._running = True
         try:
-            listener = self._open_listener()
-            accept_deadline = time.monotonic() + self.accept_timeout_s
-            while True:
-                if self.stop_event is not None and self.stop_event.is_set():
-                    raise InterruptedError("Collector listener stopped before a peer connected")
-                remaining = accept_deadline - time.monotonic()
-                if remaining <= 0:
-                    raise TimeoutError("Collector accept timed out")
-                listener.settimeout(min(0.25, remaining))
-                try:
-                    peer, _address = listener.accept()
-                    break
-                except TimeoutError:
-                    continue
-            self._peer = peer
-            peer.settimeout(self.read_timeout_s)
-            hello_frame = recv_frame(peer)
-            if (
-                hello_frame is None
-                or hello_frame.message_type != FrameType.HELLO
-                or hello_frame.sequence != 0
-            ):
-                raise ProtocolError("expected HELLO frame sequence 0")
-            try:
-                self._accept_hello(decode_control(hello_frame.payload))
-            except (ProtocolError, TypeError, ValueError):
-                send_frame(
-                    peer,
-                    FrameType.ERROR,
-                    0,
-                    encode_control({"message": "invalid Collector HELLO"}),
-                )
-                raise
-            send_frame(
-                peer,
-                FrameType.WELCOME,
-                0,
-                encode_control(
-                    {
-                        "protocol_version": 1,
-                        "accepted_stream_ids": [spec.stream_id for spec in self._specs],
-                        "max_samples_per_stream": self.max_samples_per_stream,
-                        "configuration_disposition": "reported_only_no_hardware_write",
-                    }
-                ),
-            )
-            listener.close()
-            self._listener = None
+            self._open_listener()
+            self._accept_session(reconnect=False, timeout_s=self.accept_timeout_s)
             settings = []
             for name in dict.fromkeys((*self._requested_settings, *self._effective_settings)):
                 requested_value, requested_unit, _ = self._requested_settings.get(
@@ -311,6 +304,85 @@ class CollectorFramedProvider:
             return CaptureConfiguration(tuple(settings))
         except Exception:
             self.stop()
+            raise
+
+    def _accept_session(self, *, reconnect: bool, timeout_s: float) -> None:
+        if self._listener is None:
+            raise RuntimeError("Collector listener is closed")
+        deadline = time.monotonic() + timeout_s
+        while True:
+            if self.stop_event is not None and self.stop_event.is_set():
+                raise InterruptedError("Collector listener stopped while awaiting a peer")
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError("Collector reconnect accept timed out" if reconnect else "Collector accept timed out")
+            self._listener.settimeout(min(0.25, remaining))
+            try:
+                peer, _address = self._listener.accept()
+                break
+            except TimeoutError:
+                continue
+        self._peer = peer
+        peer.settimeout(self.read_timeout_s)
+        self._frame_reader = FrameReader()
+        previous_instance_id = self._collector_instance_id
+        try:
+            hello_frame = self._frame_reader.read(peer)
+            if (
+                hello_frame is None
+                or hello_frame.message_type != FrameType.HELLO
+                or hello_frame.sequence != 0
+            ):
+                raise ProtocolError("expected HELLO frame sequence 0")
+            data = decode_control(hello_frame.payload)
+            self._accept_hello(data)
+            signature_document = dict(data)
+            signature_metadata = dict(data["device_metadata"])
+            signature_metadata.pop("collector_instance_id", None)
+            signature_document["device_metadata"] = signature_metadata
+            signature = json.dumps(
+                signature_document, sort_keys=True, ensure_ascii=False, separators=(",", ":")
+            )
+            if self._session_signature is not None and signature != self._session_signature:
+                raise ProtocolError("reconnected Collector identity or stream configuration changed")
+            self._session_signature = signature
+            if (
+                reconnect
+                and previous_instance_id is not None
+                and self._collector_instance_id is not None
+                and previous_instance_id != self._collector_instance_id
+            ):
+                self._last_sample_sequences.clear()
+                self._last_timestamps_ns.clear()
+                self._collector_process_restarts += 1
+                self._reconnect_reason = (
+                    "Collector process restarted; sensor sample sequence epoch reset"
+                )
+            else:
+                self._reconnect_reason = "Collector reconnected after transport interruption"
+            self._expected_frame_sequence = 0
+            self._last_acknowledged_frame_sequence = None
+            self._ended = False
+            if reconnect:
+                self._reconnected = True
+            welcome = {
+                "protocol_version": 1,
+                "accepted_stream_ids": [spec.stream_id for spec in self._specs],
+                "max_samples_per_stream": self.max_samples_per_stream,
+                "configuration_disposition": "reported_only_no_hardware_write",
+            }
+            if self._collector_capabilities:
+                welcome["collector_capabilities"] = list(self._collector_capabilities)
+            with self._send_lock:
+                send_frame(peer, FrameType.WELCOME, 0, encode_control(welcome))
+        except (OSError, ProtocolError, TypeError, ValueError):
+            self._collector_instance_id = previous_instance_id
+            try:
+                send_frame(peer, FrameType.ERROR, 0, encode_control({"message": "invalid Collector HELLO"}))
+            except OSError:
+                pass
+            peer.close()
+            self._peer = None
             raise
 
     def _accept_hello(self, value: dict[str, object]) -> None:
@@ -366,10 +438,34 @@ class CollectorFramedProvider:
             raise ProtocolError("device_metadata must be an object")
         _reject_sensitive_tree(device_metadata, "device_metadata")
         _json_size(device_metadata, "device_metadata")
-        self._device_metadata = device_metadata
+        instance_id = device_metadata.get("collector_instance_id")
+        if instance_id is not None:
+            self._collector_instance_id = _text(
+                instance_id, "collector_instance_id", 64
+            )
+        else:
+            self._collector_instance_id = None
+        capabilities = device_metadata.get("_collector_protocol_capabilities", [])
+        if (
+            not isinstance(capabilities, list)
+            or any(
+                not isinstance(item, str)
+                or item not in ("batch_ack_v1", "remote_control_v1")
+                for item in capabilities
+            )
+            or len(capabilities) != len(set(capabilities))
+        ):
+            raise ProtocolError("Collector protocol capabilities are invalid")
+        self._collector_capabilities = tuple(sorted(capabilities))
+        self._device_metadata = {
+            key: item
+            for key, item in device_metadata.items()
+            if key != "_collector_protocol_capabilities"
+        }
         self._recording_metadata = (
             ("collector_protocol", "v1"),
             ("collector_device_id", self._device_id),
+            ("collector_instance_id", self._collector_instance_id or "unknown"),
             ("collector_software_version", self._software_version),
             ("collector_peer_authenticated", "false"),
             (
@@ -391,7 +487,8 @@ class CollectorFramedProvider:
                     "streams",
                 ),
             ),
-            ("collector_device_metadata", _json_size(device_metadata, "device_metadata")),
+            ("collector_device_metadata", _json_size(self._device_metadata, "device_metadata")),
+            ("collector_protocol_capabilities", ",".join(self._collector_capabilities)),
             (
                 "collector_requested_configuration",
                 _json_size(value["requested_configuration"], "requested_configuration"),
@@ -403,16 +500,50 @@ class CollectorFramedProvider:
         )
 
     def read_batch(self, max_samples: int = 256) -> ProviderBatch | None:
-        if not self._running or self._peer is None:
+        if not self._running:
             raise RuntimeError("Collector receiver has not been started")
         if isinstance(max_samples, bool) or not isinstance(max_samples, int) or max_samples <= 0:
             raise ValueError("max_samples must be positive")
+        if self._reconnected:
+            self._reconnected = False
+            batch = ProviderBatch(
+                self._batch_sequence,
+                gaps=(ProviderGap("stream", self._reconnect_reason),),
+            )
+            self._batch_sequence += 1
+            return batch
         if self._ended:
             return None
-        frame = recv_frame(self._peer)
+        if self._peer is None:
+            raise RuntimeError("Collector receiver has no active peer")
+        if self._frame_reader is None:
+            raise RuntimeError("Collector frame reader is not initialized")
+        while True:
+            try:
+                frame = self._frame_reader.read(self._peer)
+            except ProtocolError:
+                self._invalid_frames += 1
+                raise
+            if frame is None or frame.message_type != FrameType.COMMAND_RESULT:
+                break
+            self._receive_command_result(frame)
         if frame is None:
-            self._ended = True
-            raise ProtocolError("Collector disconnected without an END frame")
+            if self._peer is not None:
+                try:
+                    self._peer.close()
+                finally:
+                    self._peer = None
+            self._frame_reader = None
+            self._accept_session(reconnect=True, timeout_s=self.reconnect_wait_s)
+            batch = ProviderBatch(
+                self._batch_sequence,
+                gaps=(ProviderGap("stream", self._reconnect_reason),),
+            )
+            self._batch_sequence += 1
+            self._reconnected = False
+            return batch
+        if frame.message_type == FrameType.COMMAND_RESULT:
+            raise ProtocolError("remote command result dispatch did not advance the frame reader")
         if frame.message_type == FrameType.END:
             if frame.sequence < self._expected_frame_sequence:
                 raise ProtocolError("END frame sequence is duplicated or stale")
@@ -429,6 +560,12 @@ class CollectorFramedProvider:
                     ),
                 )
             self._ended = True
+            if self._peer is not None:
+                self._peer.close()
+                self._peer = None
+            if self._listener is not None:
+                self._listener.close()
+                self._listener = None
             if gaps:
                 batch = ProviderBatch(self._batch_sequence, gaps=gaps)
                 self._batch_sequence += 1
@@ -442,16 +579,33 @@ class CollectorFramedProvider:
         if frame.message_type != FrameType.SAMPLES:
             raise ProtocolError(f"unexpected Collector frame type {frame.message_type.name}")
         if frame.sequence < self._expected_frame_sequence:
-            raise ProtocolError("duplicate or out-of-order Collector frame sequence")
+            self._duplicate_frames += 1
+            acknowledgement_allowed = frame.sequence == self._last_acknowledged_frame_sequence
+            batch = ProviderBatch(
+                self._batch_sequence,
+                gaps=(ProviderGap("stream", "duplicate Collector frame ignored"),),
+                clock_metadata=(
+                    ("wire_frame_sequence", str(frame.sequence)),
+                    ("wire_ack_allowed", str(acknowledgement_allowed).lower()),
+                ),
+            )
+            self._batch_sequence += 1
+            return batch
         frame_gap = None
         if frame.sequence > self._expected_frame_sequence:
+            self._missing_frame_count += frame.sequence - self._expected_frame_sequence
             frame_gap = ProviderGap(
                 "stream",
                 "Collector frame sequence discontinuity",
                 missing_batches=frame.sequence - self._expected_frame_sequence,
             )
         self._expected_frame_sequence = frame.sequence + 1
-        decoded = decode_samples(frame.payload, self._specs)
+        self._frames_received += 1
+        try:
+            decoded = decode_samples(frame.payload, self._specs)
+        except ProtocolError:
+            self._invalid_frames += 1
+            raise
         per_stream_limit = min(max_samples, self.max_samples_per_stream)
         if any(len(block.samples) > per_stream_limit for block in decoded.blocks):
             raise ProtocolError("sample block exceeds the negotiated per-stream limit or caller limit")
@@ -476,11 +630,13 @@ class CollectorFramedProvider:
                 previous_sequence = self._last_sample_sequences.get(spec.stream_id)
                 previous_time = self._last_timestamps_ns.get(spec.stream_id)
                 if previous_sequence is not None and record.sequence <= previous_sequence:
+                    self._duplicate_samples += 1
                     gaps.append(
                         ProviderGap(spec.sensor, "duplicate or non-increasing sensor sequence")
                     )
                     continue
                 if previous_sequence is not None and record.sequence > previous_sequence + 1:
+                    self._missing_sample_count += record.sequence - previous_sequence - 1
                     gaps.append(
                         ProviderGap(
                             spec.sensor,
@@ -489,6 +645,7 @@ class CollectorFramedProvider:
                         )
                     )
                 if previous_time is not None and record.timestamp_ns <= previous_time:
+                    self._non_monotonic_timestamps += 1
                     gaps.append(
                         ProviderGap(spec.sensor, "non-monotonic or duplicate sensor timestamp")
                     )
@@ -549,11 +706,90 @@ class CollectorFramedProvider:
             angular_velocity_clock=next(
                 (s.clock_id for s in self._specs if s.sensor == "angular_velocity"), None
             ),
-            clock_metadata=clocks + (("wire_frame_sequence", str(frame.sequence)),),
+            clock_metadata=clocks + (
+                ("wire_frame_sequence", str(frame.sequence)),
+                ("wire_ack_allowed", "true"),
+            ),
             raw_samples=tuple(raw_samples),
         )
         self._batch_sequence += 1
         return batch
+
+    def _receive_command_result(self, frame) -> None:
+        if "remote_control_v1" not in self._collector_capabilities:
+            raise ProtocolError("Collector sent a command result without negotiating remote control")
+        if frame.sequence < 0:
+            raise ProtocolError("remote command result sequence is invalid")
+        response = decode_control(frame.payload)
+        if set(response) != {"command_id", "action", "status", "result"}:
+            raise ProtocolError("remote command result has unsupported or missing fields")
+        if (
+            not isinstance(response["command_id"], str)
+            or response["action"] not in ("start", "stop", "status", "device_info")
+            or response["status"] not in ("ok", "error")
+            or not isinstance(response["result"], dict)
+        ):
+            raise ProtocolError("remote command result is invalid")
+        with self._command_condition:
+            pending = self._pending_commands.get(frame.sequence)
+            if pending is None or pending["command_id"] != response["command_id"]:
+                raise ProtocolError("remote command result does not match a pending command")
+            pending["response"] = response
+            self._command_condition.notify_all()
+
+    def send_command(self, action: str, *, timeout_s: float = 5.0) -> dict[str, object]:
+        """Request one of the four non-configuration remote Collector actions."""
+        if action not in ("start", "stop", "status", "device_info"):
+            raise ValueError("remote action must be start, stop, status or device_info")
+        if not math.isfinite(timeout_s) or timeout_s <= 0:
+            raise ValueError("remote command timeout must be finite and positive")
+        if "remote_control_v1" not in self._collector_capabilities:
+            raise RuntimeError("Collector did not negotiate remote control")
+        if self._peer is None:
+            raise RuntimeError("Collector has no active peer")
+        sequence = self._command_sequence
+        self._command_sequence += 1
+        command_id = uuid.uuid4().hex
+        pending: dict[str, object] = {"command_id": command_id}
+        with self._command_condition:
+            self._pending_commands[sequence] = pending
+        try:
+            with self._send_lock:
+                send_frame(
+                    self._peer,
+                    FrameType.COMMAND,
+                    sequence,
+                    encode_control({"command_id": command_id, "action": action}),
+                )
+            deadline = time.monotonic() + timeout_s
+            with self._command_condition:
+                while "response" not in pending:
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        raise TimeoutError(f"Collector remote {action} command timed out")
+                    self._command_condition.wait(remaining)
+                response = pending["response"]
+            if response["status"] != "ok":
+                raise RuntimeError(f"Collector remote {action} command was rejected")
+            return response["result"]
+        finally:
+            with self._command_condition:
+                self._pending_commands.pop(sequence, None)
+
+    def acknowledge(self, batch: ProviderBatch) -> None:
+        """Confirm a decoded frame after the caller accepted it into its capture writer."""
+        if "batch_ack_v1" not in self._collector_capabilities:
+            return
+        frame_sequence = dict(batch.clock_metadata).get("wire_frame_sequence")
+        if frame_sequence is None:
+            return
+        if dict(batch.clock_metadata).get("wire_ack_allowed", "true") != "true":
+            return
+        if self._peer is None:
+            raise OSError("Collector disconnected before the batch could be acknowledged")
+        with self._send_lock:
+            send_frame(self._peer, FrameType.ACK, int(frame_sequence), encode_control({"status": "accepted"}))
+        self._last_acknowledged_frame_sequence = int(frame_sequence)
 
     def _unit(self, sensor: str) -> str:
         return next((spec.unit for spec in self._specs if spec.sensor == sensor), "")

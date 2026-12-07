@@ -6,6 +6,7 @@ import unittest
 
 from imu_wire.protocol import (
     HEADER,
+    FrameReader,
     FrameType,
     GapRecord,
     ProtocolError,
@@ -70,6 +71,30 @@ class WireProtocolTests(unittest.TestCase):
                 recv_frame(right)
         finally:
             right.close()
+
+    def test_incremental_frame_reader_preserves_partial_bytes_after_timeout(self) -> None:
+        left, right = socket.socketpair()
+        right.settimeout(0.02)
+        encoded = encode_frame(FrameType.HELLO, 0, encode_control({"id": "fixture"}))
+        reader = FrameReader()
+
+        def delayed_tail() -> None:
+            left.sendall(encoded[:7])
+            threading.Event().wait(0.06)
+            left.sendall(encoded[7:])
+
+        worker = threading.Thread(target=delayed_tail)
+        worker.start()
+        try:
+            with self.assertRaises(TimeoutError):
+                reader.read(right)
+            right.settimeout(1)
+            self.assertEqual(reader.read(right), decode_frame(encoded))
+        finally:
+            left.close()
+            right.close()
+            worker.join(timeout=2)
+        self.assertFalse(worker.is_alive())
 
     def test_frame_rejects_incompatible_version_crc_and_trailing_bytes(self) -> None:
         payload = b"{}"

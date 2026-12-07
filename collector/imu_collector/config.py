@@ -23,6 +23,13 @@ _ALLOWED_KEYS = {
     "server_port",
     "device_id",
     "source_kind",
+    "status_file",
+    "queue_max_batches",
+    "queue_max_bytes",
+    "reconnect_attempts",
+    "reconnect_initial_s",
+    "reconnect_max_s",
+    "socket_timeout_s",
 }
 
 
@@ -41,6 +48,13 @@ class CollectorConfig:
     server_port: int | None
     device_id: str | None
     source_kind: str
+    status_file: Path | None
+    queue_max_batches: int
+    queue_max_bytes: int
+    reconnect_attempts: int
+    reconnect_initial_s: float
+    reconnect_max_s: float
+    socket_timeout_s: float
 
 
 def _reject_constant(value: str) -> None:
@@ -148,6 +162,28 @@ def load_config(path: Path, *, require_output: bool = True) -> CollectorConfig:
     source_kind = raw.get("source_kind", "unspecified")
     if source_kind not in ("unspecified", "simulated"):
         raise ConfigurationError("source_kind must be unspecified or simulated")
+    status_value = raw.get("status_file")
+    if status_value is not None and (not isinstance(status_value, str) or not status_value.strip()):
+        raise ConfigurationError("status_file must be a non-empty path")
+    status_file = None
+    if status_value is not None:
+        status_file = Path(status_value)
+        if not status_file.is_absolute():
+            status_file = path.parent / status_file
+    queue_batches = raw.get("queue_max_batches", 128)
+    if isinstance(queue_batches, bool) or not isinstance(queue_batches, int) or not 1 <= queue_batches <= 4096:
+        raise ConfigurationError("queue_max_batches must be between 1 and 4096")
+    queue_bytes = raw.get("queue_max_bytes", 4 * 1024 * 1024)
+    if isinstance(queue_bytes, bool) or not isinstance(queue_bytes, int) or not 1024 <= queue_bytes <= 64 * 1024 * 1024:
+        raise ConfigurationError("queue_max_bytes must be between 1024 and 67108864")
+    reconnect_attempts = raw.get("reconnect_attempts", 0)
+    if isinstance(reconnect_attempts, bool) or not isinstance(reconnect_attempts, int) or not 0 <= reconnect_attempts <= 20:
+        raise ConfigurationError("reconnect_attempts must be 0 (unlimited) or between 1 and 20")
+    reconnect_initial_s = _finite_positive(raw.get("reconnect_initial_s", 0.25), "reconnect_initial_s", 60.0)
+    reconnect_max_s = _finite_positive(raw.get("reconnect_max_s", 5.0), "reconnect_max_s", 300.0)
+    if reconnect_max_s < reconnect_initial_s:
+        raise ConfigurationError("reconnect_max_s must be >= reconnect_initial_s")
+    socket_timeout_s = _finite_positive(raw.get("socket_timeout_s", 3.0), "socket_timeout_s", 60.0)
     return CollectorConfig(
         sysfs_root=sysfs_root,
         output=output,
@@ -162,4 +198,11 @@ def load_config(path: Path, *, require_output: bool = True) -> CollectorConfig:
         server_port=server_port,
         device_id=device_id,
         source_kind=source_kind,
+        status_file=status_file,
+        queue_max_batches=queue_batches,
+        queue_max_bytes=queue_bytes,
+        reconnect_attempts=reconnect_attempts,
+        reconnect_initial_s=reconnect_initial_s,
+        reconnect_max_s=reconnect_max_s,
+        socket_timeout_s=socket_timeout_s,
     )

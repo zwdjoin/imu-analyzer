@@ -3,8 +3,11 @@
 import argparse
 import json
 import logging
+import os
 import sys
+import tempfile
 import time
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -63,6 +66,9 @@ def _parser() -> argparse.ArgumentParser:
     )
     stream.add_argument("--config", required=True, help="JSON device/network configuration")
     stream.set_defaults(action="stream")
+    status = sub.add_parser("status", help="read the latest bounded stream status snapshot")
+    status.add_argument("--file", default="imu-collector-status.json", help="status JSON file")
+    status.set_defaults(action="status")
     diagnostics = sub.add_parser("diagnostics", help="summarize a capture sidecar")
     diagnostics.add_argument("recording", help="recording sidecar path or data file path")
     diagnostics.set_defaults(action="diagnostics")
@@ -147,6 +153,7 @@ def _stream(config_path: Path) -> dict[str, Any]:
     from imu_wire.protocol import StreamSpec
 
     from .iio_buffer import IioBatch, IioGap, IioSample
+    from .reliable_stream import CollectorRuntimeControl, ReliableCollectorSender
     from .tcp_client import CollectorTcpClient
 
     streams: list[StreamSpec] = []
@@ -188,6 +195,16 @@ def _stream(config_path: Path) -> dict[str, Any]:
         for sensor, device in provider.selected.items()
         if device is not None
     }
+    collector_instance_id = uuid.uuid4().hex
+    runtime_control = CollectorRuntimeControl(
+        {
+            "device_id": config.device_id,
+            "collector_instance_id": collector_instance_id,
+            "provider": "sysfs_polling",
+            "source_kind": config.source_kind,
+            "devices": device_snapshot,
+        }
+    )
     requested = [{"name": "sysfs_poll_interval_s", "value": config.poll_interval_s, "unit": "s"}]
     effective = [
         {
@@ -203,22 +220,38 @@ def _stream(config_path: Path) -> dict[str, Any]:
         for sensor, device in provider.selected.items()
         if device is not None
     ]
-    streams_client = CollectorTcpClient(
-        config.server_host,
-        config.server_port,
-        device_id=config.device_id,
-        streams=tuple(streams),
-        source_kind=config.source_kind,
-        source_declaration="read-only sysfs polling; XYZ axes are read sequentially",
-        requested_configuration=requested,
-        effective_configuration=effective,
-        device_metadata={
-            "provider": "sysfs_polling",
-            "timestamp_semantics": "host monotonic midpoint of sequential axis reads; not sensor time",
-            "inter_sensor_synchronization": False,
-            "poll_interval_s": config.poll_interval_s,
-            "devices": device_snapshot,
-        },
+    def make_client() -> CollectorTcpClient:
+        return CollectorTcpClient(
+            config.server_host,
+            config.server_port,
+            device_id=config.device_id,
+            streams=tuple(streams),
+            source_kind=config.source_kind,
+            source_declaration="read-only sysfs polling; XYZ axes are read sequentially",
+            requested_configuration=requested,
+            effective_configuration=effective,
+            device_metadata={
+                "provider": "sysfs_polling",
+                "collector_instance_id": collector_instance_id,
+                "timestamp_semantics": "host monotonic midpoint of sequential axis reads; not sensor time",
+                "inter_sensor_synchronization": False,
+                "poll_interval_s": config.poll_interval_s,
+                "devices": device_snapshot,
+            },
+            connect_timeout_s=config.socket_timeout_s,
+            socket_timeout_s=config.socket_timeout_s,
+            command_handler=runtime_control.handle,
+        )
+
+    encoder = make_client()
+    sender = ReliableCollectorSender(
+        make_client,
+        encoder,
+        max_batches=config.queue_max_batches,
+        max_bytes=config.queue_max_bytes,
+        max_reconnect_attempts=config.reconnect_attempts,
+        reconnect_initial_s=config.reconnect_initial_s,
+        reconnect_max_s=config.reconnect_max_s,
     )
     attempts = 0
     sample_counts = {sensor: 0 for sensor in provider.active_sensors()}
@@ -231,11 +264,21 @@ def _stream(config_path: Path) -> dict[str, Any]:
         config.server_port,
         config.source_kind,
     )
+    status_path = config.status_file or (config_path.resolve().parent / "imu-collector-status.json")
+    sender.start()
     try:
-        streams_client.connect()
         while time.monotonic() < end_at and any(
             provider.can_read_more(sensor) for sensor in provider.active_sensors()
         ):
+            if sender.snapshot()["state"] == "failed":
+                break
+            if not runtime_control.active:
+                status_snapshot = sender.snapshot()
+                status_snapshot["capture_state"] = "stopped"
+                _write_status(status_path, status_snapshot)
+                next_poll = time.monotonic()
+                time.sleep(min(config.poll_interval_s, 0.25))
+                continue
             samples: list[IioSample] = []
             gaps: list[IioGap] = []
             for sensor in provider.active_sensors():
@@ -260,10 +303,11 @@ def _stream(config_path: Path) -> dict[str, Any]:
                         IioGap(sensor, gap.sequence, gap.host_observed_monotonic_ns, gap.reason)
                     )
                     gap_counts[sensor] += 1
-            streams_client.send_batch(
-                IioBatch(attempts, 1, tuple(samples), tuple(gaps))
-            )
+            sender.submit(IioBatch(attempts, 1, tuple(samples), tuple(gaps)))
             attempts += 1
+            status_snapshot = sender.snapshot()
+            status_snapshot["capture_state"] = "running"
+            _write_status(status_path, status_snapshot)
             next_poll += config.poll_interval_s
             remaining = next_poll - time.monotonic()
             if remaining > 0 and time.monotonic() < end_at:
@@ -273,7 +317,11 @@ def _stream(config_path: Path) -> dict[str, Any]:
     except (OSError, ValueError) as exc:
         raise CollectorError(f"Collector TCP stream failed: {exc}") from exc
     finally:
-        streams_client.close()
+        status = sender.finish(timeout_s=max(15.0, config.socket_timeout_s * 4))
+        status["capture_state"] = "stopped"
+        _write_status(status_path, status)
+    if status["state"] == "failed":
+        raise CollectorError(f"Collector TCP stream stopped: {status.get('last_error') or 'retry limit reached'}")
     _LOG.info("stream completed: batches=%d samples=%s gaps=%s", attempts, sample_counts, gap_counts)
     return {
         "result": "ok",
@@ -285,7 +333,44 @@ def _stream(config_path: Path) -> dict[str, Any]:
         "samples": sample_counts,
         "gaps": gap_counts,
         "diagnostics": provider.diagnostics(),
+        "status_file": str(status_path),
+        "network_status": status,
     }
+
+
+def _write_status(path: Path, status: dict[str, object]) -> None:
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary_path = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w", encoding="utf-8", dir=path.parent,
+            prefix=f".{path.name}.", suffix=".tmp", delete=False,
+        ) as handle:
+            temporary_path = Path(handle.name)
+            json.dump(status, handle, ensure_ascii=False, sort_keys=True, allow_nan=False)
+            handle.write("\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary_path, path)
+    except (OSError, TypeError, ValueError) as exc:
+        if temporary_path is not None:
+            try:
+                temporary_path.unlink(missing_ok=True)
+            except OSError:
+                pass
+        raise CollectorError(f"cannot write Collector status {path}: {exc}") from exc
+
+
+def _status(path: Path) -> dict[str, Any]:
+    try:
+        document = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise CollectorError(f"cannot read Collector status {path}: {exc}") from exc
+    if not isinstance(document, dict):
+        raise CollectorError("Collector status file must contain a JSON object")
+    document["status_file"] = str(path)
+    return document
 
 
 def _diagnostics(path: Path) -> dict[str, Any]:
@@ -343,6 +428,9 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.action == "stream":
             _json_print(_stream(Path(args.config)))
+            return 0
+        if args.action == "status":
+            _json_print(_status(Path(args.file)))
             return 0
         if args.action == "diagnostics":
             _json_print(_diagnostics(Path(args.recording)))
