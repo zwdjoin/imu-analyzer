@@ -13,6 +13,16 @@
 
 <!-- maef:current -->
 
+### Collector 记录文件 OverlayFS 修复（2026-12-07）
+
+- 用户在真实 TBOX 报告：`mkstemp`、`fsync`、`os.replace` 成功，`os.link` 返回 `PermissionError(13, EACCES)`。这解释了当前 `write_recording()` 发布失败；该报告是修复前的真实目标环境证据。
+- 分支 `fix/collector-overlayfs-recordings-20261207` 基于当时 main `1ae6e9c7fd0b98b152403c78e735153a0dda2c86`。实现提交 `f5ce773b0f139c79f72585f9de3ebbd9568af402` 在 `recording.py` 用 Linux `renameat2(RENAME_NOREPLACE)` 原子 no-replace 发布数据和 sidecar；保留 SHA-256、文件与目录 fsync、失败清理和“数据先、sidecar 最后”的完成标记。并发目标冲突安全失败；进程在两次发布之间被强制终止时，孤立数据没有 sidecar，后续采集拒绝覆盖。
+- 同一实现提交的验证：Python 3.10.15 Collector 标准库专项 66 tests passed；Python 3.11.18 和 3.12.14 全量各 274 passed/29 subtests；全树 Ruff lint 和生产文件 Ruff format 检查通过。测试矩阵、SHA-256 原始日志及局限见 `quality/evidence/m4-embedded-collector-overlayfs-validation.md`。Python 3.10 下 Analyzer 全量套件不适用，因为项目要求 Python >=3.11。
+- MAEF 0.2.3 `progress record` 已正式追加至 revision 86；`progress check` exit 0/VALID，C4 Collector 任务继续保持 IN_PROGRESS（等待最终 PR/CI/独立评审及 TBOX 实测）。revision 84 时 `progress recover --summary` 仍为 NEEDS_REVALIDATION/exit 1 的历史恢复状态保留，未删除旧记录或绕过状态机；真实 TBOX 修复后复测仍待操作员。
+- 已从干净源码提交 `12bdab2472b140557e86b00cac825c01c4e7f59c` 构建独立包 `/tmp/imu-collector-overlayfs.pyz`（42,432 bytes，SHA-256 `9942787a7bb98e1ac855c85edf82e09a8f69f1c04293ecbecbe0dc0928137545`）。Python 3.10.15 `-S` 下 `version`、全局 `--help`、`capture --help` 通过；仅验证开发主机 Python 运行，不代表 TBOX 运行或真实设备采集。
+- `REQ-IMU-045` 继续保持 `APPROVED`。本地模拟文件系统/中断测试不代表真实 TBOX 实测；合并后需操作员以新版 zipapp 在 OverlayFS 使用新的 JSON/CSV 文件名执行采集、核对 sidecar SHA-256 和冲突拒绝结果。仍不访问或修改 IIO/HAL/设备配置，不改变 TCP/旧协议，不启动 M5/M6。
+- PR #45 已打开并推送。Reviewer 首轮审查 head `dd1906c12e4e1ddeb8252aee9521f3c1913eef5b` 未发现代码阻断项；该 head 的 Python 3.11/3.12 CI run `47797334398` 通过。Reviewer 指出本交接与 revision 86 next_action 仍误写为等待建 PR；本次记录修正会形成新 head，因此以上 CI/Review 只属于历史 SHA，必须按 PR 实时 head 重新核对并复评，再按门禁合并。后续硬件步骤仍是操作员在 TBOX 用新版包实测 OverlayFS；PR/CI/Reviewer/merge 的当前值以 GitHub 为准。
+
 ### Collector JSON language policy (2026-12-07)
 
 - User requested that configuration files contain no Chinese text while retaining Chinese labels in the UI. This software-only change is being developed on `fix/config-english-only-20261207`, based on main `b628db906f0a06448e2f2e36e57c674724ca89e7`.

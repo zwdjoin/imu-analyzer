@@ -73,6 +73,8 @@ python3.10 ./imu-collector.pyz diagnostics asm330-static-noise.json
 
 如果配置已被编辑至其他目录，按实际位置传入文件路径并调整 `output`。成功时会在终端打印样本数、gap、读取错误原因、逐传感器 host observation 频率/时间范围/最大读取耗时和文件名；Sidecar 包含设备/配置快照、来源 `unspecified`、实验标签、数据 SHA-256 及诊断。输出文件不会覆盖已有文件；出现“already exists”时请换新输出名。
 
+数据文件先写入同目录临时文件并 `fsync`，再以 Linux `renameat2(RENAME_NOREPLACE)` 原子发布；sidecar 以相同的禁止覆盖方式最后发布，并在两步之间同步目录。此路径不依赖硬链接，也不以 `os.replace()` 覆盖目标，适用于支持 `RENAME_NOREPLACE` 的 OverlayFS。若已有数据文件或 sidecar，采集将拒绝覆盖。若进程在数据发布后、sidecar 发布前被强制终止，只有数据文件而没有 sidecar 表示记录不完整；保留该文件供人工诊断，并改用新的输出文件名。强制终止可能留下隐藏 `.partial` 临时文件，程序不会擅自删除可能属于并发采集的临时文件。当前修复已通过开发主机的模拟冲突/中断测试；仍需操作员在 TBOX OverlayFS 上执行一次新文件采集，确认真实文件系统运行结果。
+
 ## 5. 运动测试
 
 每类实验单独复制 `docs/imu-collector.tbox-motion.example.json`，设定唯一 `experiment_label`、实际安装方向及新输出文件名。每次最多 30 秒、每个传感器最多 3600 次轮询样本。固定台架，分别采：静止、缓慢旋转、轻微单次敲击、连续轻微敲击、周期性振动、较明显敲击。不要在车上操作，不进行实车碰撞测试。每组单独运行：

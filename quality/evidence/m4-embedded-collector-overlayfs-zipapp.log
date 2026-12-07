@@ -1,0 +1,34 @@
+$ python3.10 -S /tmp/imu-collector-overlayfs.pyz version
+imu-collector 0.1.0 build_commit=12bdab2472b140557e86b00cac825c01c4e7f59c runtime_python=3.10.15 (Python >=3.10, standard library only)
+$ python3.10 -S /tmp/imu-collector-overlayfs.pyz --help
+usage: imu-collector [-h]
+                     {version,discover,inspect,capture,stream,status,diagnostics}
+                     ...
+
+Read-only standalone IIO sysfs collector (C1)
+
+positional arguments:
+  {version,discover,inspect,capture,stream,status,diagnostics}
+    version             show collector version and Python compatibility
+    discover            enumerate IIO devices and read-only capabilities
+    inspect             inspect one discovered device by current selector or
+                        name
+    capture             perform bounded read-only sysfs polling and save a
+                        local recording
+    stream              send bounded read-only sysfs polling batches to an
+                        Analyzer Collector v1 listener
+    status              read the latest bounded stream status snapshot
+    diagnostics         summarize a capture sidecar
+
+options:
+  -h, --help            show this help message and exit
+$ python3.10 -S /tmp/imu-collector-overlayfs.pyz capture --help
+usage: imu-collector capture [-h] --config CONFIG
+                             [--source-kind {unspecified,simulated}]
+
+options:
+  -h, --help            show this help message and exit
+  --config CONFIG       JSON configuration with explicit primary device paths
+  --source-kind {unspecified,simulated}
+                        declare a simulated fixture only when the selected
+                        sysfs tree is synthetic

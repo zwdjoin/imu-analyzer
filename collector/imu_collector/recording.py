@@ -1,9 +1,12 @@
 """Bounded JSON/CSV recording with integrity metadata."""
 
 import csv
+import ctypes
+import errno
 import hashlib
 import json
 import os
+import sys
 import tempfile
 from collections.abc import Iterable
 from datetime import datetime, timezone
@@ -134,17 +137,17 @@ def write_recording(
             stream.write("\n")
         _fsync_file(temporary_sidecar)
 
-        # The sidecar is the completion marker and is published only after the data.
-        # link() creates each final name atomically and fails if it already exists.
+        # Publish each fully written file atomically without replacing an existing
+        # destination. The sidecar is the completion marker and must remain last.
         data_identity = _file_identity(temporary_data)
-        os.link(temporary_data, output)
+        _rename_no_replace(temporary_data, output)
         published.append((output, data_identity))
-        temporary_data.unlink()
         temporary_paths.remove(temporary_data)
+        _fsync_directory(output.parent)
+
         sidecar_identity = _file_identity(temporary_sidecar)
-        os.link(temporary_sidecar, sidecar)
+        _rename_no_replace(temporary_sidecar, sidecar)
         published.append((sidecar, sidecar_identity))
-        temporary_sidecar.unlink()
         temporary_paths.remove(temporary_sidecar)
         _fsync_directory(output.parent)
         return {"data": str(output), "sidecar": str(sidecar), "sha256": digest}
@@ -183,6 +186,64 @@ def _sha256(path: Path) -> str:
 def _file_identity(path: Path) -> tuple[int, int]:
     info = path.stat(follow_symlinks=False)
     return info.st_dev, info.st_ino
+
+
+def _rename_no_replace(source: Path, destination: Path) -> None:
+    """Atomically move a file into place, failing if the name already exists.
+
+    Linux renameat2(RENAME_NOREPLACE) works on OverlayFS and avoids both hard
+    links and the check-then-replace race in os.replace(). Other supported
+    platforms use their equivalent exclusive rename primitive. Unknown
+    platforms fail closed rather than risk replacing a prior capture.
+    """
+    if sys.platform.startswith("linux"):
+        libc = ctypes.CDLL(None, use_errno=True)
+        renameat2 = getattr(libc, "renameat2", None)
+        if renameat2 is None:
+            raise OSError(errno.ENOTSUP, "renameat2(RENAME_NOREPLACE) is unavailable")
+        renameat2.argtypes = (
+            ctypes.c_int,
+            ctypes.c_char_p,
+            ctypes.c_int,
+            ctypes.c_char_p,
+            ctypes.c_uint,
+        )
+        renameat2.restype = ctypes.c_int
+        result = renameat2(
+            -100,
+            os.fsencode(source),
+            -100,
+            os.fsencode(destination),
+            1,  # AT_FDCWD, RENAME_NOREPLACE
+        )
+        if result == 0:
+            return
+        error_number = ctypes.get_errno()
+        if error_number == errno.EEXIST:
+            raise FileExistsError(error_number, os.strerror(error_number), str(destination))
+        raise OSError(error_number, os.strerror(error_number), str(destination))
+
+    if sys.platform == "darwin":
+        libc = ctypes.CDLL(None, use_errno=True)
+        renamex_np = getattr(libc, "renamex_np", None)
+        if renamex_np is None:
+            raise OSError(errno.ENOTSUP, "renamex_np(RENAME_EXCL) is unavailable")
+        renamex_np.argtypes = (ctypes.c_char_p, ctypes.c_char_p, ctypes.c_uint)
+        renamex_np.restype = ctypes.c_int
+        result = renamex_np(os.fsencode(source), os.fsencode(destination), 0x00000004)
+        if result == 0:
+            return
+        error_number = ctypes.get_errno()
+        if error_number == errno.EEXIST:
+            raise FileExistsError(error_number, os.strerror(error_number), str(destination))
+        raise OSError(error_number, os.strerror(error_number), str(destination))
+
+    if os.name == "nt":
+        # Windows os.rename fails if the destination already exists.
+        os.rename(source, destination)
+        return
+
+    raise OSError(errno.ENOTSUP, f"exclusive atomic rename is unsupported on {sys.platform}")
 
 
 def _fsync_directory(path: Path) -> None:
