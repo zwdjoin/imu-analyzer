@@ -13,6 +13,15 @@
 
 <!-- maef:current -->
 
+### M4 Embedded IMU Collector（2026-12-07）
+
+- 新需求 `REQ-IMU-045` 已登记为 `APPROVED`，本用户任务明确授权 C1–C4 的软件/模拟研发。REQ-044 当前存在于开放 PR #37，故本项取 045 避免并行分支重号。主线起点 `12d473bea9c6ac7598e4fae0e3ec3e4900304522`；独立分支 `feat/m4-embedded-collector`，目前只有需求、设计和目标探测脚本，尚无 Collector 可执行程序或网络帧实现。
+- 复用判断：现有 `SysfsPollingProvider` 只接受显式路径，不做发现且依赖 NumPy；`IioBufferProvider`/`IioDeviceProvider` 可复用 scan/batch 语义，但需要调用方给 layout 和预启用 buffer，也依赖 NumPy；`TcpJsonProvider` 是 JSON-lines 客户端而非版本化二进制帧服务。Ubuntu 端应新增薄协议适配器进入既有 `ProviderBatch`/recording/analysis 管线，保留现有 `capture-tcp` 兼容；具体边界见 `docs/EMBEDDED_IMU_COLLECTOR.md`。
+- 目标环境是此刻的硬门槛：`/home/nio/IMU_ENVIRONMENT_REPORT.md` 不在挂载环境。已知开发主机为 Debian 13 x86_64、Python 3.12.14、GCC/G++ 14.2.0、glibc 2.41，没有 AArch64 交叉编译器；不得据此宣布目标可运行或选择最终嵌入式语言。只读探测脚本 `scripts/probe_collector_target.sh` 可在目标用户空间运行；输出只包含 OS/架构、Python、编译器和 libc/linker 元数据，不读 IIO 节点。命令与主机结果见 `quality/evidence/m4-embedded-collector-host-probe.txt`。
+- `REQ-IMU-045` 的 requirement check 在当前分支为 VALID/exit 0；主线 MAEF progress revision 63 检查 VALID/exit 0。官方 recover 保留 `NEEDS_REVALIDATION`/exit 1 和历史 stale 证据；MAEF Issue #74 实时仍 OPEN。未修改 MAEF 源码、未清除历史。证据见 `quality/evidence/m4-embedded-collector-*`。
+- PR #37 与本分支独立：上次实时核对为 OPEN，head `109a4e14a80c1ff6afcf70ddefd6d67786f6809e`，CI run `47621514840` 的 3.11/3.12 均 SUCCESS；不得把 PR #37 未合入内容当成当前 main 能力。合并状态与本分支保护规则需按 GitHub 实时状态复核。
+- 当前 C1 工作仅完成需求/架构对账和 target probe；设备发现/inspect/sysfs runtime 等 C1 产品实现、C2 buffer、C3 TCP/Ubuntu server、C4 诊断恢复均待开发。真实硬件、HAL 和实车均未访问；M5/M6 未启动。下一步先取得目标用户空间的 `scripts/probe_collector_target.sh` 输出，再选择可部署语言并完成 C1 的自动化模拟实现。
+
 ### M4-HW01 ASM330LHH 真实硬件批次（2026-12-06）
 
 - 最新 `origin/main` 为 `669fcc2f9a4f1117caacb6ee9e4478a1512a6479`（PR #35）。当前分支 `feat/m4-hw01-sysfs-polling` 在该 main 上增加通用只读 sysfs polling provider 与 `capture-sysfs`；实现/PR 集成仍待后续门禁，不据此变更 REQ-025/028 验收状态。

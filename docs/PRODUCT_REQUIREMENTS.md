@@ -664,3 +664,18 @@
 - 测试证据：无自动敏感数据扫描/数据来源认证证据。
 - 验收证据：规则已确认，但不宣称存在自动审计或全仓隐私验证。
 - 状态依据：发布边界获批准；实际内容仍须逐次检查。
+
+
+## REQ-IMU-045 独立嵌入式 IMU Collector 与 Ubuntu 实时接收
+
+- 需求状态：APPROVED
+- 来源：用户 2026-12-07 提交的“IMU Analyzer — Embedded IMU Collector 开发任务”。编号 044 已由仍开放的 PR #37 使用；为避免并行 PR 重号，本项使用 045。
+- 目标与范围：在嵌入式 Linux 上提供无 GUI、轻依赖的独立 `imu-collector`，完成 IIO 设备发现/只读诊断、受保护的 sysfs 与 IIO buffer 采集、独立传感器时钟/序号/gap 维护、有限缓存及版本化网络发送；Ubuntu IMU Analyzer 复用既有记录、分析、实时显示及 GUI 流程接收。交付 C1 设备发现/sysfs、C2 IIO buffer、C3 TCP client 与 Ubuntu 接收、C4 诊断/缓存/恢复集成四批。
+- 验收标准：设备按能力/通道和名称发现，不依赖固定 IIO 编号；读取 scale/offset/ODR/scan layout/权限诊断且绝不把请求值冒充有效值。scan layout 正确处理索引、字节序、存储位宽、对齐、timestamp 和坏帧。ACC/GYRO/TEMP 使用独立时间轴与序号，显示对齐状态、gap、重复/非法帧统计；不插值、不伪同步、不用 Ubuntu 接收时间替代设备时间。Buffer 启动前检查启用状态/占用风险，无法证明安全时失败关闭；不得抢占 Sensor HAL、关闭 mirror、停止服务或改驱动。TCP 有版本化握手/协商、JSON 控制消息、带长度/版本/序号/校验的二进制数据帧、有限缓存、断连恢复及清晰状态日志。CLI 提供 discover/inspect/capture/stream/status/version/help，配置使用 JSON 且日志不泄漏凭据。ARM64 安装/构建/卸载步骤和本机模拟 IIO/TCP 自动测试覆盖所列失效模式；模拟源固定标记 `simulated`。Ubuntu 端继续复用 Analyzer 现有 ProviderBatch、RecordingAssembler、CSV/sidecar、Stream/GUI/分析核心，并保持 JSON-lines `capture-tcp` 兼容。最终嵌入式实现语言和 ABI 适配必须根据目标 Python/C/C++/libc 实测确定；真实设备及真实信号结果另列验收，不可由模拟替代。
+- 批准依据：用户 2026-12-07 明确要求交付 Collector、Ubuntu 接收端、模拟测试及部署文档，并划定 M4 软件范围。
+- 实施授权：允许在 IMU Analyzer 仓库内自主细化设计、实现 C1–C4 软件、建立模拟 IIO/TCP fixtures、运行自动化测试、评审修复并按普通 PR 门禁集成。不得要求 Codex 访问 TBOX；本项不授权本会话连接/采集真实设备、争抢或更改真实 buffer/ODR/量程、停止 Sensor HAL、修改驱动或进行实车测试。不得启动 M5/M6，不修改 MAEF 源码。
+- 实现证据：尚无；设计及现有 Provider 复用/边界分析见 `docs/EMBEDDED_IMU_COLLECTOR.md`。
+- 集成证据：尚无；将在本项功能 PR 记录精确 head、CI 和评审。
+- 测试证据：尚无 Collector 测试；目标工具链探测脚本 `scripts/probe_collector_target.sh` 只报告运行时/编译器/libc 信息，不访问 IIO 节点。此环境仅测得 x86_64 主机工具链，不能代表目标 ARM64。
+- 验收证据：无；模拟测试和软件集成不构成真实 ASM330LHH/TBOX 验收。
+- 状态依据：需求基线已批准且获得 M4 软件实施授权，具体实现、集成和验收仍待完成；REQ-IMU-028 的真实配置/采样率/设备频响标准不降低，M5/M6 未启动。
