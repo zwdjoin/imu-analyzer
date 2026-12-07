@@ -5,7 +5,7 @@ import io
 import json
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 from scripts.summarize_analyzer_capture import main
@@ -77,6 +77,29 @@ class AnalyzerCaptureSummaryTests(unittest.TestCase):
             self.assertEqual(summary["counts"]["temperature_samples"], 1)
             self.assertEqual(summary["receiver_diagnostics"]["missing_samples"], 0)
             self.assertEqual(summary["recording"]["sha256"], hashlib.sha256(recording.read_bytes()).hexdigest())
+
+    def test_non_object_sidecar_root_returns_concise_error(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            recording = Path(temporary) / "fixture.csv"
+            recording.write_text("sample\n", encoding="utf-8")
+            recording.with_suffix(".csv.json").write_text("[]", encoding="utf-8")
+            error = io.StringIO()
+            with redirect_stderr(error):
+                self.assertEqual(main([str(recording)]), 2)
+            self.assertIn("sidecar root must be a JSON object", error.getvalue())
+
+    def test_non_object_capture_record_returns_concise_error(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            recording = Path(temporary) / "fixture.csv"
+            recording.write_text("sample\n", encoding="utf-8")
+            recording.with_suffix(".csv.json").write_text(
+                json.dumps({"metadata": {}, "capture_log": {}}), encoding="utf-8"
+            )
+            recording.with_suffix(".csv.capture.jsonl").write_text("null\n", encoding="utf-8")
+            error = io.StringIO()
+            with redirect_stderr(error):
+                self.assertEqual(main([str(recording)]), 2)
+            self.assertIn("capture log record at line 1 must be a JSON object", error.getvalue())
 
 
 if __name__ == "__main__":

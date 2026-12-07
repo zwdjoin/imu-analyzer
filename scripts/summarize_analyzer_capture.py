@@ -34,6 +34,8 @@ def summarize(recording: Path) -> dict[str, Any]:
     sidecar = recording.with_suffix(recording.suffix + ".json")
     capture_log = recording.with_suffix(recording.suffix + ".capture.jsonl")
     document = json.loads(sidecar.read_text(encoding="utf-8"))
+    if not isinstance(document, dict):
+        raise TypeError("recording sidecar root must be a JSON object")
     metadata = document.get("metadata")
     if not isinstance(metadata, dict):
         raise TypeError("recording sidecar has no metadata object")
@@ -50,6 +52,8 @@ def summarize(recording: Path) -> dict[str, Any]:
                 batch = json.loads(line)
             except json.JSONDecodeError as exc:
                 raise ValueError(f"invalid capture log JSON at line {line_number}") from exc
+            if not isinstance(batch, dict):
+                raise TypeError(f"capture log record at line {line_number} must be a JSON object")
             batch_count += 1
             temperatures = batch.get("temperature_samples", [])
             temperature_count += len(temperatures) if isinstance(temperatures, list) else 0
@@ -82,6 +86,8 @@ def summarize(recording: Path) -> dict[str, Any]:
 
     data_size = recording.stat().st_size
     log_info = document.get("capture_log", {})
+    if not isinstance(log_info, dict):
+        log_info = {}
     return {
         "recording": {
             "path": str(recording),

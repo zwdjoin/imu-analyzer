@@ -42,4 +42,9 @@
 - `/tmp/imu-collector.pyz` SHA-256：`2af40c14c02aa34d308a0a5db366b43d4268b0fcd55646b6d2b5608d3007dffe`。
 - Python 3.10.15 `-S` 运行 version/help 成功；TBOX 检查脚本在临时模拟 IIO 根目录成功。模拟树是 x86_64/glibc 2.41，发现 `virtual-primary-accel`；不构成 ARM64、TBOX 或 ASM330LHH 实测。
 - 完整可复制 stdout 见 `m4-hw-deployment-zipapp-version.log`、`m4-hw-deployment-zipapp-readonly-simulated.log`。该本地包不是 GitHub Release，用户可经云工作区下载或按提交 SHA 本地重建。
+
+## 独立评审修正
+
+- PR #42 首轮独立审查绑定 head `78b44c92c76693fd9bf5d4952de6a3522b55895f`，未发现硬件访问越界；指出构建脚本可能在 dirty 工作树标注 clean SHA（中等级）及 capture summary 对 JSON primitive 可能 traceback（低等级）。两项均已修复：build helper 检查完整 Git 状态并追加 `-dirty`；summary 检查 sidecar root、逐行 JSON 记录及 capture-log metadata 类型，并输出受控 CLI 错误。
+- 修正后 Python 3.11 全量 **263 passed、11 subtests**；Python 3.10 专项 **44 passed**，Ruff 通过。此记录对应 PR 更新后的 head 与复评结果，待新 head 确认后补 SHA。
 - MAEF 0.2.3 `progress record` 将部署准备和 6 项证据写入 revision 82；`progress check` 为 `VALID`, exit 0。检查的 `execution` 仍是 `INCOMPLETE`，因为真实 TBOX 操作尚待用户且历史 M4 task remains open；这不是验收。当前 progress snapshot 和机器输出见 `/.maef/progress.json` 与 `m4-hw-deployment-maef-progress-check.json`。
