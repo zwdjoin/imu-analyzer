@@ -2,6 +2,7 @@
 
 import json
 import math
+import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -35,6 +36,48 @@ _ALLOWED_KEYS = {
 
 _CAPTURE_CONTEXT_KEYS = {"experiment_label", "installation_orientation"}
 
+# Use explicit block ranges for scripts that were added after some supported Python
+# runtimes' Unicode database version. Name markers below cover assigned characters
+# outside these ranges and make detection resilient to newer Unicode releases.
+_CJK_SCRIPT_RANGES = (
+    (0x2E80, 0x2FFF),  # CJK radicals, strokes and description characters
+    (0x3000, 0x303F),  # CJK symbols and punctuation
+    (0x3040, 0x309F),  # Hiragana
+    (0x30A0, 0x30FF),  # Katakana
+    (0x3100, 0x312F),  # Bopomofo
+    (0x31A0, 0x31BF),  # Bopomofo Extended
+    (0x31C0, 0x31EF),  # CJK strokes
+    (0x31F0, 0x31FF),  # Katakana Phonetic Extensions
+    (0x3200, 0x33FF),  # Enclosed CJK and CJK compatibility characters
+    (0x3400, 0x4DBF),  # CJK Unified Ideographs Extension A
+    (0x4E00, 0x9FFF),  # CJK Unified Ideographs
+    (0xA000, 0xA4CF),  # Yi syllables and radicals
+    (0xA960, 0xA97F),  # Hangul Jamo Extended-A
+    (0xAC00, 0xD7AF),  # Hangul Syllables
+    (0xD7B0, 0xD7FF),  # Hangul Jamo Extended-B
+    (0xF900, 0xFAFF),  # CJK Compatibility Ideographs
+    (0xFF65, 0xFF9F),  # Halfwidth Katakana
+    (0x17000, 0x18CFF),  # Tangut, Tangut components and Khitan Small Script
+    (0x1AFF0, 0x1AFFF),  # Kana Extended-B
+    (0x1B000, 0x1B12F),  # Kana supplements
+    (0x1B170, 0x1B2FF),  # Nushu
+    (0x20000, 0x323AF),  # CJK Unified Ideographs Extensions B through H
+    (0x2F800, 0x2FA1F),  # CJK Compatibility Ideographs Supplement
+)
+_CJK_UNICODE_NAME_MARKERS = (
+    "CJK",
+    "IDEOGRAPHIC",
+    "HIRAGANA",
+    "KATAKANA",
+    "HANGUL",
+    "BOPOMOFO",
+    "YI SYLLABLE",
+    "YI RADICAL",
+    "TANGUT",
+    "KHITAN SMALL SCRIPT",
+    "NUSHU",
+)
+
 
 @dataclass(frozen=True)
 class CollectorConfig:
@@ -65,6 +108,37 @@ def _reject_constant(value: str) -> None:
     raise ValueError(f"non-finite JSON number {value!r} is not allowed")
 
 
+def _contains_cjk_text(value: str) -> bool:
+    for character in value:
+        codepoint = ord(character)
+        if any(start <= codepoint <= end for start, end in _CJK_SCRIPT_RANGES):
+            return True
+        name = unicodedata.name(character, "").upper()
+        if (
+            any(marker in name for marker in _CJK_UNICODE_NAME_MARKERS)
+            or ("FULLWIDTH" in name and unicodedata.category(character).startswith("P"))
+        ):
+            return True
+    return False
+
+
+def _validate_config_text(value: Any, path: str = "$") -> None:
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if _contains_cjk_text(key):
+                raise ConfigurationError(
+                    f"{path} contains a CJK key; use English configuration keys"
+                )
+            _validate_config_text(item, f"{path}.{key}")
+    elif isinstance(value, list):
+        for index, item in enumerate(value):
+            _validate_config_text(item, f"{path}[{index}]")
+    elif isinstance(value, str) and _contains_cjk_text(value):
+        raise ConfigurationError(
+            f"{path} contains CJK text; use English text in JSON configuration files"
+        )
+
+
 def _finite_positive(value: Any, name: str, maximum: float) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ConfigurationError(f"{name} must be a number")
@@ -82,6 +156,7 @@ def load_config(path: Path, *, require_output: bool = True) -> CollectorConfig:
         raise ConfigurationError(f"cannot read JSON config {path}: {exc}") from exc
     if not isinstance(raw, dict):
         raise ConfigurationError("config root must be a JSON object")
+    _validate_config_text(raw)
     unknown = sorted(set(raw) - _ALLOWED_KEYS)
     if unknown:
         raise ConfigurationError("unsupported config keys: {}".format(", ".join(unknown)))

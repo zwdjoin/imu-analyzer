@@ -59,7 +59,7 @@ def _make_device(root, index, name, sensor, axes=True, channels=True):
     return path
 
 
-def _configuration(root, output, paths, **overrides):
+def _configuration(root, output, paths, *, ensure_ascii=True, **overrides):
     value = {
         "schema_version": 1,
         "sysfs_root": str(root),
@@ -72,7 +72,7 @@ def _configuration(root, output, paths, **overrides):
     }
     value.update(overrides)
     config_file = root.parent / "collector.json"
-    config_file.write_text(json.dumps(value), encoding="utf-8")
+    config_file.write_text(json.dumps(value, ensure_ascii=ensure_ascii), encoding="utf-8")
     return config_file
 
 
@@ -275,6 +275,105 @@ class CollectorC1Tests(unittest.TestCase):
             self.assertRaisesRegex(DiscoveryError, "not readable"),
         ):
             SysfsPollingProvider(load_config(config_path))
+
+    def test_config_rejects_cjk_text_even_when_json_uses_unicode_escapes(self):
+        config_path = _configuration(
+            self.root,
+            self.base / "capture.json",
+            {"acceleration": str(self.acc), "angular_velocity": str(self.gyro)},
+            capture_context={
+                "experiment_label": "static-noise",
+                "installation_orientation": "PCB水平放置，Z轴朝上",
+            },
+        )
+        self.assertIn(r"\u", config_path.read_text(encoding="utf-8"))
+        with self.assertRaisesRegex(
+            ConfigurationError,
+            r"capture_context\.installation_orientation contains CJK text",
+        ):
+            load_config(config_path)
+
+    def test_config_rejects_other_cjk_scripts_in_literal_and_escaped_json(self):
+        for ensure_ascii in (False, True):
+            for text in (
+                "中文",
+                "あ",
+                "ア",
+                "한",
+                "ㄅ",
+                "\uA000",
+                "\U00017000",
+                "\U00018B00",
+                "\U0001B170",
+            ):
+                with self.subTest(ensure_ascii=ensure_ascii, text=text):
+                    config_path = _configuration(
+                        self.root,
+                        self.base / "capture.json",
+                        {"acceleration": str(self.acc), "angular_velocity": str(self.gyro)},
+                        ensure_ascii=ensure_ascii,
+                        capture_context={
+                            "experiment_label": "static-noise",
+                            "installation_orientation": text,
+                        },
+                    )
+                    serialized = config_path.read_text(encoding="utf-8")
+                    if ensure_ascii:
+                        self.assertIn(r"\u", serialized)
+                    else:
+                        self.assertIn(text, serialized)
+                    with self.assertRaisesRegex(
+                        ConfigurationError,
+                        r"capture_context\.installation_orientation contains CJK text",
+                    ):
+                        load_config(config_path)
+
+    def test_config_rejects_cjk_keys_and_nested_values(self):
+        config_path = _configuration(
+            self.root,
+            self.base / "capture.json",
+            {"acceleration": str(self.acc), "angular_velocity": str(self.gyro)},
+            capture_context={
+                "experiment_label": "static-noise",
+                "installation_orientation": "pcb-horizontal-z-up",
+                "nested": [{"説明": "English value"}],
+            },
+            ensure_ascii=False,
+        )
+        with self.assertRaisesRegex(
+            ConfigurationError,
+            r"\$\.capture_context\.nested\[0\] contains a CJK key",
+        ):
+            load_config(config_path)
+
+        config_path = _configuration(
+            self.root,
+            self.base / "capture.json",
+            {"acceleration": str(self.acc), "angular_velocity": str(self.gyro)},
+            nested_extension={"labels": ["English", "说明"]},
+            ensure_ascii=False,
+        )
+        with self.assertRaisesRegex(
+            ConfigurationError,
+            r"\$\.nested_extension\.labels\[1\] contains CJK text",
+        ):
+            load_config(config_path)
+
+    def test_config_accepts_english_capture_context(self):
+        config_path = _configuration(
+            self.root,
+            self.base / "capture.json",
+            {"acceleration": str(self.acc), "angular_velocity": str(self.gyro)},
+            capture_context={
+                "experiment_label": "static-noise",
+                "installation_orientation": "pcb-horizontal-z-up",
+            },
+        )
+        config = load_config(config_path)
+        self.assertEqual(
+            config.capture_context["installation_orientation"],
+            "pcb-horizontal-z-up",
+        )
 
     def test_config_rejects_unknown_fields_and_nonfinite_poll(self):
         config_path = _configuration(
