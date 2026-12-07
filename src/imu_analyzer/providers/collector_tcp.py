@@ -452,8 +452,9 @@ class CollectorFramedProvider:
             )
         self._expected_frame_sequence = frame.sequence + 1
         decoded = decode_samples(frame.payload, self._specs)
-        if any(len(block.samples) > self.max_samples_per_stream for block in decoded.blocks):
-            raise ProtocolError("sample block exceeds the negotiated per-stream limit")
+        per_stream_limit = min(max_samples, self.max_samples_per_stream)
+        if any(len(block.samples) > per_stream_limit for block in decoded.blocks):
+            raise ProtocolError("sample block exceeds the negotiated per-stream limit or caller limit")
         spec_by_id = {spec.stream_id: spec for spec in self._specs}
         physical_by_sensor: dict[str, list[tuple[int, int, tuple[float, ...]]]] = {}
         raw_samples: list[ProviderRawSample] = []

@@ -259,6 +259,39 @@ class CollectorTcpIntegrationTests(unittest.TestCase):
             provider.stop()
             worker.join(timeout=2)
 
+    def test_server_enforces_caller_per_stream_sample_limit(self) -> None:
+        port = _free_port()
+        provider = CollectorFramedProvider(
+            "127.0.0.1", port, accept_timeout_s=3, read_timeout_s=1, max_samples_per_stream=2
+        )
+        worker, result = self._start_provider(provider)
+        client = _client(port)
+        try:
+            self._wait_for_listener(provider)
+            client.connect()
+            worker.join(timeout=2)
+            self.assertNotIn("error", result)
+            payload = encode_samples(
+                (
+                    SampleBlock(
+                        1,
+                        (
+                            SampleRecord(0, 1_000_000_000, (1, 2, 3), (1.0, 2.0, 3.0)),
+                            SampleRecord(1, 1_010_000_000, (2, 3, 4), (2.0, 3.0, 4.0)),
+                        ),
+                    ),
+                ),
+                (),
+                _streams(),
+            )
+            send_frame(client._socket, FrameType.SAMPLES, 0, payload)
+            with self.assertRaisesRegex(ProtocolError, "caller limit"):
+                provider.read_batch(max_samples=1)
+        finally:
+            client.close()
+            provider.stop()
+            worker.join(timeout=2)
+
     def test_unexpected_disconnect_is_reported_as_protocol_error(self) -> None:
         port = _free_port()
         provider = CollectorFramedProvider("127.0.0.1", port, accept_timeout_s=3, read_timeout_s=1)
