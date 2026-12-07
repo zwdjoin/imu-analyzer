@@ -13,6 +13,15 @@
 
 <!-- maef:current -->
 
+### M4 Embedded IMU Collector（2026-12-07）
+
+- 新需求 `REQ-IMU-045` 保持 `APPROVED`；本用户任务明确授权 C1–C4 软件/模拟研发。REQ-044 仍在开放 PR #37，故本项取 045 避免并行分支重号。用户确认 TBOX 为 aarch64/Linux 5.15.170/Python 3.10.15/glibc 2.35 且无编译器；这是用户提供的环境证据，不是本 Agent 实机探测结果。基于该决定，C1 独立采用 Python 3.10 标准库，不依赖 pip、编译器、NumPy/SciPy/PySide6 或 Analyzer 包；目标运行仍需用户手工验证。
+- 复用判断：现有 `SysfsPollingProvider` 只接受显式路径，不做发现且依赖 NumPy；`IioBufferProvider`/`IioDeviceProvider` 可复用 scan/batch 语义，但需要调用方给 layout 和预启用 buffer，也依赖 NumPy；`TcpJsonProvider` 是 JSON-lines 客户端而非版本化二进制帧服务。Ubuntu 端应新增薄协议适配器进入既有 `ProviderBatch`/recording/analysis 管线，保留现有 `capture-tcp` 兼容；具体边界见 `docs/EMBEDDED_IMU_COLLECTOR.md`。
+- 独立评审在实现提交 `8b05e2f72c72e115860e2e70d784eab4a008c0f0` 发现“最终文件直接写入可留残档”阻断项及极大 raw 整数未捕获溢出的非阻断项；已在 `c46ce02cafe70dc53315f06476d0fdcc17c7c5b3` 修复为临时文件+无覆盖原子发布/sidecar 完成标志，并将换算溢出记 gap。该修复精确回归 Python 3.10.15 unittest 17 passed、Python 3.11.18 pytest 17 passed、Ruff passed，C1 zipapp smoke 通过。评审结论及复测见 `quality/evidence/m4-embedded-collector-c1-reviewfix.md`；独立复评仍需绑定最终 PR head。
+- MAEF 0.2.3 `progress record` 已追加至 revision 66；`progress check` 为 VALID/exit 0（5 changes/29 tasks/139 tests），正式验收 NOT_ASSESSED。`progress recover --summary` 仍为 NEEDS_REVALIDATION/exit 1，保留历史 stale 记录；MAEF Issue #74 上次实时核实为 OPEN。未改 MAEF 源码或绕过状态机。REQ-IMU-045 保持 APPROVED：C1 尚待最终独立复评、CI 和 PR 集成，C2–C4 未实现，目标 TBOX 未测。
+- PR #37 与本分支独立：上次实时核对为 OPEN，head `109a4e14a80c1ff6afcf70ddefd6d67786f6809e`，CI run `47621514840` 的 3.11/3.12 均 SUCCESS。PR #38 沿用既有 OPEN/DRAFT PR；已推送 C1 与评审修复。最近核实的 head `f919ae3cb8eaa578e941b647d9ffe3ad84e7c755` 对应 CI run `47743600110` 的 Python 3.11/3.12 均 SUCCESS；独立 Reviewer `/root/review_m4_hw01` 对该 SHA 复评无阻断。保护规则 API 403，未确认仓库保护、未尝试合并。任何后续提交均需按 live PR 核实新 head 状态。
+- C2 IIO Buffer、C3 TCP/Ubuntu receiver、C4 断线恢复/端到端未开始；C1 软件证据不代表 TBOX/Linux 驱动实测。atomic hard-link 发布能力取决于目标文件系统支持情况，TBOX 未验证；不支持时采集会失败关闭。不得访问 TBOX、真实设备、HAL 或实车；M5/M6 未启动。下一步先核对 PR #38 的最新 head/CI/独立评审及保护，再按门禁处理 C1 集成；之后继续 C2。
+
 ### M4-HW01 ASM330LHH 真实硬件批次（2026-12-06）
 
 - 最新 `origin/main` 为 `669fcc2f9a4f1117caacb6ee9e4478a1512a6479`（PR #35）。当前分支 `feat/m4-hw01-sysfs-polling` 在该 main 上增加通用只读 sysfs polling provider 与 `capture-sysfs`；实现/PR 集成仍待后续门禁，不据此变更 REQ-025/028 验收状态。
