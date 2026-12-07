@@ -148,3 +148,4 @@
 ## 历史恢复说明（PR #1，当前以最新章节为准）
 
 先运行 `maef progress recover --project . --remote --pr 1 --evidence-path .maef/progress.json --evidence-path quality/evidence`，确认 PR #1 的 merge SHA；读取 `AGENTS.md`、`CODEX_START.md`、`docs/`。M1 产品实现已在 main。下一步是 Windows/macOS 真实桌面与原生文件对话框验收；Linux 云环境不能替代这些平台。MAEF core 任务保持 VERIFYING，不能复用已过期 token，也不能修改 MAEF 源码来绕过状态机。
+- 本地可复制 zipapp：源代码 commit `9ad1d0d0cd34576c1d13f8ee62ee1fa9243a06d0`，`/tmp/imu-collector.pyz` SHA-256 `2af40c14c02aa34d308a0a5db366b43d4268b0fcd55646b6d2b5608d3007dffe`；Python 3.10.15 `-S` version/help 和 simulated IIO 只读脚本 smoke 通过。该包仅在 x86_64/glibc 2.41 模拟树运行，非 TBOX/ARM64 证据。

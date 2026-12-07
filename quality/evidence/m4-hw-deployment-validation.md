@@ -35,3 +35,10 @@
 - HAL、SensorService/Binder 接口、daemon实际数据路径、primary/mirror FIFO关系、timestamp 时钟、温度能力、LXC网络可达性均未知。通用 Linux `buffer/enable` 不证明owner；没有平台支持的安全接口前维持 fail-closed。
 
 等用户按 `docs/M4_HW_DEPLOYMENT.md` 回贴终端输出后再逐项判断 A–E；不将模拟/CI变为真实验收，不改变需求状态。
+
+## 最终可复制包
+
+- 源码 commit：`9ad1d0d0cd34576c1d13f8ee62ee1fa9243a06d0`。
+- `/tmp/imu-collector.pyz` SHA-256：`2af40c14c02aa34d308a0a5db366b43d4268b0fcd55646b6d2b5608d3007dffe`。
+- Python 3.10.15 `-S` 运行 version/help 成功；TBOX 检查脚本在临时模拟 IIO 根目录成功。模拟树是 x86_64/glibc 2.41，发现 `virtual-primary-accel`；不构成 ARM64、TBOX 或 ASM330LHH 实测。
+- 完整可复制 stdout 见 `m4-hw-deployment-zipapp-version.log`、`m4-hw-deployment-zipapp-readonly-simulated.log`。该本地包不是 GitHub Release，用户可经云工作区下载或按提交 SHA 本地重建。
