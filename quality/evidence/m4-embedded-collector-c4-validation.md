@@ -35,13 +35,13 @@ The Python 3.10 host receiver integration suite is not run in that interpreter b
 
 ### Five-second end-to-end soak
 
-`m4-embedded-collector-c4-soak.log` records a 5.015-second loopback run with a simulated repeating provider, Collector sender, Analyzer receiver, and the real capture writer:
+`m4-embedded-collector-c4-soak.log` records a reproducible 5.018-second loopback run with `m4-embedded-collector-c4-soak.py`, a simulated repeating provider, Collector sender, Analyzer receiver, and the real capture writer:
 
-- 241 batches submitted, sent and saved; 241 ACC, 241 GYRO and 241 TEMP samples each.
-- Receiver counters: 241 frames; zero invalid, duplicate, missing, or non-monotonic records; zero process restarts.
-- Sender queue peak: 2 batches / 400 bytes, under limits of 128 batches / 1 MiB. No overflow or abandonment.
-- `tracemalloc` peak: 1,926,970 bytes. Open descriptors: 5 before, 4 after.
-- Output CSV: 11,310 bytes; the sidecar was finalized and capture ended cleanly.
+- 243 batches submitted, sent and saved; 243 ACC, 243 GYRO and 243 TEMP samples each.
+- Receiver counters: 243 frames; zero invalid, duplicate, missing, or non-monotonic records; zero process restarts.
+- Sender queue peak: 1 batch / 200 bytes, under limits of 128 batches / 1 MiB. No overflow or abandonment.
+- `tracemalloc` peak: 1,936,036 bytes. Open descriptors: 5 before, 4 after.
+- Output CSV: 11,418 bytes; the sidecar was finalized and capture ended cleanly.
 
 The stress test also submits 2,000 batches against a deliberately slow simulated sender. Assertions verify accepted plus overflow equals 2,000, every accepted batch drains, queue peaks remain within 4 batches/512 bytes, traced peak stays below 8 MiB, and descriptor count grows by no more than one.
 
@@ -59,6 +59,7 @@ uv run ruff check src tests collector scripts/build_imu_collector.py
 uv run python scripts/build_imu_collector.py --output dist/imu-collector.pyz
 python3.10 -S dist/imu-collector.pyz version
 python3.10 -S dist/imu-collector.pyz --help
+PYTHONPATH=.:src:collector .venv/bin/python quality/evidence/m4-embedded-collector-c4-soak.py
 ```
 
 ## Raw outputs
