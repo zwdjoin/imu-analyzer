@@ -13,6 +13,14 @@
 
 <!-- maef:current -->
 
+### Collector JSON language policy (2026-12-07)
+
+- User requested that configuration files contain no Chinese text while retaining Chinese labels in the UI. This software-only change is being developed on `fix/config-english-only-20261207`, based on main `b628db906f0a06448e2f2e36e57c674724ca89e7`.
+- Collector config parsing rejects CJK text in decoded JSON keys and string values, including Unicode-escaped Chinese; error messages identify the JSON path. Ordinary English values and filesystem paths remain supported. GUI labels and localized presentation are unchanged.
+- Regression coverage includes escaped Chinese orientation text and valid English orientation values. Deployment guidance requires the operator to describe the actual physical mounting orientation in English; example values are not assumed to match the device.
+- No TBOX, sysfs, sensor, or hardware operation is performed. CI and MAEF checks must be recorded against the final branch head before claiming validation complete.
+
+
 ### M4-HW 真实部署恢复点（2026-12-07）
 
 - GitHub main 当前为 `6d6d2b99e82ae48d742a9141701a963b52105ceb`。C1–C4 PR #38–#41 和部署/诊断 PR #42 已集成。PR #42 最终 head `91b8a2798d70c199ddb8e8a3e60c3cdf2367278d` 的 Actions run `47774993412` Python 3.11/3.12 成功；独立复评针对同一 head 无遗留项；squash merge 为当前 main SHA。

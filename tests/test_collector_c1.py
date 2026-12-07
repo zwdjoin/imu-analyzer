@@ -276,6 +276,39 @@ class CollectorC1Tests(unittest.TestCase):
         ):
             SysfsPollingProvider(load_config(config_path))
 
+    def test_config_rejects_cjk_text_even_when_json_uses_unicode_escapes(self):
+        config_path = _configuration(
+            self.root,
+            self.base / "capture.json",
+            {"acceleration": str(self.acc), "angular_velocity": str(self.gyro)},
+            capture_context={
+                "experiment_label": "static-noise",
+                "installation_orientation": "PCB水平放置，Z轴朝上",
+            },
+        )
+        self.assertIn(r"\\u", config_path.read_text(encoding="utf-8"))
+        with self.assertRaisesRegex(
+            ConfigurationError,
+            r"capture_context\\.installation_orientation contains CJK text",
+        ):
+            load_config(config_path)
+
+    def test_config_accepts_english_capture_context(self):
+        config_path = _configuration(
+            self.root,
+            self.base / "capture.json",
+            {"acceleration": str(self.acc), "angular_velocity": str(self.gyro)},
+            capture_context={
+                "experiment_label": "static-noise",
+                "installation_orientation": "pcb-horizontal-z-up",
+            },
+        )
+        config = load_config(config_path)
+        self.assertEqual(
+            config.capture_context["installation_orientation"],
+            "pcb-horizontal-z-up",
+        )
+
     def test_config_rejects_unknown_fields_and_nonfinite_poll(self):
         config_path = _configuration(
             self.root,

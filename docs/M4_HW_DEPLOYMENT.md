@@ -62,7 +62,7 @@ python3.10 ./imu-collector.pyz inspect --device '复制的 primary TEMP selector
 
 ## 4. 10 秒静态采样
 
-把 `docs/imu-collector.tbox-static.example.json` 复制到 TBOX 的工作目录。只将三个 `primary_device_paths` 替换为刚核验的 primary 绝对路径，并填写实际安装方向。不要改 ODR/scale/offset 或 buffer 属性。`poll_interval_s=0.01` 是请求的主机轮询间隔；实际观察速率以输出统计为准，不代表传感器 ODR。duration 与 max samples 都有上限。
+把 `docs/imu-collector.tbox-static.example.json` 复制到 TBOX 的工作目录。只将三个 `primary_device_paths` 替换为刚核验的 primary 绝对路径，并填写实际安装方向。 配置 JSON 的 key 和字符串值不得包含中文/CJK 文本；请用英文描述实际安装方向，例如仅在符合实物时使用 `pcb-horizontal-z-up`。Analyzer GUI 中的中文显示标签不受此限制。不要改 ODR/scale/offset 或 buffer 属性。`poll_interval_s=0.01` 是请求的主机轮询间隔；实际观察速率以输出统计为准，不代表传感器 ODR。duration 与 max samples 都有上限。
 
 ```sh
 cp imu-collector.tbox-static.example.json static.json

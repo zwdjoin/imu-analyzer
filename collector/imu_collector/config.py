@@ -2,6 +2,7 @@
 
 import json
 import math
+import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -65,6 +66,35 @@ def _reject_constant(value: str) -> None:
     raise ValueError(f"non-finite JSON number {value!r} is not allowed")
 
 
+def _contains_cjk_text(value: str) -> bool:
+    for character in value:
+        name = unicodedata.name(character, "")
+        if (
+            "CJK" in name
+            or "IDEOGRAPHIC" in name
+            or ("FULLWIDTH" in name and unicodedata.category(character).startswith("P"))
+        ):
+            return True
+    return False
+
+
+def _validate_config_text(value: Any, path: str = "$") -> None:
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if _contains_cjk_text(key):
+                raise ConfigurationError(
+                    f"{path} contains a CJK key; use English configuration keys"
+                )
+            _validate_config_text(item, f"{path}.{key}")
+    elif isinstance(value, list):
+        for index, item in enumerate(value):
+            _validate_config_text(item, f"{path}[{index}]")
+    elif isinstance(value, str) and _contains_cjk_text(value):
+        raise ConfigurationError(
+            f"{path} contains CJK text; use English text in JSON configuration files"
+        )
+
+
 def _finite_positive(value: Any, name: str, maximum: float) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ConfigurationError(f"{name} must be a number")
@@ -82,6 +112,7 @@ def load_config(path: Path, *, require_output: bool = True) -> CollectorConfig:
         raise ConfigurationError(f"cannot read JSON config {path}: {exc}") from exc
     if not isinstance(raw, dict):
         raise ConfigurationError("config root must be a JSON object")
+    _validate_config_text(raw)
     unknown = sorted(set(raw) - _ALLOWED_KEYS)
     if unknown:
         raise ConfigurationError("unsupported config keys: {}".format(", ".join(unknown)))
