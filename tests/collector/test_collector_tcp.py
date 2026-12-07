@@ -316,6 +316,7 @@ class CollectorTcpIntegrationTests(unittest.TestCase):
             send_frame(client._socket, FrameType.SAMPLES, 0, payload)
             with self.assertRaisesRegex(ProtocolError, "negotiated per-stream limit"):
                 provider.read_batch()
+            self.assertEqual(provider.diagnostics["invalid_frames"], 1)
         finally:
             client.close()
             provider.stop()
@@ -349,6 +350,7 @@ class CollectorTcpIntegrationTests(unittest.TestCase):
             send_frame(client._socket, FrameType.SAMPLES, 0, payload)
             with self.assertRaisesRegex(ProtocolError, "caller limit"):
                 provider.read_batch(max_samples=1)
+            self.assertEqual(provider.diagnostics["invalid_frames"], 1)
         finally:
             client.close()
             provider.stop()

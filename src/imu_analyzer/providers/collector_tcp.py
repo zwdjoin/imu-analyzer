@@ -526,7 +526,11 @@ class CollectorFramedProvider:
                 raise
             if frame is None or frame.message_type != FrameType.COMMAND_RESULT:
                 break
-            self._receive_command_result(frame)
+            try:
+                self._receive_command_result(frame)
+            except ProtocolError:
+                self._invalid_frames += 1
+                raise
         if frame is None:
             if self._peer is not None:
                 try:
@@ -543,12 +547,19 @@ class CollectorFramedProvider:
             self._reconnected = False
             return batch
         if frame.message_type == FrameType.COMMAND_RESULT:
+            self._invalid_frames += 1
             raise ProtocolError("remote command result dispatch did not advance the frame reader")
         if frame.message_type == FrameType.END:
             if frame.sequence < self._expected_frame_sequence:
+                self._invalid_frames += 1
                 raise ProtocolError("END frame sequence is duplicated or stale")
-            end_message = decode_control(frame.payload)
+            try:
+                end_message = decode_control(frame.payload)
+            except ProtocolError:
+                self._invalid_frames += 1
+                raise
             if set(end_message) != {"reason"} or end_message["reason"] != "collector_stopped":
+                self._invalid_frames += 1
                 raise ProtocolError("END payload has unsupported or missing fields")
             gaps = ()
             if frame.sequence > self._expected_frame_sequence:
@@ -572,11 +583,16 @@ class CollectorFramedProvider:
                 return batch
             return None
         if frame.message_type == FrameType.ERROR:
-            data = decode_control(frame.payload)
+            try:
+                data = decode_control(frame.payload)
+            except ProtocolError:
+                self._invalid_frames += 1
+                raise
             raise ProtocolError(
                 "Collector reported error: " + str(data.get("message", "unknown error"))
             )
         if frame.message_type != FrameType.SAMPLES:
+            self._invalid_frames += 1
             raise ProtocolError(f"unexpected Collector frame type {frame.message_type.name}")
         if frame.sequence < self._expected_frame_sequence:
             self._duplicate_frames += 1
@@ -608,6 +624,7 @@ class CollectorFramedProvider:
             raise
         per_stream_limit = min(max_samples, self.max_samples_per_stream)
         if any(len(block.samples) > per_stream_limit for block in decoded.blocks):
+            self._invalid_frames += 1
             raise ProtocolError("sample block exceeds the negotiated per-stream limit or caller limit")
         spec_by_id = {spec.stream_id: spec for spec in self._specs}
         physical_by_sensor: dict[str, list[tuple[int, int, tuple[float, ...]]]] = {}
