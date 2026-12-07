@@ -286,10 +286,10 @@ class CollectorC1Tests(unittest.TestCase):
                 "installation_orientation": "PCB水平放置，Z轴朝上",
             },
         )
-        self.assertIn(r"\\u", config_path.read_text(encoding="utf-8"))
+        self.assertIn(r"\u", config_path.read_text(encoding="utf-8"))
         with self.assertRaisesRegex(
             ConfigurationError,
-            r"capture_context\\.installation_orientation contains CJK text",
+            r"capture_context\.installation_orientation contains CJK text",
         ):
             load_config(config_path)
 
