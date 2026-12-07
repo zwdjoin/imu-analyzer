@@ -1,0 +1,5081 @@
+{
+  "detail_level": "summary",
+  "status": "NEEDS_REVALIDATION",
+  "exit_code": 1,
+  "revision": 70,
+  "current_head": "2f4a4dc629bb17c25a7116ef29e7d71d98c6f723",
+  "current_branch": "feat/m4-embedded-collector-c2",
+  "repository_root": "/workspace/imu-analyzer",
+  "checkpoint": {
+    "coordinator": "codex-cloud",
+    "run_id": "imu-analyzer-embedded-collector-2026-12-07",
+    "head_commit": "2f4a4dc629bb17c25a7116ef29e7d71d98c6f723",
+    "current_task": "M4-EMBEDDED-COLLECTOR-C2",
+    "next_action": "将 C2 parser/模拟 stream、需求追溯、Python 3.10/3.11 测试、CI 工作流及恢复证据推送为独立 PR；对 PR 精确 head 完成 CI 与独立评审，门禁通过后集成。",
+    "blockers": [
+      "未访问 TBOX 或真实 IIO；目标驱动 scan layout、实际权限及采样率未知。",
+      "通用 IIO 不暴露进程 owner；无法证明 Sensor HAL/mirror buffer 独占时保持 fail-closed。",
+      "MAEF 历史 NEEDS_REVALIDATION 与 Issue #74/allowed_paths stale 判定反馈保留，未修改框架或删除历史。"
+    ]
+  },
+  "task_stages": {
+    "M1-SIGNAL-CORE": "DONE",
+    "M1-RECORDING-PLAYBACK": "DONE",
+    "M1-GUI-FILE-FLOW": "DONE",
+    "M1-REVIEW-FIXES": "DONE",
+    "M1-PLATFORM-ACCEPTANCE": "BLOCKED",
+    "M1-RESIDUAL-FIXES": "DONE",
+    "M2-SAMPLING-017": "DONE",
+    "M2-CALIBRATION-013": "DONE",
+    "M2-FILTERING-014": "DONE",
+    "M2-SAMPLING-017-ANTI-ALIAS": "DONE",
+    "M2-TIME-DOMAIN-015": "DONE",
+    "M2-FREQUENCY-016": "DONE",
+    "M2-ANALYSIS-WORKFLOW-018": "DONE",
+    "M1-GUI-SELECTION-BOUNDS": "DONE",
+    "M2-CALIBRATION-FIT-013": "DONE",
+    "M2-TEMPERATURE-COMP-013": "DONE",
+    "M1-TXT-DIAGNOSTIC": "DONE",
+    "M1-PERFORMANCE-BASELINE": "DONE",
+    "M2-TEMPERATURE-SERIES-013": "DONE",
+    "M3-BASELINE-SEGMENTATION": "DONE",
+    "M3-INTENSITY-MORPHOLOGY": "DONE",
+    "M3-EVENT-WORKFLOW": "DONE",
+    "M4-PROVIDER-CORE": "DONE",
+    "M4-STREAM-RECORDER": "IN_PROGRESS",
+    "M4-HW01-SYSFS-POLLING": "VERIFYING",
+    "M4-EMBEDDED-COLLECTOR-C1": "DONE",
+    "M4-EMBEDDED-COLLECTOR-C2": "VERIFYING",
+    "M4-EMBEDDED-COLLECTOR-C3": "PLANNED",
+    "M4-EMBEDDED-COLLECTOR-C4": "PLANNED"
+  },
+  "test_results": {
+    "TEST-M1-FULL-781B": "PASS",
+    "TEST-M1-RUFF-781B": "PASS",
+    "TEST-M1-PLAYBACK-FULL-781B": "PASS",
+    "TEST-M1-PLAYBACK-RUFF-781B": "PASS",
+    "TEST-M1-PLAYBACK-CI-781B": "PASS",
+    "TEST-M1-CORE-FULL-6BB": "PASS",
+    "TEST-M1-CORE-RUFF-6BB": "PASS",
+    "TEST-M1-CORE-CI-6BB": "PASS",
+    "TEST-M1-CORE-FULL-070": "PASS",
+    "TEST-M1-CORE-RUFF-070": "PASS",
+    "TEST-M1-CORE-CI-070": "PASS",
+    "TEST-M1-GUI-FLOW-FULL-070": "PASS",
+    "TEST-M1-GUI-FLOW-RUFF-070": "PASS",
+    "TEST-M1-GUI-FLOW-CI-070": "PASS",
+    "TEST-M1-REVIEW-FULL-3C18": "PASS",
+    "TEST-M1-REVIEW-RUFF-3C18": "PASS",
+    "TEST-M1-REVIEW-MAIN-CI-311-AB5E": "PASS",
+    "TEST-M1-REVIEW-MAIN-CI-312-AB5E": "PASS",
+    "TEST-M1-RESIDUAL-FULL-99EA": "PASS",
+    "TEST-M1-RESIDUAL-CI-99EA": "PASS",
+    "TEST-M2-SAMPLING-LOCAL-E28": "PASS",
+    "TEST-M2-CALIBRATION-LOCAL-21EC": "PASS",
+    "TEST-M2-CALIBRATION-CI-21EC": "PASS",
+    "TEST-M2-FEATURES-LOCAL-ED0": "PASS",
+    "TEST-M2-FILTERING-CI-0715": "PASS",
+    "TEST-M1-CORE-REVALIDATE-519": "PASS",
+    "TEST-M1-CORE-RUFF-519": "PASS",
+    "TEST-M2-FILTERING-LOCAL-817": "PASS",
+    "TEST-M2-FILTERING-CI-817": "PASS",
+    "TEST-M2-ANTIALIAS-LOCAL-817": "PASS",
+    "TEST-M2-ANTIALIAS-CI-817": "PASS",
+    "TEST-M2-SAMPLING-CORRECTION-LOCAL-817": "PASS",
+    "TEST-M2-SAMPLING-CORRECTION-CI-817": "PASS",
+    "TEST-M2-TIME-DOMAIN-LOCAL-A4BC": "PASS",
+    "TEST-M2-FREQUENCY-LOCAL-D911": "PASS",
+    "TEST-M2-FREQUENCY-LOCAL-DC44A5C": "PASS",
+    "TEST-M2-ANALYSIS-WORKFLOW-LOCAL-FA7": "PASS",
+    "TEST-M1-GUI-BOUNDS-FA7": "PASS",
+    "TEST-M2-WORKFLOW-CI-17": "PASS",
+    "TEST-M2-CAL-FIT-LOCAL-54C": "PASS",
+    "TEST-M2-CAL-FIT-RUFF-54C": "PASS",
+    "TEST-M2-TEMP-LOCAL-D371": "PASS",
+    "TEST-M2-TEMP-RUFF-D371": "PASS",
+    "TEST-M2-CAL-FIT-CI-18": "PASS",
+    "TEST-M1-TXT-LOCAL-C133": "PASS",
+    "TEST-M1-TXT-RUFF-C133": "PASS",
+    "TEST-M2-TEMP-CI-19": "PASS",
+    "TEST-M1-TXT-CI-20": "PASS",
+    "TEST-M1-PERF-OBS-80DB": "PASS",
+    "TEST-M1-PERF-RUFF-80DB": "PASS",
+    "TEST-M1-PERF-CLEANPATH-AD67": "PASS",
+    "TEST-M1-PERF-RUFF-AD67": "PASS",
+    "TEST-M2-TEMP-SERIES-DB511": "PASS",
+    "TEST-M2-TEMP-SERIES-RUFF-DB511": "PASS",
+    "TEST-M2-TEMP-SERIES-REQCHECK-ADDF": "PASS",
+    "TEST-M3-EVENTS-FULL-457B": "PASS",
+    "TEST-M3-EVENTS-RUFF-457B": "PASS",
+    "TEST-M3-EVENTS-REQCHECK-457B": "PASS",
+    "TEST-M3-EVENTS-FULL-7AA7": "PASS",
+    "TEST-M3-EVENTS-RUFF-7AA7": "PASS",
+    "TEST-M3-EVENTS-REQCHECK-7AA7": "PASS",
+    "TEST-M3-EVENTS-FULL-7708": "PASS",
+    "TEST-M3-EVENTS-RUFF-7708": "PASS",
+    "TEST-M3-EVENTS-REQCHECK-7708": "PASS",
+    "TEST-M4-PROVIDER-FULL-ABD6": "PASS",
+    "TEST-M4-PROVIDER-RUFF-ABD6": "PASS",
+    "TEST-M4-PROVIDER-REQCHECK-ABD6": "PASS",
+    "TEST-M4-PROVIDER-FULL-DA27": "PASS",
+    "TEST-M4-PROVIDER-RUFF-DA27": "PASS",
+    "TEST-M4-PROVIDER-REQCHECK-DA27": "PASS",
+    "TEST-M4-TCP-FOCUSED-C2CF": "PASS",
+    "TEST-M4-TCP-FULL-C2CF": "PASS",
+    "TEST-M4-TCP-RUFF-C2CF": "PASS",
+    "TEST-M4-TCP-REQCHECK-C2CF": "PASS",
+    "TEST-M4-TCP-FOCUSED-B3AA": "PASS",
+    "TEST-M4-TCP-FULL-B3AA": "PASS",
+    "TEST-M4-TCP-RUFF-B3AA": "PASS",
+    "TEST-M4-TCP-REQCHECK-B3AA": "PASS",
+    "TEST-M4-SHARED-FULL-B3AA": "PASS",
+    "TEST-M4-SHARED-RUFF-B3AA": "PASS",
+    "TEST-M4-SHARED-REQCHECK-B3AA": "PASS",
+    "TEST-M4-STREAM-FULL-541C": "PASS",
+    "TEST-M4-STREAM-RUFF-541C": "PASS",
+    "TEST-M4-STREAM-REQCHECK-541C": "PASS",
+    "TEST-M4-STREAM-FOCUSED-541C": "PASS",
+    "TEST-M3-REVALIDATED-FULL-B3AA": "PASS",
+    "TEST-M3-REVALIDATED-RUFF-B3AA": "PASS",
+    "TEST-M3-REVALIDATED-REQCHECK-B3AA": "PASS",
+    "TEST-M4-LIVE-FULL-4E72": "PASS",
+    "TEST-M4-LIVE-RUFF-4E72": "PASS",
+    "TEST-M4-LIVE-REQCHECK-4E72": "PASS",
+    "TEST-M4-LIVE-FULL-AF64": "PASS",
+    "TEST-M4-LIVE-RUFF-AF64": "PASS",
+    "TEST-M4-LIVE-REQCHECK-AF64": "PASS",
+    "TEST-M4-LIVE-FULL-DE8944": "PASS",
+    "TEST-M4-LIVE-RUFF-DE8944": "PASS",
+    "TEST-M4-LIVE-REQCHECK-DE8944": "PASS",
+    "TEST-M4-LIVE-FULL-AB4A": "PASS",
+    "TEST-M4-LIVE-RUFF-AB4A": "PASS",
+    "TEST-M4-LIVE-REQCHECK-AB4A": "PASS",
+    "TEST-M4-IIO-FULL-9833": "PASS",
+    "TEST-M4-IIO-RUFF-9833": "PASS",
+    "TEST-M4-IIO-REQCHECK-9833": "PASS",
+    "TEST-M4-IIO-FIX-FULL-5FA6": "PASS",
+    "TEST-M4-IIO-FIX-RUFF-5FA6": "PASS",
+    "TEST-M4-IIO-FIX-REQCHECK-5FA6": "PASS",
+    "TEST-M4-IIO-FIX-REQCHECK-R54": "PASS",
+    "TEST-M4-IIO-EVENT-FULL-97D9": "PASS",
+    "TEST-M4-IIO-EVENT-RUFF-97D9": "PASS",
+    "TEST-M4-IIO-EVENT-REQCHECK-97D9": "PASS",
+    "TEST-M4-IIO-EVENT-REQCHECK-R56": "PASS",
+    "TEST-M4-LIVE-EVENT-FULL-075C": "PASS",
+    "TEST-M4-LIVE-EVENT-RUFF-075C": "PASS",
+    "TEST-M4-LIVE-EVENT-REQCHECK-075C": "PASS",
+    "TEST-M4-LIVE-EVENT-FOCUSED-R58": "PASS",
+    "TEST-M4-LIVE-EVENT-FULL-R58": "PASS",
+    "TEST-M4-LIVE-EVENT-RUFF-R58": "PASS",
+    "TEST-M4-LIVE-EVENT-FULL-R59": "PASS",
+    "TEST-M4-LIVE-EVENT-RUFF-R59": "PASS",
+    "TEST-M4-HW01-SYSFS-29": "PASS",
+    "TEST-M4-HW01-REQCHECK": "PASS",
+    "TEST-M4-HW01-SYSFS-32": "PASS",
+    "TEST-M4-HW01-RUFF-FIX": "PASS",
+    "TEST-M4-HW01-REQCHECK-FIX": "PASS",
+    "TEST-M4-COLLECTOR-TOOLCHAIN-PROBE-HOST": "PASS",
+    "TEST-M4-COLLECTOR-C1-PY310-8B05E2": "PASS",
+    "TEST-M4-COLLECTOR-C1-PY311-8B05E2": "PASS",
+    "TEST-M4-COLLECTOR-C1-RUFF-8B05E2": "PASS",
+    "TEST-M4-COLLECTOR-C1-FORMAT-8B05E2": "PASS",
+    "TEST-M4-COLLECTOR-C1-REQCHECK-8B05E2": "PASS",
+    "TEST-M4-COLLECTOR-C1-ZIPAPP-8B05E2": "PASS",
+    "TEST-M4-COLLECTOR-C1-ZIPAPP-SMOKE-8B05E2": "PASS",
+    "TEST-M4-COLLECTOR-C1-PY310-C46CE02": "PASS",
+    "TEST-M4-COLLECTOR-C1-PY311-C46CE02": "PASS",
+    "TEST-M4-COLLECTOR-C1-RUFF-C46CE02": "PASS",
+    "TEST-M4-COLLECTOR-C1-FORMAT-C46CE02": "PASS",
+    "TEST-M4-COLLECTOR-C1-REQCHECK-C46CE02": "PASS",
+    "TEST-M4-COLLECTOR-C1-ZIPAPP-C46CE02": "PASS",
+    "TEST-M4-COLLECTOR-C1-ZIPAPP-SMOKE-C46CE02": "PASS",
+    "TEST-M4-COLLECTOR-C2-PY310-C11CC4B": "PASS",
+    "TEST-M4-COLLECTOR-C2-FULL-PY311-C11CC4B": "PASS",
+    "TEST-M4-COLLECTOR-C2-RUFF-C11CC4B": "PASS",
+    "TEST-M4-COLLECTOR-C2-FORMAT-C11CC4B": "PASS",
+    "TEST-M4-COLLECTOR-C2-PY310-94FC489": "PASS",
+    "TEST-M4-COLLECTOR-C2-FULL-PY311-94FC489": "PASS",
+    "TEST-M4-COLLECTOR-C2-RUFF-94FC489": "PASS",
+    "TEST-M4-COLLECTOR-C2-FORMAT-94FC489": "PASS",
+    "TEST-M4-COLLECTOR-C2-UV-CI-94FC489": "PASS",
+    "TEST-M4-COLLECTOR-C2-REQCHECK-R70": "PASS",
+    "TEST-M4-COLLECTOR-C2-PROGRESSCHECK-R69": "PASS"
+  },
+  "test_evidence": [
+    {
+      "test_id": "TEST-M1-FULL-781B",
+      "task_ids": [
+        "M1-SIGNAL-CORE"
+      ],
+      "result": "PASS",
+      "commit": "781b3c56522c6dfd936342e308cdf519e5cba3f0",
+      "artifact": {
+        "path": ".maef/evidence/m1-playback-tests-781b3c5.txt",
+        "sha256": "ff169c35cd854c7d79af0ac737af62e2557b290d50f2ea2bbcad9cccfa86c88a"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M1-SIGNAL-CORE",
+          "implementation_commit": "5195340e2b0a03aaf0d105a6f7397119a4ff920f",
+          "matches": false
+        }
+      ],
+      "required_by": [],
+      "evidence_status": "HISTORICAL_UNRESOLVED",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M1-RUFF-781B",
+      "task_ids": [
+        "M1-SIGNAL-CORE"
+      ],
+      "result": "PASS",
+      "commit": "781b3c56522c6dfd936342e308cdf519e5cba3f0",
+      "artifact": {
+        "path": ".maef/evidence/m1-playback-ruff-781b3c5.txt",
+        "sha256": "f08bdda4e29585b184a7de565669337094d783aee0e7c6c64433c32ccf809250"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M1-SIGNAL-CORE",
+          "implementation_commit": "5195340e2b0a03aaf0d105a6f7397119a4ff920f",
+          "matches": false
+        }
+      ],
+      "required_by": [],
+      "evidence_status": "HISTORICAL_UNRESOLVED",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M1-PLAYBACK-FULL-781B",
+      "task_ids": [
+        "M1-RECORDING-PLAYBACK"
+      ],
+      "result": "PASS",
+      "commit": "781b3c56522c6dfd936342e308cdf519e5cba3f0",
+      "artifact": {
+        "path": "quality/evidence/m1-playback-tests-781b3c5.txt",
+        "sha256": "ff169c35cd854c7d79af0ac737af62e2557b290d50f2ea2bbcad9cccfa86c88a"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M1-RECORDING-PLAYBACK",
+          "implementation_commit": "781b3c56522c6dfd936342e308cdf519e5cba3f0",
+          "matches": true
+        }
+      ],
+      "required_by": [
+        "M1-RECORDING-PLAYBACK"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M1-PLAYBACK-RUFF-781B",
+      "task_ids": [
+        "M1-RECORDING-PLAYBACK"
+      ],
+      "result": "PASS",
+      "commit": "781b3c56522c6dfd936342e308cdf519e5cba3f0",
+      "artifact": {
+        "path": "quality/evidence/m1-playback-ruff-781b3c5.txt",
+        "sha256": "f08bdda4e29585b184a7de565669337094d783aee0e7c6c64433c32ccf809250"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M1-RECORDING-PLAYBACK",
+          "implementation_commit": "781b3c56522c6dfd936342e308cdf519e5cba3f0",
+          "matches": true
+        }
+      ],
+      "required_by": [
+        "M1-RECORDING-PLAYBACK"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M1-PLAYBACK-CI-781B",
+      "task_ids": [
+        "M1-RECORDING-PLAYBACK"
+      ],
+      "result": "PASS",
+      "commit": "781b3c56522c6dfd936342e308cdf519e5cba3f0",
+      "artifact": {
+        "path": "quality/evidence/m1-core-ci-781b3c5.json",
+        "sha256": "c72daae8cc65cd9f0e690c386084b124ba1deac3de331bafcf7af879ad908d0b"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M1-RECORDING-PLAYBACK",
+          "implementation_commit": "781b3c56522c6dfd936342e308cdf519e5cba3f0",
+          "matches": true
+        }
+      ],
+      "required_by": [
+        "M1-RECORDING-PLAYBACK"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M1-CORE-FULL-6BB",
+      "task_ids": [
+        "M1-SIGNAL-CORE"
+      ],
+      "result": "PASS",
+      "commit": "6bb6f8e3bda062815b6fa2e4cbde85782a4922f3",
+      "artifact": {
+        "path": "quality/evidence/m1-core-tests-6bb6f8e.txt",
+        "sha256": "11c04379913662c520ee3c983834170afdac4043760b62c9f44862b1cd309377"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M1-SIGNAL-CORE",
+          "implementation_commit": "5195340e2b0a03aaf0d105a6f7397119a4ff920f",
+          "matches": false
+        }
+      ],
+      "required_by": [],
+      "evidence_status": "HISTORICAL_UNRESOLVED",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M1-CORE-RUFF-6BB",
+      "task_ids": [
+        "M1-SIGNAL-CORE"
+      ],
+      "result": "PASS",
+      "commit": "6bb6f8e3bda062815b6fa2e4cbde85782a4922f3",
+      "artifact": {
+        "path": "quality/evidence/m1-core-ruff-6bb6f8e.txt",
+        "sha256": "f08bdda4e29585b184a7de565669337094d783aee0e7c6c64433c32ccf809250"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M1-SIGNAL-CORE",
+          "implementation_commit": "5195340e2b0a03aaf0d105a6f7397119a4ff920f",
+          "matches": false
+        }
+      ],
+      "required_by": [],
+      "evidence_status": "HISTORICAL_UNRESOLVED",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M1-CORE-CI-6BB",
+      "task_ids": [
+        "M1-SIGNAL-CORE"
+      ],
+      "result": "PASS",
+      "commit": "6bb6f8e3bda062815b6fa2e4cbde85782a4922f3",
+      "artifact": {
+        "path": "quality/evidence/m1-core-ci-6bb6f8e.json",
+        "sha256": "95389ff703533cde7578387ea2e605fe5f6e0e1948e068d24fb7e3f48aee1557"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M1-SIGNAL-CORE",
+          "implementation_commit": "5195340e2b0a03aaf0d105a6f7397119a4ff920f",
+          "matches": false
+        }
+      ],
+      "required_by": [],
+      "evidence_status": "HISTORICAL_UNRESOLVED",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M1-CORE-FULL-070",
+      "task_ids": [
+        "M1-SIGNAL-CORE"
+      ],
+      "result": "PASS",
+      "commit": "070a6e2a71056eea0b4f261c5bd470f4cac65a7a",
+      "artifact": {
+        "path": "quality/evidence/m1-gui-flow-tests-070a6e2.txt",
+        "sha256": "ec17fac9b38d59dfe014b249ae61400edfa7d387ee6b373afe9d4793782ddcf7"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M1-SIGNAL-CORE",
+          "implementation_commit": "5195340e2b0a03aaf0d105a6f7397119a4ff920f",
+          "matches": false
+        }
+      ],
+      "required_by": [],
+      "evidence_status": "HISTORICAL_UNRESOLVED",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M1-CORE-RUFF-070",
+      "task_ids": [
+        "M1-SIGNAL-CORE"
+      ],
+      "result": "PASS",
+      "commit": "070a6e2a71056eea0b4f261c5bd470f4cac65a7a",
+      "artifact": {
+        "path": "quality/evidence/m1-gui-flow-ruff-070a6e2.txt",
+        "sha256": "f08bdda4e29585b184a7de565669337094d783aee0e7c6c64433c32ccf809250"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M1-SIGNAL-CORE",
+          "implementation_commit": "5195340e2b0a03aaf0d105a6f7397119a4ff920f",
+          "matches": false
+        }
+      ],
+      "required_by": [],
+      "evidence_status": "HISTORICAL_UNRESOLVED",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M1-CORE-CI-070",
+      "task_ids": [
+        "M1-SIGNAL-CORE"
+      ],
+      "result": "PASS",
+      "commit": "070a6e2a71056eea0b4f261c5bd470f4cac65a7a",
+      "artifact": {
+        "path": "quality/evidence/m1-gui-flow-ci-070a6e2.json",
+        "sha256": "e75bb377cf2d7ee7d3b8a4aece11e5694e58371f9c7c0b285feb32e6f548135b"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M1-SIGNAL-CORE",
+          "implementation_commit": "5195340e2b0a03aaf0d105a6f7397119a4ff920f",
+          "matches": false
+        }
+      ],
+      "required_by": [],
+      "evidence_status": "HISTORICAL_UNRESOLVED",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M1-GUI-FLOW-FULL-070",
+      "task_ids": [
+        "M1-GUI-FILE-FLOW"
+      ],
+      "result": "PASS",
+      "commit": "070a6e2a71056eea0b4f261c5bd470f4cac65a7a",
+      "artifact": {
+        "path": "quality/evidence/m1-gui-flow-tests-070a6e2.txt",
+        "sha256": "ec17fac9b38d59dfe014b249ae61400edfa7d387ee6b373afe9d4793782ddcf7"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M1-GUI-FILE-FLOW",
+          "implementation_commit": "070a6e2a71056eea0b4f261c5bd470f4cac65a7a",
+          "matches": true
+        }
+      ],
+      "required_by": [
+        "M1-GUI-FILE-FLOW"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M1-GUI-FLOW-RUFF-070",
+      "task_ids": [
+        "M1-GUI-FILE-FLOW"
+      ],
+      "result": "PASS",
+      "commit": "070a6e2a71056eea0b4f261c5bd470f4cac65a7a",
+      "artifact": {
+        "path": "quality/evidence/m1-gui-flow-ruff-070a6e2.txt",
+        "sha256": "f08bdda4e29585b184a7de565669337094d783aee0e7c6c64433c32ccf809250"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M1-GUI-FILE-FLOW",
+          "implementation_commit": "070a6e2a71056eea0b4f261c5bd470f4cac65a7a",
+          "matches": true
+        }
+      ],
+      "required_by": [
+        "M1-GUI-FILE-FLOW"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M1-GUI-FLOW-CI-070",
+      "task_ids": [
+        "M1-GUI-FILE-FLOW"
+      ],
+      "result": "PASS",
+      "commit": "070a6e2a71056eea0b4f261c5bd470f4cac65a7a",
+      "artifact": {
+        "path": "quality/evidence/m1-gui-flow-ci-070a6e2.json",
+        "sha256": "e75bb377cf2d7ee7d3b8a4aece11e5694e58371f9c7c0b285feb32e6f548135b"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M1-GUI-FILE-FLOW",
+          "implementation_commit": "070a6e2a71056eea0b4f261c5bd470f4cac65a7a",
+          "matches": true
+        }
+      ],
+      "required_by": [
+        "M1-GUI-FILE-FLOW"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M1-REVIEW-FULL-3C18",
+      "task_ids": [
+        "M1-REVIEW-FIXES"
+      ],
+      "result": "PASS",
+      "commit": "3c18d66903d9e5ffbe90d2e168b7209dd5b589b4",
+      "artifact": {
+        "path": "quality/evidence/m1-review-local-verification.txt",
+        "sha256": "fe17035f1d9b3a0a9ba1b457f79e0096ba4846f0d18dbf2cd3685f66b0828a95"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M1-REVIEW-FIXES",
+          "implementation_commit": "3c18d66903d9e5ffbe90d2e168b7209dd5b589b4",
+          "matches": true
+        }
+      ],
+      "required_by": [
+        "M1-REVIEW-FIXES"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M1-REVIEW-RUFF-3C18",
+      "task_ids": [
+        "M1-REVIEW-FIXES"
+      ],
+      "result": "PASS",
+      "commit": "3c18d66903d9e5ffbe90d2e168b7209dd5b589b4",
+      "artifact": {
+        "path": "quality/evidence/m1-review-local-verification.txt",
+        "sha256": "fe17035f1d9b3a0a9ba1b457f79e0096ba4846f0d18dbf2cd3685f66b0828a95"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M1-REVIEW-FIXES",
+          "implementation_commit": "3c18d66903d9e5ffbe90d2e168b7209dd5b589b4",
+          "matches": true
+        }
+      ],
+      "required_by": [
+        "M1-REVIEW-FIXES"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M1-REVIEW-MAIN-CI-311-AB5E",
+      "task_ids": [
+        "M1-REVIEW-FIXES"
+      ],
+      "result": "PASS",
+      "commit": "ab5e55aede9d4501e85e97de51105851f440e832",
+      "artifact": {
+        "path": "quality/evidence/m1-review-main-ci-ab5e55a.json",
+        "sha256": "0da43b38e8c6e9bd09f19e7d333b06e7f85bbc5fc145d2c7820fe9dea1110afe"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M1-REVIEW-FIXES",
+          "implementation_commit": "3c18d66903d9e5ffbe90d2e168b7209dd5b589b4",
+          "matches": false
+        }
+      ],
+      "required_by": [],
+      "evidence_status": "HISTORICAL_UNRESOLVED",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M1-REVIEW-MAIN-CI-312-AB5E",
+      "task_ids": [
+        "M1-REVIEW-FIXES"
+      ],
+      "result": "PASS",
+      "commit": "ab5e55aede9d4501e85e97de51105851f440e832",
+      "artifact": {
+        "path": "quality/evidence/m1-review-main-ci-ab5e55a.json",
+        "sha256": "0da43b38e8c6e9bd09f19e7d333b06e7f85bbc5fc145d2c7820fe9dea1110afe"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M1-REVIEW-FIXES",
+          "implementation_commit": "3c18d66903d9e5ffbe90d2e168b7209dd5b589b4",
+          "matches": false
+        }
+      ],
+      "required_by": [],
+      "evidence_status": "HISTORICAL_UNRESOLVED",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M1-RESIDUAL-FULL-99EA",
+      "task_ids": [
+        "M1-RESIDUAL-FIXES"
+      ],
+      "result": "PASS",
+      "commit": "99ea1f324661345a87dcb9566b327f2a3a214b0b",
+      "artifact": {
+        "path": "quality/evidence/m1-residual-validation.md",
+        "sha256": "2f3eddf12acc8efb8200099a9e4384e697b64f874d9e3edf54f1d166cffe1c09"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M1-RESIDUAL-FIXES",
+          "implementation_commit": "99ea1f324661345a87dcb9566b327f2a3a214b0b",
+          "matches": true
+        }
+      ],
+      "required_by": [
+        "M1-RESIDUAL-FIXES"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M1-RESIDUAL-CI-99EA",
+      "task_ids": [
+        "M1-RESIDUAL-FIXES"
+      ],
+      "result": "PASS",
+      "commit": "99ea1f324661345a87dcb9566b327f2a3a214b0b",
+      "artifact": {
+        "path": "quality/evidence/m1-residual-validation.md",
+        "sha256": "2f3eddf12acc8efb8200099a9e4384e697b64f874d9e3edf54f1d166cffe1c09"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M1-RESIDUAL-FIXES",
+          "implementation_commit": "99ea1f324661345a87dcb9566b327f2a3a214b0b",
+          "matches": true
+        }
+      ],
+      "required_by": [
+        "M1-RESIDUAL-FIXES"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M2-SAMPLING-LOCAL-E28",
+      "task_ids": [
+        "M2-SAMPLING-017"
+      ],
+      "result": "PASS",
+      "commit": "e28e73d78bf8609e964cca418dc1c05750b81e77",
+      "artifact": {
+        "path": "quality/evidence/m2-sampling-validation.md",
+        "sha256": "590fc4e8b61a297a532fcd545ab63120ef94e384dcf3a708a66135a31ed0e748"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M2-SAMPLING-017",
+          "implementation_commit": "8176199da571da356e39c43ece37b2561200043b",
+          "matches": false
+        }
+      ],
+      "required_by": [],
+      "evidence_status": "HISTORICAL_UNRESOLVED",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M2-CALIBRATION-LOCAL-21EC",
+      "task_ids": [
+        "M2-CALIBRATION-013"
+      ],
+      "result": "PASS",
+      "commit": "21ec87a87672f7c438cd46402f8ae3c60efcd3e1",
+      "artifact": {
+        "path": "quality/evidence/m2-calibration-validation.md",
+        "sha256": "46033d752ffeab84afa18caf647c4022a3cc8d1f98e42e07ecfc4c549d891b70"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M2-CALIBRATION-013",
+          "implementation_commit": "21ec87a87672f7c438cd46402f8ae3c60efcd3e1",
+          "matches": true
+        }
+      ],
+      "required_by": [
+        "M2-CALIBRATION-013"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M2-CALIBRATION-CI-21EC",
+      "task_ids": [
+        "M2-CALIBRATION-013"
+      ],
+      "result": "PASS",
+      "commit": "21ec87a87672f7c438cd46402f8ae3c60efcd3e1",
+      "artifact": {
+        "path": "quality/evidence/m2-calibration-validation.md",
+        "sha256": "46033d752ffeab84afa18caf647c4022a3cc8d1f98e42e07ecfc4c549d891b70"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M2-CALIBRATION-013",
+          "implementation_commit": "21ec87a87672f7c438cd46402f8ae3c60efcd3e1",
+          "matches": true
+        }
+      ],
+      "required_by": [
+        "M2-CALIBRATION-013"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M2-FEATURES-LOCAL-ED0",
+      "task_ids": [
+        "M2-FILTERING-014"
+      ],
+      "result": "PASS",
+      "commit": "ed0bd89fcb29f941176a03a54af858bc999c95e9",
+      "artifact": {
+        "path": "quality/evidence/m2-feature-batch-local-ed0bd89.txt",
+        "sha256": "ecdd127221593a4cd45de401a9e6215725419c682a3d1b7b58ff55dbba412910"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M2-FILTERING-014",
+          "implementation_commit": "8176199da571da356e39c43ece37b2561200043b",
+          "matches": false
+        }
+      ],
+      "required_by": [],
+      "evidence_status": "SUPERSEDED",
+      "superseded_by": {
+        "M2-FILTERING-014": [
+          "TEST-M2-FILTERING-CI-817",
+          "TEST-M2-FILTERING-LOCAL-817"
+        ]
+      }
+    },
+    {
+      "test_id": "TEST-M2-FILTERING-CI-0715",
+      "task_ids": [
+        "M2-FILTERING-014"
+      ],
+      "result": "PASS",
+      "commit": "0715ec430fe020f1f4184cfde1068b4c55bfa8df",
+      "artifact": {
+        "path": "quality/evidence/m2-filtering-ci-0715.md",
+        "sha256": "363325f4a9d80ea032512bce0c6c1155ad7a6643e91ab585b1acb92ef182e1cb"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M2-FILTERING-014",
+          "implementation_commit": "8176199da571da356e39c43ece37b2561200043b",
+          "matches": false
+        }
+      ],
+      "required_by": [],
+      "evidence_status": "SUPERSEDED",
+      "superseded_by": {
+        "M2-FILTERING-014": [
+          "TEST-M2-FILTERING-CI-817",
+          "TEST-M2-FILTERING-LOCAL-817"
+        ]
+      }
+    },
+    {
+      "test_id": "TEST-M1-CORE-REVALIDATE-519",
+      "task_ids": [
+        "M1-SIGNAL-CORE"
+      ],
+      "result": "PASS",
+      "commit": "5195340e2b0a03aaf0d105a6f7397119a4ff920f",
+      "artifact": {
+        "path": "quality/evidence/m1-signal-core-revalidation-5195340.md",
+        "sha256": "581ef2a1af101085e0b98038f9ee94394d940b260099ac9c999fb1ce60ad364e"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M1-SIGNAL-CORE",
+          "implementation_commit": "5195340e2b0a03aaf0d105a6f7397119a4ff920f",
+          "matches": true
+        }
+      ],
+      "required_by": [
+        "M1-SIGNAL-CORE"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M1-CORE-RUFF-519",
+      "task_ids": [
+        "M1-SIGNAL-CORE"
+      ],
+      "result": "PASS",
+      "commit": "5195340e2b0a03aaf0d105a6f7397119a4ff920f",
+      "artifact": {
+        "path": "quality/evidence/m1-signal-core-revalidation-5195340.md",
+        "sha256": "581ef2a1af101085e0b98038f9ee94394d940b260099ac9c999fb1ce60ad364e"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M1-SIGNAL-CORE",
+          "implementation_commit": "5195340e2b0a03aaf0d105a6f7397119a4ff920f",
+          "matches": true
+        }
+      ],
+      "required_by": [
+        "M1-SIGNAL-CORE"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M2-FILTERING-LOCAL-817",
+      "task_ids": [
+        "M2-FILTERING-014"
+      ],
+      "result": "PASS",
+      "commit": "8176199da571da356e39c43ece37b2561200043b",
+      "artifact": {
+        "path": "quality/evidence/m2-pr14-final-validation-8176199.md",
+        "sha256": "5bf7fd3d09dc07bdbe1833cf18dc9dc79fa9520dafc348b14d3f75a4ee90276d"
+      },
+      "matches_implementation": true,
+      "task_comparisons": [
+        {
+          "task_id": "M2-FILTERING-014",
+          "implementation_commit": "8176199da571da356e39c43ece37b2561200043b",
+          "matches": true
+        }
+      ],
+      "required_by": [
+        "M2-FILTERING-014"
+      ],
+      "evidence_status": "REQUIRED_CURRENT",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M2-FILTERING-CI-817",
+      "task_ids": [
+        "M2-FILTERING-014"
+      ],
+      "result": "PASS",
+      "commit": "8176199da571da356e39c43ece37b2561200043b",
+      "artifact": {
+        "path": "quality/evidence/m2-pr14-ci-8176199.json",
+        "sha256": "9c16137c9cd8cf292dd8293406a122f0b6c39edf1ddabb3b5041f6a0dcda2da0"
+      },
+      "matches_implementation": true,
+      "task_comparisons": [
+        {
+          "task_id": "M2-FILTERING-014",
+          "implementation_commit": "8176199da571da356e39c43ece37b2561200043b",
+          "matches": true
+        }
+      ],
+      "required_by": [
+        "M2-FILTERING-014"
+      ],
+      "evidence_status": "REQUIRED_CURRENT",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M2-ANTIALIAS-LOCAL-817",
+      "task_ids": [
+        "M2-SAMPLING-017-ANTI-ALIAS"
+      ],
+      "result": "PASS",
+      "commit": "8176199da571da356e39c43ece37b2561200043b",
+      "artifact": {
+        "path": "quality/evidence/m2-pr14-final-validation-8176199.md",
+        "sha256": "5bf7fd3d09dc07bdbe1833cf18dc9dc79fa9520dafc348b14d3f75a4ee90276d"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M2-SAMPLING-017-ANTI-ALIAS",
+          "implementation_commit": "8176199da571da356e39c43ece37b2561200043b",
+          "matches": true
+        }
+      ],
+      "required_by": [
+        "M2-SAMPLING-017-ANTI-ALIAS"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M2-ANTIALIAS-CI-817",
+      "task_ids": [
+        "M2-SAMPLING-017-ANTI-ALIAS"
+      ],
+      "result": "PASS",
+      "commit": "8176199da571da356e39c43ece37b2561200043b",
+      "artifact": {
+        "path": "quality/evidence/m2-pr14-ci-8176199.json",
+        "sha256": "9c16137c9cd8cf292dd8293406a122f0b6c39edf1ddabb3b5041f6a0dcda2da0"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M2-SAMPLING-017-ANTI-ALIAS",
+          "implementation_commit": "8176199da571da356e39c43ece37b2561200043b",
+          "matches": true
+        }
+      ],
+      "required_by": [
+        "M2-SAMPLING-017-ANTI-ALIAS"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M2-SAMPLING-CORRECTION-LOCAL-817",
+      "task_ids": [
+        "M2-SAMPLING-017"
+      ],
+      "result": "PASS",
+      "commit": "8176199da571da356e39c43ece37b2561200043b",
+      "artifact": {
+        "path": "quality/evidence/m2-pr14-final-validation-8176199.md",
+        "sha256": "5bf7fd3d09dc07bdbe1833cf18dc9dc79fa9520dafc348b14d3f75a4ee90276d"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M2-SAMPLING-017",
+          "implementation_commit": "8176199da571da356e39c43ece37b2561200043b",
+          "matches": true
+        }
+      ],
+      "required_by": [
+        "M2-SAMPLING-017"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M2-SAMPLING-CORRECTION-CI-817",
+      "task_ids": [
+        "M2-SAMPLING-017"
+      ],
+      "result": "PASS",
+      "commit": "8176199da571da356e39c43ece37b2561200043b",
+      "artifact": {
+        "path": "quality/evidence/m2-pr14-ci-8176199.json",
+        "sha256": "9c16137c9cd8cf292dd8293406a122f0b6c39edf1ddabb3b5041f6a0dcda2da0"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M2-SAMPLING-017",
+          "implementation_commit": "8176199da571da356e39c43ece37b2561200043b",
+          "matches": true
+        }
+      ],
+      "required_by": [
+        "M2-SAMPLING-017"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M2-TIME-DOMAIN-LOCAL-A4BC",
+      "task_ids": [
+        "M2-TIME-DOMAIN-015"
+      ],
+      "result": "PASS",
+      "commit": "a4bc4d502c2437c4f8d8ff004d0217d8aa665ae9",
+      "artifact": {
+        "path": "quality/evidence/m2-time-domain-local-a4bc4d5.md",
+        "sha256": "311d78bf449c992ad582bc11671df669eebf4d715fa2d4fec9d3b36f600b9e5b"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M2-TIME-DOMAIN-015",
+          "implementation_commit": "a4bc4d502c2437c4f8d8ff004d0217d8aa665ae9",
+          "matches": true
+        }
+      ],
+      "required_by": [
+        "M2-TIME-DOMAIN-015"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M2-FREQUENCY-LOCAL-D911",
+      "task_ids": [
+        "M2-FREQUENCY-016"
+      ],
+      "result": "PASS",
+      "commit": "d9119649b73ed69e831fbeba688fb72201ff4f40",
+      "artifact": {
+        "path": "quality/evidence/m2-frequency-local-d911964.md",
+        "sha256": "0d259f3c4b5229c45bb95b77da8886df1b37b904a0dddf86c7995e25a212d56e"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M2-FREQUENCY-016",
+          "implementation_commit": "dc44a5c482b9acbec3f0409ae001f49854b965bb",
+          "matches": false
+        }
+      ],
+      "required_by": [],
+      "evidence_status": "HISTORICAL_UNRESOLVED",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M2-FREQUENCY-LOCAL-DC44A5C",
+      "task_ids": [
+        "M2-FREQUENCY-016"
+      ],
+      "result": "PASS",
+      "commit": "dc44a5c482b9acbec3f0409ae001f49854b965bb",
+      "artifact": {
+        "path": "quality/evidence/m2-frequency-local-dc44a5c.md",
+        "sha256": "8181359a0cb8a80874ad01be62381a81a5015f2af00a9d70f8acce6731012858"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M2-FREQUENCY-016",
+          "implementation_commit": "dc44a5c482b9acbec3f0409ae001f49854b965bb",
+          "matches": true
+        }
+      ],
+      "required_by": [
+        "M2-FREQUENCY-016"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M2-ANALYSIS-WORKFLOW-LOCAL-FA7",
+      "task_ids": [
+        "M2-ANALYSIS-WORKFLOW-018"
+      ],
+      "result": "PASS",
+      "commit": "fa7f894f0a2dda569b9f3e84241332753d972572",
+      "artifact": {
+        "path": "quality/evidence/m2-analysis-workflow-local-fa7f894.md",
+        "sha256": "f19a9ad55e55a2f8ae608d6fa1f35421e227fc64d064a561a42160d8145f31a5"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M2-ANALYSIS-WORKFLOW-018",
+          "implementation_commit": "fa7f894f0a2dda569b9f3e84241332753d972572",
+          "matches": true
+        }
+      ],
+      "required_by": [
+        "M2-ANALYSIS-WORKFLOW-018"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M1-GUI-BOUNDS-FA7",
+      "task_ids": [
+        "M1-GUI-SELECTION-BOUNDS"
+      ],
+      "result": "PASS",
+      "commit": "fa7f894f0a2dda569b9f3e84241332753d972572",
+      "artifact": {
+        "path": "quality/evidence/m2-analysis-workflow-local-fa7f894.md",
+        "sha256": "f19a9ad55e55a2f8ae608d6fa1f35421e227fc64d064a561a42160d8145f31a5"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M1-GUI-SELECTION-BOUNDS",
+          "implementation_commit": "fa7f894f0a2dda569b9f3e84241332753d972572",
+          "matches": true
+        }
+      ],
+      "required_by": [
+        "M1-GUI-SELECTION-BOUNDS"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M2-WORKFLOW-CI-17",
+      "task_ids": [
+        "M2-ANALYSIS-WORKFLOW-018"
+      ],
+      "result": "PASS",
+      "commit": "a17d996c1dc0c5c0803ad629a0f6692a7e1441f0",
+      "artifact": {
+        "path": "quality/evidence/m2-pr17-integration-a17d996.md",
+        "sha256": "ecfd0d9e4109ead55b1c061f80b8492f8177cc12aed91edbfb3ee59672bd2646"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M2-ANALYSIS-WORKFLOW-018",
+          "implementation_commit": "fa7f894f0a2dda569b9f3e84241332753d972572",
+          "matches": false
+        }
+      ],
+      "required_by": [],
+      "evidence_status": "HISTORICAL_UNRESOLVED",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M2-CAL-FIT-LOCAL-54C",
+      "task_ids": [
+        "M2-CALIBRATION-FIT-013"
+      ],
+      "result": "PASS",
+      "commit": "54c91ca162b2fd7902cb4791b2bb9a8888878892",
+      "artifact": {
+        "path": "quality/evidence/m2-calibration-fit-local.md",
+        "sha256": "52127ddb8d5fc2b1c537fdb10769eaaa5427a52aa9c304c3dd55ba9af06b67f8"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M2-CALIBRATION-FIT-013",
+          "implementation_commit": "54c91ca162b2fd7902cb4791b2bb9a8888878892",
+          "matches": true
+        }
+      ],
+      "required_by": [
+        "M2-CALIBRATION-FIT-013"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M2-CAL-FIT-RUFF-54C",
+      "task_ids": [
+        "M2-CALIBRATION-FIT-013"
+      ],
+      "result": "PASS",
+      "commit": "54c91ca162b2fd7902cb4791b2bb9a8888878892",
+      "artifact": {
+        "path": "quality/evidence/m2-calibration-fit-local.md",
+        "sha256": "52127ddb8d5fc2b1c537fdb10769eaaa5427a52aa9c304c3dd55ba9af06b67f8"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M2-CALIBRATION-FIT-013",
+          "implementation_commit": "54c91ca162b2fd7902cb4791b2bb9a8888878892",
+          "matches": true
+        }
+      ],
+      "required_by": [
+        "M2-CALIBRATION-FIT-013"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M2-TEMP-LOCAL-D371",
+      "task_ids": [
+        "M2-TEMPERATURE-COMP-013"
+      ],
+      "result": "PASS",
+      "commit": "d37152327e3196bc9445776c801d5fe33253de47",
+      "artifact": {
+        "path": "quality/evidence/m2-temperature-compensation-local.md",
+        "sha256": "da7f7ab4910b84fe50575bb1ed76b9278a57611a0d0985fda5fbf6616a4f0db7"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M2-TEMPERATURE-COMP-013",
+          "implementation_commit": "d37152327e3196bc9445776c801d5fe33253de47",
+          "matches": true
+        }
+      ],
+      "required_by": [
+        "M2-TEMPERATURE-COMP-013"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M2-TEMP-RUFF-D371",
+      "task_ids": [
+        "M2-TEMPERATURE-COMP-013"
+      ],
+      "result": "PASS",
+      "commit": "d37152327e3196bc9445776c801d5fe33253de47",
+      "artifact": {
+        "path": "quality/evidence/m2-temperature-compensation-local.md",
+        "sha256": "da7f7ab4910b84fe50575bb1ed76b9278a57611a0d0985fda5fbf6616a4f0db7"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M2-TEMPERATURE-COMP-013",
+          "implementation_commit": "d37152327e3196bc9445776c801d5fe33253de47",
+          "matches": true
+        }
+      ],
+      "required_by": [
+        "M2-TEMPERATURE-COMP-013"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M2-CAL-FIT-CI-18",
+      "task_ids": [
+        "M2-CALIBRATION-FIT-013"
+      ],
+      "result": "PASS",
+      "commit": "e8c521288149eac6517890cf5bb133529bb7037f",
+      "artifact": {
+        "path": "quality/evidence/m2-pr18-integration-e8c5212.md",
+        "sha256": "03d1f7454e8ec278077aa7205b2005887dff33d264ec99c660d5a4346b0c09bc"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M2-CALIBRATION-FIT-013",
+          "implementation_commit": "54c91ca162b2fd7902cb4791b2bb9a8888878892",
+          "matches": false
+        }
+      ],
+      "required_by": [],
+      "evidence_status": "HISTORICAL_UNRESOLVED",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M1-TXT-LOCAL-C133",
+      "task_ids": [
+        "M1-TXT-DIAGNOSTIC"
+      ],
+      "result": "PASS",
+      "commit": "c1337b74250e8d8548109065b6ab82353eb55466",
+      "artifact": {
+        "path": "quality/evidence/m1-txt-diagnostic-local.md",
+        "sha256": "5b485c420e76c4ff3065e0c12fe7868227a47e6e2b92a2d872c681e50764097e"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M1-TXT-DIAGNOSTIC",
+          "implementation_commit": "c1337b74250e8d8548109065b6ab82353eb55466",
+          "matches": true
+        }
+      ],
+      "required_by": [
+        "M1-TXT-DIAGNOSTIC"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M1-TXT-RUFF-C133",
+      "task_ids": [
+        "M1-TXT-DIAGNOSTIC"
+      ],
+      "result": "PASS",
+      "commit": "c1337b74250e8d8548109065b6ab82353eb55466",
+      "artifact": {
+        "path": "quality/evidence/m1-txt-diagnostic-local.md",
+        "sha256": "5b485c420e76c4ff3065e0c12fe7868227a47e6e2b92a2d872c681e50764097e"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M1-TXT-DIAGNOSTIC",
+          "implementation_commit": "c1337b74250e8d8548109065b6ab82353eb55466",
+          "matches": true
+        }
+      ],
+      "required_by": [
+        "M1-TXT-DIAGNOSTIC"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M2-TEMP-CI-19",
+      "task_ids": [
+        "M2-TEMPERATURE-COMP-013"
+      ],
+      "result": "PASS",
+      "commit": "02466bb95d6a21765e9a6497ee126874b3030fbf",
+      "artifact": {
+        "path": "quality/evidence/m2-pr19-integration-02466bb.md",
+        "sha256": "64ed867ffa7030e68b5531d905db593173ceb6e44c5bf23e1a26a94b25f622ef"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M2-TEMPERATURE-COMP-013",
+          "implementation_commit": "d37152327e3196bc9445776c801d5fe33253de47",
+          "matches": false
+        }
+      ],
+      "required_by": [],
+      "evidence_status": "HISTORICAL_UNRESOLVED",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M1-TXT-CI-20",
+      "task_ids": [
+        "M1-TXT-DIAGNOSTIC"
+      ],
+      "result": "PASS",
+      "commit": "09ba2e5d589329c23128ff7898e5b5bbc21ed19a",
+      "artifact": {
+        "path": "quality/evidence/m1-pr20-integration-09ba2e5.md",
+        "sha256": "871ee21e959cebb3851659043dc70026139d03772bd86ec9b9469673c9866018"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M1-TXT-DIAGNOSTIC",
+          "implementation_commit": "c1337b74250e8d8548109065b6ab82353eb55466",
+          "matches": false
+        }
+      ],
+      "required_by": [],
+      "evidence_status": "HISTORICAL_UNRESOLVED",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M1-PERF-OBS-80DB",
+      "task_ids": [
+        "M1-PERFORMANCE-BASELINE"
+      ],
+      "result": "PASS",
+      "commit": "80db305277058986c071718c7e17d4e97f3711c1",
+      "artifact": {
+        "path": "quality/evidence/m1-performance-baseline.md",
+        "sha256": "94c60a5bd306b3923ab02a212007e6498028e530ba83cb0c74226ee3f7415407"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M1-PERFORMANCE-BASELINE",
+          "implementation_commit": "ad67e8fb54b1a5ddd2747bbb8acab675437ae7a9",
+          "matches": false
+        }
+      ],
+      "required_by": [],
+      "evidence_status": "HISTORICAL_UNRESOLVED",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M1-PERF-RUFF-80DB",
+      "task_ids": [
+        "M1-PERFORMANCE-BASELINE"
+      ],
+      "result": "PASS",
+      "commit": "80db305277058986c071718c7e17d4e97f3711c1",
+      "artifact": {
+        "path": "quality/evidence/m1-performance-baseline.md",
+        "sha256": "94c60a5bd306b3923ab02a212007e6498028e530ba83cb0c74226ee3f7415407"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M1-PERFORMANCE-BASELINE",
+          "implementation_commit": "ad67e8fb54b1a5ddd2747bbb8acab675437ae7a9",
+          "matches": false
+        }
+      ],
+      "required_by": [],
+      "evidence_status": "HISTORICAL_UNRESOLVED",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M1-PERF-CLEANPATH-AD67",
+      "task_ids": [
+        "M1-PERFORMANCE-BASELINE"
+      ],
+      "result": "PASS",
+      "commit": "ad67e8fb54b1a5ddd2747bbb8acab675437ae7a9",
+      "artifact": {
+        "path": "quality/evidence/m1-performance-reproduction-check.md",
+        "sha256": "6559b444057400de24d623efb091f15ca194e270195e3c01c56a39817bdcceab"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M1-PERFORMANCE-BASELINE",
+          "implementation_commit": "ad67e8fb54b1a5ddd2747bbb8acab675437ae7a9",
+          "matches": true
+        }
+      ],
+      "required_by": [
+        "M1-PERFORMANCE-BASELINE"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M1-PERF-RUFF-AD67",
+      "task_ids": [
+        "M1-PERFORMANCE-BASELINE"
+      ],
+      "result": "PASS",
+      "commit": "ad67e8fb54b1a5ddd2747bbb8acab675437ae7a9",
+      "artifact": {
+        "path": "quality/evidence/m1-performance-reproduction-check.md",
+        "sha256": "6559b444057400de24d623efb091f15ca194e270195e3c01c56a39817bdcceab"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M1-PERFORMANCE-BASELINE",
+          "implementation_commit": "ad67e8fb54b1a5ddd2747bbb8acab675437ae7a9",
+          "matches": true
+        }
+      ],
+      "required_by": [
+        "M1-PERFORMANCE-BASELINE"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M2-TEMP-SERIES-DB511",
+      "task_ids": [
+        "M2-TEMPERATURE-SERIES-013"
+      ],
+      "result": "PASS",
+      "commit": "db511d701f31ce7f0a62a7e5eb8840fddc5c60b7",
+      "artifact": {
+        "path": "quality/evidence/m2-temperature-series-local.md",
+        "sha256": "d69f77b478cc3ba6a8200d76cb2439c28e06c3b93f45d6c435a03f9f7c5d3ace"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M2-TEMPERATURE-SERIES-013",
+          "implementation_commit": "db511d701f31ce7f0a62a7e5eb8840fddc5c60b7",
+          "matches": true
+        }
+      ],
+      "required_by": [
+        "M2-TEMPERATURE-SERIES-013"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M2-TEMP-SERIES-RUFF-DB511",
+      "task_ids": [
+        "M2-TEMPERATURE-SERIES-013"
+      ],
+      "result": "PASS",
+      "commit": "db511d701f31ce7f0a62a7e5eb8840fddc5c60b7",
+      "artifact": {
+        "path": "quality/evidence/m2-temperature-series-local.md",
+        "sha256": "d69f77b478cc3ba6a8200d76cb2439c28e06c3b93f45d6c435a03f9f7c5d3ace"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M2-TEMPERATURE-SERIES-013",
+          "implementation_commit": "db511d701f31ce7f0a62a7e5eb8840fddc5c60b7",
+          "matches": true
+        }
+      ],
+      "required_by": [
+        "M2-TEMPERATURE-SERIES-013"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M2-TEMP-SERIES-REQCHECK-ADDF",
+      "task_ids": [
+        "M2-TEMPERATURE-SERIES-013"
+      ],
+      "result": "PASS",
+      "commit": "db511d701f31ce7f0a62a7e5eb8840fddc5c60b7",
+      "artifact": {
+        "path": "quality/evidence/m2-temperature-series-requirement-check.json",
+        "sha256": "b3bb79346596b5cf508f569975a9534c8ea029ae4b34e3ecdd6d78b14ceecf7c"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M2-TEMPERATURE-SERIES-013",
+          "implementation_commit": "db511d701f31ce7f0a62a7e5eb8840fddc5c60b7",
+          "matches": true
+        }
+      ],
+      "required_by": [
+        "M2-TEMPERATURE-SERIES-013"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M3-EVENTS-FULL-457B",
+      "task_ids": [
+        "M3-BASELINE-SEGMENTATION",
+        "M3-INTENSITY-MORPHOLOGY",
+        "M3-EVENT-WORKFLOW"
+      ],
+      "result": "PASS",
+      "commit": "457b0e5c29623e0097c9502576bdc4e17053ccf3",
+      "artifact": {
+        "path": "quality/evidence/m3-event-workflow-local.md",
+        "sha256": "8228992f0990bb281998e99bfd01a6177255449e0aa3793f3d1fca7813252a38"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M3-BASELINE-SEGMENTATION",
+          "implementation_commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+          "matches": false
+        },
+        {
+          "task_id": "M3-INTENSITY-MORPHOLOGY",
+          "implementation_commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+          "matches": false
+        },
+        {
+          "task_id": "M3-EVENT-WORKFLOW",
+          "implementation_commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+          "matches": false
+        }
+      ],
+      "required_by": [],
+      "evidence_status": "HISTORICAL_UNRESOLVED",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M3-EVENTS-RUFF-457B",
+      "task_ids": [
+        "M3-BASELINE-SEGMENTATION",
+        "M3-INTENSITY-MORPHOLOGY",
+        "M3-EVENT-WORKFLOW"
+      ],
+      "result": "PASS",
+      "commit": "457b0e5c29623e0097c9502576bdc4e17053ccf3",
+      "artifact": {
+        "path": "quality/evidence/m3-event-workflow-local.md",
+        "sha256": "8228992f0990bb281998e99bfd01a6177255449e0aa3793f3d1fca7813252a38"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M3-BASELINE-SEGMENTATION",
+          "implementation_commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+          "matches": false
+        },
+        {
+          "task_id": "M3-INTENSITY-MORPHOLOGY",
+          "implementation_commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+          "matches": false
+        },
+        {
+          "task_id": "M3-EVENT-WORKFLOW",
+          "implementation_commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+          "matches": false
+        }
+      ],
+      "required_by": [],
+      "evidence_status": "HISTORICAL_UNRESOLVED",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M3-EVENTS-REQCHECK-457B",
+      "task_ids": [
+        "M3-BASELINE-SEGMENTATION",
+        "M3-INTENSITY-MORPHOLOGY",
+        "M3-EVENT-WORKFLOW"
+      ],
+      "result": "PASS",
+      "commit": "457b0e5c29623e0097c9502576bdc4e17053ccf3",
+      "artifact": {
+        "path": "quality/evidence/m3-event-requirement-check.json",
+        "sha256": "f231c64b7a81bca0a7ff4e52913e77076d106fb9ab7cfdb234f853995957276d"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M3-BASELINE-SEGMENTATION",
+          "implementation_commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+          "matches": false
+        },
+        {
+          "task_id": "M3-INTENSITY-MORPHOLOGY",
+          "implementation_commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+          "matches": false
+        },
+        {
+          "task_id": "M3-EVENT-WORKFLOW",
+          "implementation_commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+          "matches": false
+        }
+      ],
+      "required_by": [],
+      "evidence_status": "HISTORICAL_UNRESOLVED",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M3-EVENTS-FULL-7AA7",
+      "task_ids": [
+        "M3-BASELINE-SEGMENTATION",
+        "M3-INTENSITY-MORPHOLOGY",
+        "M3-EVENT-WORKFLOW"
+      ],
+      "result": "PASS",
+      "commit": "7aa7594b3180977bad75e361b3e158d85ed3188a",
+      "artifact": {
+        "path": "quality/evidence/m3-event-workflow-final.md",
+        "sha256": "a4b8f3310d0298f827f47c880b9a23984f88109f5d6e42c3d8030d6ff10b8669"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M3-BASELINE-SEGMENTATION",
+          "implementation_commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+          "matches": false
+        },
+        {
+          "task_id": "M3-INTENSITY-MORPHOLOGY",
+          "implementation_commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+          "matches": false
+        },
+        {
+          "task_id": "M3-EVENT-WORKFLOW",
+          "implementation_commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+          "matches": false
+        }
+      ],
+      "required_by": [],
+      "evidence_status": "HISTORICAL_UNRESOLVED",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M3-EVENTS-RUFF-7AA7",
+      "task_ids": [
+        "M3-BASELINE-SEGMENTATION",
+        "M3-INTENSITY-MORPHOLOGY",
+        "M3-EVENT-WORKFLOW"
+      ],
+      "result": "PASS",
+      "commit": "7aa7594b3180977bad75e361b3e158d85ed3188a",
+      "artifact": {
+        "path": "quality/evidence/m3-event-workflow-final.md",
+        "sha256": "a4b8f3310d0298f827f47c880b9a23984f88109f5d6e42c3d8030d6ff10b8669"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M3-BASELINE-SEGMENTATION",
+          "implementation_commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+          "matches": false
+        },
+        {
+          "task_id": "M3-INTENSITY-MORPHOLOGY",
+          "implementation_commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+          "matches": false
+        },
+        {
+          "task_id": "M3-EVENT-WORKFLOW",
+          "implementation_commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+          "matches": false
+        }
+      ],
+      "required_by": [],
+      "evidence_status": "HISTORICAL_UNRESOLVED",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M3-EVENTS-REQCHECK-7AA7",
+      "task_ids": [
+        "M3-BASELINE-SEGMENTATION",
+        "M3-INTENSITY-MORPHOLOGY",
+        "M3-EVENT-WORKFLOW"
+      ],
+      "result": "PASS",
+      "commit": "7aa7594b3180977bad75e361b3e158d85ed3188a",
+      "artifact": {
+        "path": "quality/evidence/m3-event-requirement-check.json",
+        "sha256": "f231c64b7a81bca0a7ff4e52913e77076d106fb9ab7cfdb234f853995957276d"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M3-BASELINE-SEGMENTATION",
+          "implementation_commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+          "matches": false
+        },
+        {
+          "task_id": "M3-INTENSITY-MORPHOLOGY",
+          "implementation_commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+          "matches": false
+        },
+        {
+          "task_id": "M3-EVENT-WORKFLOW",
+          "implementation_commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+          "matches": false
+        }
+      ],
+      "required_by": [],
+      "evidence_status": "HISTORICAL_UNRESOLVED",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M3-EVENTS-FULL-7708",
+      "task_ids": [
+        "M3-BASELINE-SEGMENTATION",
+        "M3-INTENSITY-MORPHOLOGY",
+        "M3-EVENT-WORKFLOW"
+      ],
+      "result": "PASS",
+      "commit": "77089b2d891480ee9a231c33b33ec8a54917976e",
+      "artifact": {
+        "path": "quality/evidence/m3-event-workflow-r35.md",
+        "sha256": "950820887aad8630b073515ceed808126b17ef5d1c98e26e3aeaf9a4d8f74868"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M3-BASELINE-SEGMENTATION",
+          "implementation_commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+          "matches": false
+        },
+        {
+          "task_id": "M3-INTENSITY-MORPHOLOGY",
+          "implementation_commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+          "matches": false
+        },
+        {
+          "task_id": "M3-EVENT-WORKFLOW",
+          "implementation_commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+          "matches": false
+        }
+      ],
+      "required_by": [],
+      "evidence_status": "HISTORICAL_UNRESOLVED",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M3-EVENTS-RUFF-7708",
+      "task_ids": [
+        "M3-BASELINE-SEGMENTATION",
+        "M3-INTENSITY-MORPHOLOGY",
+        "M3-EVENT-WORKFLOW"
+      ],
+      "result": "PASS",
+      "commit": "77089b2d891480ee9a231c33b33ec8a54917976e",
+      "artifact": {
+        "path": "quality/evidence/m3-event-workflow-r35.md",
+        "sha256": "950820887aad8630b073515ceed808126b17ef5d1c98e26e3aeaf9a4d8f74868"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M3-BASELINE-SEGMENTATION",
+          "implementation_commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+          "matches": false
+        },
+        {
+          "task_id": "M3-INTENSITY-MORPHOLOGY",
+          "implementation_commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+          "matches": false
+        },
+        {
+          "task_id": "M3-EVENT-WORKFLOW",
+          "implementation_commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+          "matches": false
+        }
+      ],
+      "required_by": [],
+      "evidence_status": "HISTORICAL_UNRESOLVED",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M3-EVENTS-REQCHECK-7708",
+      "task_ids": [
+        "M3-BASELINE-SEGMENTATION",
+        "M3-INTENSITY-MORPHOLOGY",
+        "M3-EVENT-WORKFLOW"
+      ],
+      "result": "PASS",
+      "commit": "77089b2d891480ee9a231c33b33ec8a54917976e",
+      "artifact": {
+        "path": "quality/evidence/m3-event-requirement-check.json",
+        "sha256": "f231c64b7a81bca0a7ff4e52913e77076d106fb9ab7cfdb234f853995957276d"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M3-BASELINE-SEGMENTATION",
+          "implementation_commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+          "matches": false
+        },
+        {
+          "task_id": "M3-INTENSITY-MORPHOLOGY",
+          "implementation_commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+          "matches": false
+        },
+        {
+          "task_id": "M3-EVENT-WORKFLOW",
+          "implementation_commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+          "matches": false
+        }
+      ],
+      "required_by": [],
+      "evidence_status": "HISTORICAL_UNRESOLVED",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-PROVIDER-FULL-ABD6",
+      "task_ids": [
+        "M4-PROVIDER-CORE"
+      ],
+      "result": "PASS",
+      "commit": "abd6d074fdf8a58d4eb3219eb428e2c65c60eca5",
+      "artifact": {
+        "path": "quality/evidence/m4-provider-core-local.md",
+        "sha256": "adae583bf000bf808144ed4223d439b2822606b3ba3614a8ffbd8ce4c08a6289"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-PROVIDER-CORE",
+          "implementation_commit": "541c17e395cda3faef12748620a1119392219332",
+          "matches": false
+        }
+      ],
+      "required_by": [],
+      "evidence_status": "HISTORICAL_UNRESOLVED",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-PROVIDER-RUFF-ABD6",
+      "task_ids": [
+        "M4-PROVIDER-CORE"
+      ],
+      "result": "PASS",
+      "commit": "abd6d074fdf8a58d4eb3219eb428e2c65c60eca5",
+      "artifact": {
+        "path": "quality/evidence/m4-provider-core-local.md",
+        "sha256": "adae583bf000bf808144ed4223d439b2822606b3ba3614a8ffbd8ce4c08a6289"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-PROVIDER-CORE",
+          "implementation_commit": "541c17e395cda3faef12748620a1119392219332",
+          "matches": false
+        }
+      ],
+      "required_by": [],
+      "evidence_status": "HISTORICAL_UNRESOLVED",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-PROVIDER-REQCHECK-ABD6",
+      "task_ids": [
+        "M4-PROVIDER-CORE"
+      ],
+      "result": "PASS",
+      "commit": "abd6d074fdf8a58d4eb3219eb428e2c65c60eca5",
+      "artifact": {
+        "path": "quality/evidence/m4-provider-core-requirement-check.json",
+        "sha256": "f62c1a74567cd1b46d30fe6dcb44f107fdc5fb6eb7c01ee6c49da5af3d4697d0"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-PROVIDER-CORE",
+          "implementation_commit": "541c17e395cda3faef12748620a1119392219332",
+          "matches": false
+        }
+      ],
+      "required_by": [],
+      "evidence_status": "HISTORICAL_UNRESOLVED",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-PROVIDER-FULL-DA27",
+      "task_ids": [
+        "M3-BASELINE-SEGMENTATION",
+        "M3-INTENSITY-MORPHOLOGY",
+        "M3-EVENT-WORKFLOW",
+        "M4-PROVIDER-CORE"
+      ],
+      "result": "PASS",
+      "commit": "da2750343990b8fa5be217fec528656c61882c8a",
+      "artifact": {
+        "path": "quality/evidence/m4-provider-core-validation-r38.md",
+        "sha256": "29958d838cd4051be17aaf8c28283883b6b56cef63469758fe1507568f817068"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M3-BASELINE-SEGMENTATION",
+          "implementation_commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+          "matches": false
+        },
+        {
+          "task_id": "M3-INTENSITY-MORPHOLOGY",
+          "implementation_commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+          "matches": false
+        },
+        {
+          "task_id": "M3-EVENT-WORKFLOW",
+          "implementation_commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+          "matches": false
+        },
+        {
+          "task_id": "M4-PROVIDER-CORE",
+          "implementation_commit": "541c17e395cda3faef12748620a1119392219332",
+          "matches": false
+        }
+      ],
+      "required_by": [],
+      "evidence_status": "HISTORICAL_UNRESOLVED",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-PROVIDER-RUFF-DA27",
+      "task_ids": [
+        "M3-BASELINE-SEGMENTATION",
+        "M3-INTENSITY-MORPHOLOGY",
+        "M3-EVENT-WORKFLOW",
+        "M4-PROVIDER-CORE"
+      ],
+      "result": "PASS",
+      "commit": "da2750343990b8fa5be217fec528656c61882c8a",
+      "artifact": {
+        "path": "quality/evidence/m4-provider-core-validation-r38.md",
+        "sha256": "29958d838cd4051be17aaf8c28283883b6b56cef63469758fe1507568f817068"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M3-BASELINE-SEGMENTATION",
+          "implementation_commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+          "matches": false
+        },
+        {
+          "task_id": "M3-INTENSITY-MORPHOLOGY",
+          "implementation_commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+          "matches": false
+        },
+        {
+          "task_id": "M3-EVENT-WORKFLOW",
+          "implementation_commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+          "matches": false
+        },
+        {
+          "task_id": "M4-PROVIDER-CORE",
+          "implementation_commit": "541c17e395cda3faef12748620a1119392219332",
+          "matches": false
+        }
+      ],
+      "required_by": [],
+      "evidence_status": "HISTORICAL_UNRESOLVED",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-PROVIDER-REQCHECK-DA27",
+      "task_ids": [
+        "M3-BASELINE-SEGMENTATION",
+        "M3-INTENSITY-MORPHOLOGY",
+        "M3-EVENT-WORKFLOW",
+        "M4-PROVIDER-CORE"
+      ],
+      "result": "PASS",
+      "commit": "da2750343990b8fa5be217fec528656c61882c8a",
+      "artifact": {
+        "path": "quality/evidence/m4-provider-core-requirement-check-r38.json",
+        "sha256": "f62c1a74567cd1b46d30fe6dcb44f107fdc5fb6eb7c01ee6c49da5af3d4697d0"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M3-BASELINE-SEGMENTATION",
+          "implementation_commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+          "matches": false
+        },
+        {
+          "task_id": "M3-INTENSITY-MORPHOLOGY",
+          "implementation_commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+          "matches": false
+        },
+        {
+          "task_id": "M3-EVENT-WORKFLOW",
+          "implementation_commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+          "matches": false
+        },
+        {
+          "task_id": "M4-PROVIDER-CORE",
+          "implementation_commit": "541c17e395cda3faef12748620a1119392219332",
+          "matches": false
+        }
+      ],
+      "required_by": [],
+      "evidence_status": "HISTORICAL_UNRESOLVED",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-TCP-FOCUSED-C2CF",
+      "task_ids": [
+        "M4-STREAM-RECORDER"
+      ],
+      "result": "PASS",
+      "commit": "c2cff07f43b18513f30b7830b5bbe1ccf10ba64a",
+      "artifact": {
+        "path": "quality/evidence/m4-tcp-stream-validation.md",
+        "sha256": "7c071ad4018b1320b248ceeeee597d61ea521e47b7267141aa5a21216ad747c9"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-STREAM-RECORDER",
+          "implementation_commit": "81abd5b56f272dead37ae5ef787f5d6fbb40c272",
+          "matches": false
+        }
+      ],
+      "required_by": [],
+      "evidence_status": "HISTORICAL_UNRESOLVED",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-TCP-FULL-C2CF",
+      "task_ids": [
+        "M4-STREAM-RECORDER"
+      ],
+      "result": "PASS",
+      "commit": "c2cff07f43b18513f30b7830b5bbe1ccf10ba64a",
+      "artifact": {
+        "path": "quality/evidence/m4-tcp-stream-validation.md",
+        "sha256": "7c071ad4018b1320b248ceeeee597d61ea521e47b7267141aa5a21216ad747c9"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-STREAM-RECORDER",
+          "implementation_commit": "81abd5b56f272dead37ae5ef787f5d6fbb40c272",
+          "matches": false
+        }
+      ],
+      "required_by": [],
+      "evidence_status": "HISTORICAL_UNRESOLVED",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-TCP-RUFF-C2CF",
+      "task_ids": [
+        "M4-STREAM-RECORDER"
+      ],
+      "result": "PASS",
+      "commit": "c2cff07f43b18513f30b7830b5bbe1ccf10ba64a",
+      "artifact": {
+        "path": "quality/evidence/m4-tcp-stream-validation.md",
+        "sha256": "7c071ad4018b1320b248ceeeee597d61ea521e47b7267141aa5a21216ad747c9"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-STREAM-RECORDER",
+          "implementation_commit": "81abd5b56f272dead37ae5ef787f5d6fbb40c272",
+          "matches": false
+        }
+      ],
+      "required_by": [],
+      "evidence_status": "HISTORICAL_UNRESOLVED",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-TCP-REQCHECK-C2CF",
+      "task_ids": [
+        "M4-STREAM-RECORDER"
+      ],
+      "result": "PASS",
+      "commit": "c2cff07f43b18513f30b7830b5bbe1ccf10ba64a",
+      "artifact": {
+        "path": "quality/evidence/m4-tcp-requirement-check.json",
+        "sha256": "f62c1a74567cd1b46d30fe6dcb44f107fdc5fb6eb7c01ee6c49da5af3d4697d0"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-STREAM-RECORDER",
+          "implementation_commit": "81abd5b56f272dead37ae5ef787f5d6fbb40c272",
+          "matches": false
+        }
+      ],
+      "required_by": [],
+      "evidence_status": "HISTORICAL_UNRESOLVED",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-TCP-FOCUSED-B3AA",
+      "task_ids": [
+        "M4-STREAM-RECORDER"
+      ],
+      "result": "PASS",
+      "commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+      "artifact": {
+        "path": "quality/evidence/m4-tcp-stream-validation-r43.md",
+        "sha256": "ec99eb1c4b84d2d8ec23fa5b1b1bdca5c9d4a8a41247249af1d368b52a8e361e"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-STREAM-RECORDER",
+          "implementation_commit": "81abd5b56f272dead37ae5ef787f5d6fbb40c272",
+          "matches": false
+        }
+      ],
+      "required_by": [],
+      "evidence_status": "HISTORICAL_UNRESOLVED",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-TCP-FULL-B3AA",
+      "task_ids": [
+        "M4-STREAM-RECORDER"
+      ],
+      "result": "PASS",
+      "commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+      "artifact": {
+        "path": "quality/evidence/m4-tcp-stream-validation-r43.md",
+        "sha256": "ec99eb1c4b84d2d8ec23fa5b1b1bdca5c9d4a8a41247249af1d368b52a8e361e"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-STREAM-RECORDER",
+          "implementation_commit": "81abd5b56f272dead37ae5ef787f5d6fbb40c272",
+          "matches": false
+        }
+      ],
+      "required_by": [],
+      "evidence_status": "HISTORICAL_UNRESOLVED",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-TCP-RUFF-B3AA",
+      "task_ids": [
+        "M4-STREAM-RECORDER"
+      ],
+      "result": "PASS",
+      "commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+      "artifact": {
+        "path": "quality/evidence/m4-tcp-stream-validation-r43.md",
+        "sha256": "ec99eb1c4b84d2d8ec23fa5b1b1bdca5c9d4a8a41247249af1d368b52a8e361e"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-STREAM-RECORDER",
+          "implementation_commit": "81abd5b56f272dead37ae5ef787f5d6fbb40c272",
+          "matches": false
+        }
+      ],
+      "required_by": [],
+      "evidence_status": "HISTORICAL_UNRESOLVED",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-TCP-REQCHECK-B3AA",
+      "task_ids": [
+        "M4-STREAM-RECORDER"
+      ],
+      "result": "PASS",
+      "commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+      "artifact": {
+        "path": "quality/evidence/m4-tcp-requirement-check-r43.json",
+        "sha256": "f62c1a74567cd1b46d30fe6dcb44f107fdc5fb6eb7c01ee6c49da5af3d4697d0"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-STREAM-RECORDER",
+          "implementation_commit": "81abd5b56f272dead37ae5ef787f5d6fbb40c272",
+          "matches": false
+        }
+      ],
+      "required_by": [],
+      "evidence_status": "HISTORICAL_UNRESOLVED",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-SHARED-FULL-B3AA",
+      "task_ids": [
+        "M3-BASELINE-SEGMENTATION",
+        "M3-INTENSITY-MORPHOLOGY",
+        "M3-EVENT-WORKFLOW",
+        "M4-PROVIDER-CORE",
+        "M4-STREAM-RECORDER"
+      ],
+      "result": "PASS",
+      "commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+      "artifact": {
+        "path": "quality/evidence/m4-tcp-stream-validation-r43.md",
+        "sha256": "ec99eb1c4b84d2d8ec23fa5b1b1bdca5c9d4a8a41247249af1d368b52a8e361e"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M3-BASELINE-SEGMENTATION",
+          "implementation_commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+          "matches": true
+        },
+        {
+          "task_id": "M3-INTENSITY-MORPHOLOGY",
+          "implementation_commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+          "matches": true
+        },
+        {
+          "task_id": "M3-EVENT-WORKFLOW",
+          "implementation_commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+          "matches": true
+        },
+        {
+          "task_id": "M4-PROVIDER-CORE",
+          "implementation_commit": "541c17e395cda3faef12748620a1119392219332",
+          "matches": false
+        },
+        {
+          "task_id": "M4-STREAM-RECORDER",
+          "implementation_commit": "81abd5b56f272dead37ae5ef787f5d6fbb40c272",
+          "matches": false
+        }
+      ],
+      "required_by": [],
+      "evidence_status": "HISTORICAL_UNRESOLVED",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-SHARED-RUFF-B3AA",
+      "task_ids": [
+        "M3-BASELINE-SEGMENTATION",
+        "M3-INTENSITY-MORPHOLOGY",
+        "M3-EVENT-WORKFLOW",
+        "M4-PROVIDER-CORE",
+        "M4-STREAM-RECORDER"
+      ],
+      "result": "PASS",
+      "commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+      "artifact": {
+        "path": "quality/evidence/m4-tcp-stream-validation-r43.md",
+        "sha256": "ec99eb1c4b84d2d8ec23fa5b1b1bdca5c9d4a8a41247249af1d368b52a8e361e"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M3-BASELINE-SEGMENTATION",
+          "implementation_commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+          "matches": true
+        },
+        {
+          "task_id": "M3-INTENSITY-MORPHOLOGY",
+          "implementation_commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+          "matches": true
+        },
+        {
+          "task_id": "M3-EVENT-WORKFLOW",
+          "implementation_commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+          "matches": true
+        },
+        {
+          "task_id": "M4-PROVIDER-CORE",
+          "implementation_commit": "541c17e395cda3faef12748620a1119392219332",
+          "matches": false
+        },
+        {
+          "task_id": "M4-STREAM-RECORDER",
+          "implementation_commit": "81abd5b56f272dead37ae5ef787f5d6fbb40c272",
+          "matches": false
+        }
+      ],
+      "required_by": [],
+      "evidence_status": "HISTORICAL_UNRESOLVED",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-SHARED-REQCHECK-B3AA",
+      "task_ids": [
+        "M3-BASELINE-SEGMENTATION",
+        "M3-INTENSITY-MORPHOLOGY",
+        "M3-EVENT-WORKFLOW",
+        "M4-PROVIDER-CORE",
+        "M4-STREAM-RECORDER"
+      ],
+      "result": "PASS",
+      "commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+      "artifact": {
+        "path": "quality/evidence/m4-tcp-requirement-check-r43.json",
+        "sha256": "f62c1a74567cd1b46d30fe6dcb44f107fdc5fb6eb7c01ee6c49da5af3d4697d0"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M3-BASELINE-SEGMENTATION",
+          "implementation_commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+          "matches": true
+        },
+        {
+          "task_id": "M3-INTENSITY-MORPHOLOGY",
+          "implementation_commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+          "matches": true
+        },
+        {
+          "task_id": "M3-EVENT-WORKFLOW",
+          "implementation_commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+          "matches": true
+        },
+        {
+          "task_id": "M4-PROVIDER-CORE",
+          "implementation_commit": "541c17e395cda3faef12748620a1119392219332",
+          "matches": false
+        },
+        {
+          "task_id": "M4-STREAM-RECORDER",
+          "implementation_commit": "81abd5b56f272dead37ae5ef787f5d6fbb40c272",
+          "matches": false
+        }
+      ],
+      "required_by": [],
+      "evidence_status": "HISTORICAL_UNRESOLVED",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-STREAM-FULL-541C",
+      "task_ids": [
+        "M4-PROVIDER-CORE",
+        "M4-STREAM-RECORDER"
+      ],
+      "result": "PASS",
+      "commit": "541c17e395cda3faef12748620a1119392219332",
+      "artifact": {
+        "path": "quality/evidence/m4-tcp-stream-validation-r45.md",
+        "sha256": "e6e52c30801a5c1bfc6e859eff3a7ebc440e310d792d16e2944813b7c3d03d44"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-PROVIDER-CORE",
+          "implementation_commit": "541c17e395cda3faef12748620a1119392219332",
+          "matches": true
+        },
+        {
+          "task_id": "M4-STREAM-RECORDER",
+          "implementation_commit": "81abd5b56f272dead37ae5ef787f5d6fbb40c272",
+          "matches": false
+        }
+      ],
+      "required_by": [
+        "M4-PROVIDER-CORE",
+        "M4-STREAM-RECORDER"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-STREAM-RUFF-541C",
+      "task_ids": [
+        "M4-PROVIDER-CORE",
+        "M4-STREAM-RECORDER"
+      ],
+      "result": "PASS",
+      "commit": "541c17e395cda3faef12748620a1119392219332",
+      "artifact": {
+        "path": "quality/evidence/m4-tcp-stream-validation-r45.md",
+        "sha256": "e6e52c30801a5c1bfc6e859eff3a7ebc440e310d792d16e2944813b7c3d03d44"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-PROVIDER-CORE",
+          "implementation_commit": "541c17e395cda3faef12748620a1119392219332",
+          "matches": true
+        },
+        {
+          "task_id": "M4-STREAM-RECORDER",
+          "implementation_commit": "81abd5b56f272dead37ae5ef787f5d6fbb40c272",
+          "matches": false
+        }
+      ],
+      "required_by": [
+        "M4-PROVIDER-CORE",
+        "M4-STREAM-RECORDER"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-STREAM-REQCHECK-541C",
+      "task_ids": [
+        "M4-PROVIDER-CORE",
+        "M4-STREAM-RECORDER"
+      ],
+      "result": "PASS",
+      "commit": "541c17e395cda3faef12748620a1119392219332",
+      "artifact": {
+        "path": "quality/evidence/m4-tcp-requirement-check-r45.json",
+        "sha256": "f62c1a74567cd1b46d30fe6dcb44f107fdc5fb6eb7c01ee6c49da5af3d4697d0"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-PROVIDER-CORE",
+          "implementation_commit": "541c17e395cda3faef12748620a1119392219332",
+          "matches": true
+        },
+        {
+          "task_id": "M4-STREAM-RECORDER",
+          "implementation_commit": "81abd5b56f272dead37ae5ef787f5d6fbb40c272",
+          "matches": false
+        }
+      ],
+      "required_by": [
+        "M4-PROVIDER-CORE",
+        "M4-STREAM-RECORDER"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-STREAM-FOCUSED-541C",
+      "task_ids": [
+        "M4-PROVIDER-CORE",
+        "M4-STREAM-RECORDER"
+      ],
+      "result": "PASS",
+      "commit": "541c17e395cda3faef12748620a1119392219332",
+      "artifact": {
+        "path": "quality/evidence/m4-tcp-stream-validation-r45.md",
+        "sha256": "e6e52c30801a5c1bfc6e859eff3a7ebc440e310d792d16e2944813b7c3d03d44"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-PROVIDER-CORE",
+          "implementation_commit": "541c17e395cda3faef12748620a1119392219332",
+          "matches": true
+        },
+        {
+          "task_id": "M4-STREAM-RECORDER",
+          "implementation_commit": "81abd5b56f272dead37ae5ef787f5d6fbb40c272",
+          "matches": false
+        }
+      ],
+      "required_by": [
+        "M4-PROVIDER-CORE",
+        "M4-STREAM-RECORDER"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M3-REVALIDATED-FULL-B3AA",
+      "task_ids": [
+        "M3-BASELINE-SEGMENTATION",
+        "M3-INTENSITY-MORPHOLOGY",
+        "M3-EVENT-WORKFLOW"
+      ],
+      "result": "PASS",
+      "commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+      "artifact": {
+        "path": "quality/evidence/m4-tcp-stream-validation-r43.md",
+        "sha256": "ec99eb1c4b84d2d8ec23fa5b1b1bdca5c9d4a8a41247249af1d368b52a8e361e"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M3-BASELINE-SEGMENTATION",
+          "implementation_commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+          "matches": true
+        },
+        {
+          "task_id": "M3-INTENSITY-MORPHOLOGY",
+          "implementation_commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+          "matches": true
+        },
+        {
+          "task_id": "M3-EVENT-WORKFLOW",
+          "implementation_commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+          "matches": true
+        }
+      ],
+      "required_by": [
+        "M3-BASELINE-SEGMENTATION",
+        "M3-EVENT-WORKFLOW",
+        "M3-INTENSITY-MORPHOLOGY"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M3-REVALIDATED-RUFF-B3AA",
+      "task_ids": [
+        "M3-BASELINE-SEGMENTATION",
+        "M3-INTENSITY-MORPHOLOGY",
+        "M3-EVENT-WORKFLOW"
+      ],
+      "result": "PASS",
+      "commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+      "artifact": {
+        "path": "quality/evidence/m4-tcp-stream-validation-r43.md",
+        "sha256": "ec99eb1c4b84d2d8ec23fa5b1b1bdca5c9d4a8a41247249af1d368b52a8e361e"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M3-BASELINE-SEGMENTATION",
+          "implementation_commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+          "matches": true
+        },
+        {
+          "task_id": "M3-INTENSITY-MORPHOLOGY",
+          "implementation_commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+          "matches": true
+        },
+        {
+          "task_id": "M3-EVENT-WORKFLOW",
+          "implementation_commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+          "matches": true
+        }
+      ],
+      "required_by": [
+        "M3-BASELINE-SEGMENTATION",
+        "M3-EVENT-WORKFLOW",
+        "M3-INTENSITY-MORPHOLOGY"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M3-REVALIDATED-REQCHECK-B3AA",
+      "task_ids": [
+        "M3-BASELINE-SEGMENTATION",
+        "M3-INTENSITY-MORPHOLOGY",
+        "M3-EVENT-WORKFLOW"
+      ],
+      "result": "PASS",
+      "commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+      "artifact": {
+        "path": "quality/evidence/m4-tcp-requirement-check-r43.json",
+        "sha256": "f62c1a74567cd1b46d30fe6dcb44f107fdc5fb6eb7c01ee6c49da5af3d4697d0"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M3-BASELINE-SEGMENTATION",
+          "implementation_commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+          "matches": true
+        },
+        {
+          "task_id": "M3-INTENSITY-MORPHOLOGY",
+          "implementation_commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+          "matches": true
+        },
+        {
+          "task_id": "M3-EVENT-WORKFLOW",
+          "implementation_commit": "b3aaf1e755b547e7983f69146df7a0d5cf3ccff5",
+          "matches": true
+        }
+      ],
+      "required_by": [
+        "M3-BASELINE-SEGMENTATION",
+        "M3-EVENT-WORKFLOW",
+        "M3-INTENSITY-MORPHOLOGY"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-LIVE-FULL-4E72",
+      "task_ids": [
+        "M4-STREAM-RECORDER"
+      ],
+      "result": "PASS",
+      "commit": "4e72ea1e28a67faf8889f4662e565d0f430c4865",
+      "artifact": {
+        "path": "quality/evidence/m4-live-pytest-r48.txt",
+        "sha256": "8eb31a5ffb9938a84311b428092f315a30932000f92894e053397fd5b258b7b4"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-STREAM-RECORDER",
+          "implementation_commit": "81abd5b56f272dead37ae5ef787f5d6fbb40c272",
+          "matches": false
+        }
+      ],
+      "required_by": [
+        "M4-STREAM-RECORDER"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-LIVE-RUFF-4E72",
+      "task_ids": [
+        "M4-STREAM-RECORDER"
+      ],
+      "result": "PASS",
+      "commit": "4e72ea1e28a67faf8889f4662e565d0f430c4865",
+      "artifact": {
+        "path": "quality/evidence/m4-live-ruff-r48.txt",
+        "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-STREAM-RECORDER",
+          "implementation_commit": "81abd5b56f272dead37ae5ef787f5d6fbb40c272",
+          "matches": false
+        }
+      ],
+      "required_by": [
+        "M4-STREAM-RECORDER"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-LIVE-REQCHECK-4E72",
+      "task_ids": [
+        "M4-STREAM-RECORDER"
+      ],
+      "result": "PASS",
+      "commit": "4e72ea1e28a67faf8889f4662e565d0f430c4865",
+      "artifact": {
+        "path": "quality/evidence/m4-live-requirement-check-r48.json",
+        "sha256": "f62c1a74567cd1b46d30fe6dcb44f107fdc5fb6eb7c01ee6c49da5af3d4697d0"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-STREAM-RECORDER",
+          "implementation_commit": "81abd5b56f272dead37ae5ef787f5d6fbb40c272",
+          "matches": false
+        }
+      ],
+      "required_by": [
+        "M4-STREAM-RECORDER"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-LIVE-FULL-AF64",
+      "task_ids": [
+        "M4-STREAM-RECORDER"
+      ],
+      "result": "PASS",
+      "commit": "af64cc83c89bda7a3c801af764da3d828a75aed0",
+      "artifact": {
+        "path": "quality/evidence/m4-live-pytest-af64.txt",
+        "sha256": "5ace8c22861427426b1b1a88aa8c7c23230fb9d45991025a3661408541ed017f"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-STREAM-RECORDER",
+          "implementation_commit": "81abd5b56f272dead37ae5ef787f5d6fbb40c272",
+          "matches": false
+        }
+      ],
+      "required_by": [
+        "M4-STREAM-RECORDER"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-LIVE-RUFF-AF64",
+      "task_ids": [
+        "M4-STREAM-RECORDER"
+      ],
+      "result": "PASS",
+      "commit": "af64cc83c89bda7a3c801af764da3d828a75aed0",
+      "artifact": {
+        "path": "quality/evidence/m4-live-ruff-af64.txt",
+        "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-STREAM-RECORDER",
+          "implementation_commit": "81abd5b56f272dead37ae5ef787f5d6fbb40c272",
+          "matches": false
+        }
+      ],
+      "required_by": [
+        "M4-STREAM-RECORDER"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-LIVE-REQCHECK-AF64",
+      "task_ids": [
+        "M4-STREAM-RECORDER"
+      ],
+      "result": "PASS",
+      "commit": "af64cc83c89bda7a3c801af764da3d828a75aed0",
+      "artifact": {
+        "path": "quality/evidence/m4-live-requirement-check-af64.json",
+        "sha256": "f62c1a74567cd1b46d30fe6dcb44f107fdc5fb6eb7c01ee6c49da5af3d4697d0"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-STREAM-RECORDER",
+          "implementation_commit": "81abd5b56f272dead37ae5ef787f5d6fbb40c272",
+          "matches": false
+        }
+      ],
+      "required_by": [
+        "M4-STREAM-RECORDER"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-LIVE-FULL-DE8944",
+      "task_ids": [
+        "M4-STREAM-RECORDER"
+      ],
+      "result": "PASS",
+      "commit": "de8944ee72bfe08d8bcc4b81dbd307af4f027637",
+      "artifact": {
+        "path": "quality/evidence/m4-live-pytest-de8944.txt",
+        "sha256": "b4d8532d4aa66684ba62fb76eeb27d38faff44e424c48913c789a7e8bb97215a"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-STREAM-RECORDER",
+          "implementation_commit": "81abd5b56f272dead37ae5ef787f5d6fbb40c272",
+          "matches": false
+        }
+      ],
+      "required_by": [
+        "M4-STREAM-RECORDER"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-LIVE-RUFF-DE8944",
+      "task_ids": [
+        "M4-STREAM-RECORDER"
+      ],
+      "result": "PASS",
+      "commit": "de8944ee72bfe08d8bcc4b81dbd307af4f027637",
+      "artifact": {
+        "path": "quality/evidence/m4-live-ruff-de8944.txt",
+        "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-STREAM-RECORDER",
+          "implementation_commit": "81abd5b56f272dead37ae5ef787f5d6fbb40c272",
+          "matches": false
+        }
+      ],
+      "required_by": [
+        "M4-STREAM-RECORDER"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-LIVE-REQCHECK-DE8944",
+      "task_ids": [
+        "M4-STREAM-RECORDER"
+      ],
+      "result": "PASS",
+      "commit": "de8944ee72bfe08d8bcc4b81dbd307af4f027637",
+      "artifact": {
+        "path": "quality/evidence/m4-live-requirement-check-de8944.json",
+        "sha256": "f62c1a74567cd1b46d30fe6dcb44f107fdc5fb6eb7c01ee6c49da5af3d4697d0"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-STREAM-RECORDER",
+          "implementation_commit": "81abd5b56f272dead37ae5ef787f5d6fbb40c272",
+          "matches": false
+        }
+      ],
+      "required_by": [
+        "M4-STREAM-RECORDER"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-LIVE-FULL-AB4A",
+      "task_ids": [
+        "M4-STREAM-RECORDER"
+      ],
+      "result": "PASS",
+      "commit": "ab4a032e03f4ffef3f73e0b4889c4ac4f42b69ea",
+      "artifact": {
+        "path": "quality/evidence/m4-live-pytest-ab4a.txt",
+        "sha256": "6a16a4f0b1432258518c40d5d6bf9100aaf1f9982a68d34c84a5f918f767a477"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-STREAM-RECORDER",
+          "implementation_commit": "81abd5b56f272dead37ae5ef787f5d6fbb40c272",
+          "matches": false
+        }
+      ],
+      "required_by": [
+        "M4-STREAM-RECORDER"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-LIVE-RUFF-AB4A",
+      "task_ids": [
+        "M4-STREAM-RECORDER"
+      ],
+      "result": "PASS",
+      "commit": "ab4a032e03f4ffef3f73e0b4889c4ac4f42b69ea",
+      "artifact": {
+        "path": "quality/evidence/m4-live-ruff-ab4a.txt",
+        "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-STREAM-RECORDER",
+          "implementation_commit": "81abd5b56f272dead37ae5ef787f5d6fbb40c272",
+          "matches": false
+        }
+      ],
+      "required_by": [
+        "M4-STREAM-RECORDER"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-LIVE-REQCHECK-AB4A",
+      "task_ids": [
+        "M4-STREAM-RECORDER"
+      ],
+      "result": "PASS",
+      "commit": "ab4a032e03f4ffef3f73e0b4889c4ac4f42b69ea",
+      "artifact": {
+        "path": "quality/evidence/m4-live-requirement-check-ab4a.json",
+        "sha256": "f62c1a74567cd1b46d30fe6dcb44f107fdc5fb6eb7c01ee6c49da5af3d4697d0"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-STREAM-RECORDER",
+          "implementation_commit": "81abd5b56f272dead37ae5ef787f5d6fbb40c272",
+          "matches": false
+        }
+      ],
+      "required_by": [
+        "M4-STREAM-RECORDER"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-IIO-FULL-9833",
+      "task_ids": [
+        "M4-STREAM-RECORDER"
+      ],
+      "result": "PASS",
+      "commit": "9833185d863f2ff83108c608a71d268d5364fc1b",
+      "artifact": {
+        "path": "quality/evidence/m4-iio-pytest-9833.txt",
+        "sha256": "201cb7e01f35db27cbb1018ee2830872276cb8dbdc7dea8b1850bc29f171f6fb"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-STREAM-RECORDER",
+          "implementation_commit": "81abd5b56f272dead37ae5ef787f5d6fbb40c272",
+          "matches": false
+        }
+      ],
+      "required_by": [
+        "M4-STREAM-RECORDER"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-IIO-RUFF-9833",
+      "task_ids": [
+        "M4-STREAM-RECORDER"
+      ],
+      "result": "PASS",
+      "commit": "9833185d863f2ff83108c608a71d268d5364fc1b",
+      "artifact": {
+        "path": "quality/evidence/m4-iio-ruff-9833.txt",
+        "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-STREAM-RECORDER",
+          "implementation_commit": "81abd5b56f272dead37ae5ef787f5d6fbb40c272",
+          "matches": false
+        }
+      ],
+      "required_by": [
+        "M4-STREAM-RECORDER"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-IIO-REQCHECK-9833",
+      "task_ids": [
+        "M4-STREAM-RECORDER"
+      ],
+      "result": "PASS",
+      "commit": "9833185d863f2ff83108c608a71d268d5364fc1b",
+      "artifact": {
+        "path": "quality/evidence/m4-iio-requirement-check-9833.json",
+        "sha256": "f62c1a74567cd1b46d30fe6dcb44f107fdc5fb6eb7c01ee6c49da5af3d4697d0"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-STREAM-RECORDER",
+          "implementation_commit": "81abd5b56f272dead37ae5ef787f5d6fbb40c272",
+          "matches": false
+        }
+      ],
+      "required_by": [
+        "M4-STREAM-RECORDER"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-IIO-FIX-FULL-5FA6",
+      "task_ids": [
+        "M4-STREAM-RECORDER"
+      ],
+      "result": "PASS",
+      "commit": "5fa6a83b8261a76df93ddaacc4a3713c3f52afaf",
+      "artifact": {
+        "path": "quality/evidence/m4-iio-review-fix-pytest-5fa6.txt",
+        "sha256": "5ae952f070960a6e70ad9014fd1f85ff4319de0fc47da0ec09d28d2844dc1d58"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-STREAM-RECORDER",
+          "implementation_commit": "81abd5b56f272dead37ae5ef787f5d6fbb40c272",
+          "matches": false
+        }
+      ],
+      "required_by": [
+        "M4-STREAM-RECORDER"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-IIO-FIX-RUFF-5FA6",
+      "task_ids": [
+        "M4-STREAM-RECORDER"
+      ],
+      "result": "PASS",
+      "commit": "5fa6a83b8261a76df93ddaacc4a3713c3f52afaf",
+      "artifact": {
+        "path": "quality/evidence/m4-iio-review-fix-ruff-5fa6.txt",
+        "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-STREAM-RECORDER",
+          "implementation_commit": "81abd5b56f272dead37ae5ef787f5d6fbb40c272",
+          "matches": false
+        }
+      ],
+      "required_by": [
+        "M4-STREAM-RECORDER"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-IIO-FIX-REQCHECK-5FA6",
+      "task_ids": [
+        "M4-STREAM-RECORDER"
+      ],
+      "result": "PASS",
+      "commit": "5fa6a83b8261a76df93ddaacc4a3713c3f52afaf",
+      "artifact": {
+        "path": "quality/evidence/m4-iio-review-fix-requirement-check-5fa6.json",
+        "sha256": "f62c1a74567cd1b46d30fe6dcb44f107fdc5fb6eb7c01ee6c49da5af3d4697d0"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-STREAM-RECORDER",
+          "implementation_commit": "81abd5b56f272dead37ae5ef787f5d6fbb40c272",
+          "matches": false
+        }
+      ],
+      "required_by": [
+        "M4-STREAM-RECORDER"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-IIO-FIX-REQCHECK-R54",
+      "task_ids": [
+        "M4-STREAM-RECORDER"
+      ],
+      "result": "PASS",
+      "commit": "5fa6a83b8261a76df93ddaacc4a3713c3f52afaf",
+      "artifact": {
+        "path": "quality/evidence/m4-iio-review-fix-requirement-check-5fa6.json",
+        "sha256": "f62c1a74567cd1b46d30fe6dcb44f107fdc5fb6eb7c01ee6c49da5af3d4697d0"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-STREAM-RECORDER",
+          "implementation_commit": "81abd5b56f272dead37ae5ef787f5d6fbb40c272",
+          "matches": false
+        }
+      ],
+      "required_by": [
+        "M4-STREAM-RECORDER"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-IIO-EVENT-FULL-97D9",
+      "task_ids": [
+        "M4-STREAM-RECORDER"
+      ],
+      "result": "PASS",
+      "commit": "97d9e9e7c0c37d96356d039c5f8de4a4891e09c1",
+      "artifact": {
+        "path": "quality/evidence/m4-iio-event-pytest-local.txt",
+        "sha256": "4f8068de5d22391954cca49231c6834d2dc7aa02bf7a135e501aa835962b604a"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-STREAM-RECORDER",
+          "implementation_commit": "81abd5b56f272dead37ae5ef787f5d6fbb40c272",
+          "matches": false
+        }
+      ],
+      "required_by": [
+        "M4-STREAM-RECORDER"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-IIO-EVENT-RUFF-97D9",
+      "task_ids": [
+        "M4-STREAM-RECORDER"
+      ],
+      "result": "PASS",
+      "commit": "97d9e9e7c0c37d96356d039c5f8de4a4891e09c1",
+      "artifact": {
+        "path": "quality/evidence/m4-iio-event-ruff-local.txt",
+        "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-STREAM-RECORDER",
+          "implementation_commit": "81abd5b56f272dead37ae5ef787f5d6fbb40c272",
+          "matches": false
+        }
+      ],
+      "required_by": [
+        "M4-STREAM-RECORDER"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-IIO-EVENT-REQCHECK-97D9",
+      "task_ids": [
+        "M4-STREAM-RECORDER"
+      ],
+      "result": "PASS",
+      "commit": "97d9e9e7c0c37d96356d039c5f8de4a4891e09c1",
+      "artifact": {
+        "path": "quality/evidence/m4-iio-event-requirement-check-local.json",
+        "sha256": "f62c1a74567cd1b46d30fe6dcb44f107fdc5fb6eb7c01ee6c49da5af3d4697d0"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-STREAM-RECORDER",
+          "implementation_commit": "81abd5b56f272dead37ae5ef787f5d6fbb40c272",
+          "matches": false
+        }
+      ],
+      "required_by": [
+        "M4-STREAM-RECORDER"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-IIO-EVENT-REQCHECK-R56",
+      "task_ids": [
+        "M4-STREAM-RECORDER"
+      ],
+      "result": "PASS",
+      "commit": "97d9e9e7c0c37d96356d039c5f8de4a4891e09c1",
+      "artifact": {
+        "path": "quality/evidence/m4-iio-event-requirement-check-r56.json",
+        "sha256": "f62c1a74567cd1b46d30fe6dcb44f107fdc5fb6eb7c01ee6c49da5af3d4697d0"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-STREAM-RECORDER",
+          "implementation_commit": "81abd5b56f272dead37ae5ef787f5d6fbb40c272",
+          "matches": false
+        }
+      ],
+      "required_by": [
+        "M4-STREAM-RECORDER"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-LIVE-EVENT-FULL-075C",
+      "task_ids": [
+        "M4-STREAM-RECORDER"
+      ],
+      "result": "PASS",
+      "commit": "075c7a6ad4654bbf394e5668ee26893bece312ca",
+      "artifact": {
+        "path": "quality/evidence/m4-live-event-pytest-final.txt",
+        "sha256": "bdad43708e4455edb961889b7dddf7100710af7c0cedecf4977d66cc4a3794d7"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-STREAM-RECORDER",
+          "implementation_commit": "81abd5b56f272dead37ae5ef787f5d6fbb40c272",
+          "matches": false
+        }
+      ],
+      "required_by": [
+        "M4-STREAM-RECORDER"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-LIVE-EVENT-RUFF-075C",
+      "task_ids": [
+        "M4-STREAM-RECORDER"
+      ],
+      "result": "PASS",
+      "commit": "075c7a6ad4654bbf394e5668ee26893bece312ca",
+      "artifact": {
+        "path": "quality/evidence/m4-live-event-ruff-final.txt",
+        "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-STREAM-RECORDER",
+          "implementation_commit": "81abd5b56f272dead37ae5ef787f5d6fbb40c272",
+          "matches": false
+        }
+      ],
+      "required_by": [
+        "M4-STREAM-RECORDER"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-LIVE-EVENT-REQCHECK-075C",
+      "task_ids": [
+        "M4-STREAM-RECORDER"
+      ],
+      "result": "PASS",
+      "commit": "075c7a6ad4654bbf394e5668ee26893bece312ca",
+      "artifact": {
+        "path": "quality/evidence/m4-live-event-requirement-check-final.json",
+        "sha256": "f62c1a74567cd1b46d30fe6dcb44f107fdc5fb6eb7c01ee6c49da5af3d4697d0"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-STREAM-RECORDER",
+          "implementation_commit": "81abd5b56f272dead37ae5ef787f5d6fbb40c272",
+          "matches": false
+        }
+      ],
+      "required_by": [
+        "M4-STREAM-RECORDER"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-LIVE-EVENT-FOCUSED-R58",
+      "task_ids": [
+        "M4-STREAM-RECORDER"
+      ],
+      "result": "PASS",
+      "commit": "201a2744a4fb5e440e9a3606e6abbb69140123de",
+      "artifact": {
+        "path": "quality/evidence/m4-live-event-focused-r58.txt",
+        "sha256": "15048d16952f773d966c53cdff0777cf5bd2af8b523417c4ce184a0cf1dcb8a3"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-STREAM-RECORDER",
+          "implementation_commit": "81abd5b56f272dead37ae5ef787f5d6fbb40c272",
+          "matches": false
+        }
+      ],
+      "required_by": [
+        "M4-STREAM-RECORDER"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-LIVE-EVENT-FULL-R58",
+      "task_ids": [
+        "M4-STREAM-RECORDER"
+      ],
+      "result": "PASS",
+      "commit": "201a2744a4fb5e440e9a3606e6abbb69140123de",
+      "artifact": {
+        "path": "quality/evidence/m4-live-event-pytest-r58.txt",
+        "sha256": "b03af7de09868d937025238a8d81698ed9cf8e7d785b0031d7e642e46d0bd3a5"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-STREAM-RECORDER",
+          "implementation_commit": "81abd5b56f272dead37ae5ef787f5d6fbb40c272",
+          "matches": false
+        }
+      ],
+      "required_by": [
+        "M4-STREAM-RECORDER"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-LIVE-EVENT-RUFF-R58",
+      "task_ids": [
+        "M4-STREAM-RECORDER"
+      ],
+      "result": "PASS",
+      "commit": "201a2744a4fb5e440e9a3606e6abbb69140123de",
+      "artifact": {
+        "path": "quality/evidence/m4-live-event-ruff-r58.txt",
+        "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-STREAM-RECORDER",
+          "implementation_commit": "81abd5b56f272dead37ae5ef787f5d6fbb40c272",
+          "matches": false
+        }
+      ],
+      "required_by": [
+        "M4-STREAM-RECORDER"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-LIVE-EVENT-FULL-R59",
+      "task_ids": [
+        "M4-STREAM-RECORDER"
+      ],
+      "result": "PASS",
+      "commit": "81abd5b56f272dead37ae5ef787f5d6fbb40c272",
+      "artifact": {
+        "path": "quality/evidence/m4-live-event-pytest-r59.txt",
+        "sha256": "926c407b05300c62d94bc528af507a5083f19410ee907fd117d6a48cb5a94793"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-STREAM-RECORDER",
+          "implementation_commit": "81abd5b56f272dead37ae5ef787f5d6fbb40c272",
+          "matches": true
+        }
+      ],
+      "required_by": [
+        "M4-STREAM-RECORDER"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-LIVE-EVENT-RUFF-R59",
+      "task_ids": [
+        "M4-STREAM-RECORDER"
+      ],
+      "result": "PASS",
+      "commit": "81abd5b56f272dead37ae5ef787f5d6fbb40c272",
+      "artifact": {
+        "path": "quality/evidence/m4-live-event-ruff-r59.txt",
+        "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-STREAM-RECORDER",
+          "implementation_commit": "81abd5b56f272dead37ae5ef787f5d6fbb40c272",
+          "matches": true
+        }
+      ],
+      "required_by": [
+        "M4-STREAM-RECORDER"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-HW01-SYSFS-29",
+      "task_ids": [
+        "M4-HW01-SYSFS-POLLING"
+      ],
+      "result": "PASS",
+      "commit": "67b3bd8a08c6fcdc1519e12d4124dfe174c86779",
+      "artifact": {
+        "path": "quality/evidence/m4-hw01-sysfs-validation.md",
+        "sha256": "be8fce5835a1de819e5fe93c1e9a833d2254041f26c8f0c95fc8a264d621e86e"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-HW01-SYSFS-POLLING",
+          "implementation_commit": "5571ac35513ba46e309d52d31a179a8635ff731f",
+          "matches": false
+        }
+      ],
+      "required_by": [],
+      "evidence_status": "HISTORICAL_UNRESOLVED",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-HW01-REQCHECK",
+      "task_ids": [
+        "M4-HW01-SYSFS-POLLING"
+      ],
+      "result": "PASS",
+      "commit": "67b3bd8a08c6fcdc1519e12d4124dfe174c86779",
+      "artifact": {
+        "path": "quality/evidence/m4-hw01-sysfs-validation.md",
+        "sha256": "be8fce5835a1de819e5fe93c1e9a833d2254041f26c8f0c95fc8a264d621e86e"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-HW01-SYSFS-POLLING",
+          "implementation_commit": "5571ac35513ba46e309d52d31a179a8635ff731f",
+          "matches": false
+        }
+      ],
+      "required_by": [],
+      "evidence_status": "HISTORICAL_UNRESOLVED",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-HW01-SYSFS-32",
+      "task_ids": [
+        "M4-HW01-SYSFS-POLLING"
+      ],
+      "result": "PASS",
+      "commit": "5571ac35513ba46e309d52d31a179a8635ff731f",
+      "artifact": {
+        "path": "quality/evidence/m4-hw01-sysfs-review-fix.md",
+        "sha256": "48eee4a5f4e2cf3fd7342ffa828358c476ebf73fc5719a128c2c1c76fa92c1e8"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-HW01-SYSFS-POLLING",
+          "implementation_commit": "5571ac35513ba46e309d52d31a179a8635ff731f",
+          "matches": true
+        }
+      ],
+      "required_by": [
+        "M4-HW01-SYSFS-POLLING"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-HW01-RUFF-FIX",
+      "task_ids": [
+        "M4-HW01-SYSFS-POLLING"
+      ],
+      "result": "PASS",
+      "commit": "5571ac35513ba46e309d52d31a179a8635ff731f",
+      "artifact": {
+        "path": "quality/evidence/m4-hw01-sysfs-review-fix.md",
+        "sha256": "48eee4a5f4e2cf3fd7342ffa828358c476ebf73fc5719a128c2c1c76fa92c1e8"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-HW01-SYSFS-POLLING",
+          "implementation_commit": "5571ac35513ba46e309d52d31a179a8635ff731f",
+          "matches": true
+        }
+      ],
+      "required_by": [
+        "M4-HW01-SYSFS-POLLING"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-HW01-REQCHECK-FIX",
+      "task_ids": [
+        "M4-HW01-SYSFS-POLLING"
+      ],
+      "result": "PASS",
+      "commit": "5571ac35513ba46e309d52d31a179a8635ff731f",
+      "artifact": {
+        "path": "quality/evidence/m4-hw01-sysfs-review-fix.md",
+        "sha256": "48eee4a5f4e2cf3fd7342ffa828358c476ebf73fc5719a128c2c1c76fa92c1e8"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-HW01-SYSFS-POLLING",
+          "implementation_commit": "5571ac35513ba46e309d52d31a179a8635ff731f",
+          "matches": true
+        }
+      ],
+      "required_by": [
+        "M4-HW01-SYSFS-POLLING"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-COLLECTOR-TOOLCHAIN-PROBE-HOST",
+      "task_ids": [
+        "M4-EMBEDDED-COLLECTOR-C1"
+      ],
+      "result": "PASS",
+      "commit": "6964170f86eda42e5299016b731547c94d1c3983",
+      "artifact": {
+        "path": "quality/evidence/m4-embedded-collector-host-probe.txt",
+        "sha256": "210e00b59acfd40e15cf02326fdd517beb8dfa1098efcce1c93178af0f8200ec"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-EMBEDDED-COLLECTOR-C1",
+          "implementation_commit": "c46ce02cafe70dc53315f06476d0fdcc17c7c5b3",
+          "matches": false
+        }
+      ],
+      "required_by": [],
+      "evidence_status": "HISTORICAL_UNRESOLVED",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-COLLECTOR-C1-PY310-8B05E2",
+      "task_ids": [
+        "M4-EMBEDDED-COLLECTOR-C1"
+      ],
+      "result": "PASS",
+      "commit": "8b05e2f72c72e115860e2e70d784eab4a008c0f0",
+      "artifact": {
+        "path": "quality/evidence/m4-embedded-collector-c1.md",
+        "sha256": "ce729061c21b893fdd4922bfb0d2fc286999aa0065d001cc5c0e3d36ff959686"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-EMBEDDED-COLLECTOR-C1",
+          "implementation_commit": "c46ce02cafe70dc53315f06476d0fdcc17c7c5b3",
+          "matches": false
+        }
+      ],
+      "required_by": [],
+      "evidence_status": "HISTORICAL_UNRESOLVED",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-COLLECTOR-C1-PY311-8B05E2",
+      "task_ids": [
+        "M4-EMBEDDED-COLLECTOR-C1"
+      ],
+      "result": "PASS",
+      "commit": "8b05e2f72c72e115860e2e70d784eab4a008c0f0",
+      "artifact": {
+        "path": "quality/evidence/m4-embedded-collector-c1.md",
+        "sha256": "ce729061c21b893fdd4922bfb0d2fc286999aa0065d001cc5c0e3d36ff959686"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-EMBEDDED-COLLECTOR-C1",
+          "implementation_commit": "c46ce02cafe70dc53315f06476d0fdcc17c7c5b3",
+          "matches": false
+        }
+      ],
+      "required_by": [],
+      "evidence_status": "HISTORICAL_UNRESOLVED",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-COLLECTOR-C1-RUFF-8B05E2",
+      "task_ids": [
+        "M4-EMBEDDED-COLLECTOR-C1"
+      ],
+      "result": "PASS",
+      "commit": "8b05e2f72c72e115860e2e70d784eab4a008c0f0",
+      "artifact": {
+        "path": "quality/evidence/m4-embedded-collector-c1.md",
+        "sha256": "ce729061c21b893fdd4922bfb0d2fc286999aa0065d001cc5c0e3d36ff959686"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-EMBEDDED-COLLECTOR-C1",
+          "implementation_commit": "c46ce02cafe70dc53315f06476d0fdcc17c7c5b3",
+          "matches": false
+        }
+      ],
+      "required_by": [],
+      "evidence_status": "HISTORICAL_UNRESOLVED",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-COLLECTOR-C1-FORMAT-8B05E2",
+      "task_ids": [
+        "M4-EMBEDDED-COLLECTOR-C1"
+      ],
+      "result": "PASS",
+      "commit": "8b05e2f72c72e115860e2e70d784eab4a008c0f0",
+      "artifact": {
+        "path": "quality/evidence/m4-embedded-collector-c1.md",
+        "sha256": "ce729061c21b893fdd4922bfb0d2fc286999aa0065d001cc5c0e3d36ff959686"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-EMBEDDED-COLLECTOR-C1",
+          "implementation_commit": "c46ce02cafe70dc53315f06476d0fdcc17c7c5b3",
+          "matches": false
+        }
+      ],
+      "required_by": [],
+      "evidence_status": "HISTORICAL_UNRESOLVED",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-COLLECTOR-C1-REQCHECK-8B05E2",
+      "task_ids": [
+        "M4-EMBEDDED-COLLECTOR-C1"
+      ],
+      "result": "PASS",
+      "commit": "8b05e2f72c72e115860e2e70d784eab4a008c0f0",
+      "artifact": {
+        "path": "quality/evidence/m4-embedded-collector-c1.md",
+        "sha256": "ce729061c21b893fdd4922bfb0d2fc286999aa0065d001cc5c0e3d36ff959686"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-EMBEDDED-COLLECTOR-C1",
+          "implementation_commit": "c46ce02cafe70dc53315f06476d0fdcc17c7c5b3",
+          "matches": false
+        }
+      ],
+      "required_by": [],
+      "evidence_status": "HISTORICAL_UNRESOLVED",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-COLLECTOR-C1-ZIPAPP-8B05E2",
+      "task_ids": [
+        "M4-EMBEDDED-COLLECTOR-C1"
+      ],
+      "result": "PASS",
+      "commit": "8b05e2f72c72e115860e2e70d784eab4a008c0f0",
+      "artifact": {
+        "path": "quality/evidence/m4-embedded-collector-c1.md",
+        "sha256": "ce729061c21b893fdd4922bfb0d2fc286999aa0065d001cc5c0e3d36ff959686"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-EMBEDDED-COLLECTOR-C1",
+          "implementation_commit": "c46ce02cafe70dc53315f06476d0fdcc17c7c5b3",
+          "matches": false
+        }
+      ],
+      "required_by": [],
+      "evidence_status": "HISTORICAL_UNRESOLVED",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-COLLECTOR-C1-ZIPAPP-SMOKE-8B05E2",
+      "task_ids": [
+        "M4-EMBEDDED-COLLECTOR-C1"
+      ],
+      "result": "PASS",
+      "commit": "8b05e2f72c72e115860e2e70d784eab4a008c0f0",
+      "artifact": {
+        "path": "quality/evidence/m4-embedded-collector-c1.md",
+        "sha256": "ce729061c21b893fdd4922bfb0d2fc286999aa0065d001cc5c0e3d36ff959686"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-EMBEDDED-COLLECTOR-C1",
+          "implementation_commit": "c46ce02cafe70dc53315f06476d0fdcc17c7c5b3",
+          "matches": false
+        }
+      ],
+      "required_by": [],
+      "evidence_status": "HISTORICAL_UNRESOLVED",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-COLLECTOR-C1-PY310-C46CE02",
+      "task_ids": [
+        "M4-EMBEDDED-COLLECTOR-C1"
+      ],
+      "result": "PASS",
+      "commit": "c46ce02cafe70dc53315f06476d0fdcc17c7c5b3",
+      "artifact": {
+        "path": "quality/evidence/m4-embedded-collector-c1-reviewfix.md",
+        "sha256": "875c172ef760570ad6a3ef0c2d5841a3d3b4ab453310a5410f7e0d5186f8f7c4"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-EMBEDDED-COLLECTOR-C1",
+          "implementation_commit": "c46ce02cafe70dc53315f06476d0fdcc17c7c5b3",
+          "matches": true
+        }
+      ],
+      "required_by": [
+        "M4-EMBEDDED-COLLECTOR-C1"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-COLLECTOR-C1-PY311-C46CE02",
+      "task_ids": [
+        "M4-EMBEDDED-COLLECTOR-C1"
+      ],
+      "result": "PASS",
+      "commit": "c46ce02cafe70dc53315f06476d0fdcc17c7c5b3",
+      "artifact": {
+        "path": "quality/evidence/m4-embedded-collector-c1-reviewfix.md",
+        "sha256": "875c172ef760570ad6a3ef0c2d5841a3d3b4ab453310a5410f7e0d5186f8f7c4"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-EMBEDDED-COLLECTOR-C1",
+          "implementation_commit": "c46ce02cafe70dc53315f06476d0fdcc17c7c5b3",
+          "matches": true
+        }
+      ],
+      "required_by": [
+        "M4-EMBEDDED-COLLECTOR-C1"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-COLLECTOR-C1-RUFF-C46CE02",
+      "task_ids": [
+        "M4-EMBEDDED-COLLECTOR-C1"
+      ],
+      "result": "PASS",
+      "commit": "c46ce02cafe70dc53315f06476d0fdcc17c7c5b3",
+      "artifact": {
+        "path": "quality/evidence/m4-embedded-collector-c1-reviewfix.md",
+        "sha256": "875c172ef760570ad6a3ef0c2d5841a3d3b4ab453310a5410f7e0d5186f8f7c4"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-EMBEDDED-COLLECTOR-C1",
+          "implementation_commit": "c46ce02cafe70dc53315f06476d0fdcc17c7c5b3",
+          "matches": true
+        }
+      ],
+      "required_by": [
+        "M4-EMBEDDED-COLLECTOR-C1"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-COLLECTOR-C1-FORMAT-C46CE02",
+      "task_ids": [
+        "M4-EMBEDDED-COLLECTOR-C1"
+      ],
+      "result": "PASS",
+      "commit": "c46ce02cafe70dc53315f06476d0fdcc17c7c5b3",
+      "artifact": {
+        "path": "quality/evidence/m4-embedded-collector-c1-reviewfix.md",
+        "sha256": "875c172ef760570ad6a3ef0c2d5841a3d3b4ab453310a5410f7e0d5186f8f7c4"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-EMBEDDED-COLLECTOR-C1",
+          "implementation_commit": "c46ce02cafe70dc53315f06476d0fdcc17c7c5b3",
+          "matches": true
+        }
+      ],
+      "required_by": [
+        "M4-EMBEDDED-COLLECTOR-C1"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-COLLECTOR-C1-REQCHECK-C46CE02",
+      "task_ids": [
+        "M4-EMBEDDED-COLLECTOR-C1"
+      ],
+      "result": "PASS",
+      "commit": "c46ce02cafe70dc53315f06476d0fdcc17c7c5b3",
+      "artifact": {
+        "path": "quality/evidence/m4-embedded-collector-c1-reviewfix.md",
+        "sha256": "875c172ef760570ad6a3ef0c2d5841a3d3b4ab453310a5410f7e0d5186f8f7c4"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-EMBEDDED-COLLECTOR-C1",
+          "implementation_commit": "c46ce02cafe70dc53315f06476d0fdcc17c7c5b3",
+          "matches": true
+        }
+      ],
+      "required_by": [
+        "M4-EMBEDDED-COLLECTOR-C1"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-COLLECTOR-C1-ZIPAPP-C46CE02",
+      "task_ids": [
+        "M4-EMBEDDED-COLLECTOR-C1"
+      ],
+      "result": "PASS",
+      "commit": "c46ce02cafe70dc53315f06476d0fdcc17c7c5b3",
+      "artifact": {
+        "path": "quality/evidence/m4-embedded-collector-c1-reviewfix.md",
+        "sha256": "875c172ef760570ad6a3ef0c2d5841a3d3b4ab453310a5410f7e0d5186f8f7c4"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-EMBEDDED-COLLECTOR-C1",
+          "implementation_commit": "c46ce02cafe70dc53315f06476d0fdcc17c7c5b3",
+          "matches": true
+        }
+      ],
+      "required_by": [
+        "M4-EMBEDDED-COLLECTOR-C1"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-COLLECTOR-C1-ZIPAPP-SMOKE-C46CE02",
+      "task_ids": [
+        "M4-EMBEDDED-COLLECTOR-C1"
+      ],
+      "result": "PASS",
+      "commit": "c46ce02cafe70dc53315f06476d0fdcc17c7c5b3",
+      "artifact": {
+        "path": "quality/evidence/m4-embedded-collector-c1-reviewfix.md",
+        "sha256": "875c172ef760570ad6a3ef0c2d5841a3d3b4ab453310a5410f7e0d5186f8f7c4"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-EMBEDDED-COLLECTOR-C1",
+          "implementation_commit": "c46ce02cafe70dc53315f06476d0fdcc17c7c5b3",
+          "matches": true
+        }
+      ],
+      "required_by": [
+        "M4-EMBEDDED-COLLECTOR-C1"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-COLLECTOR-C2-PY310-C11CC4B",
+      "task_ids": [
+        "M4-EMBEDDED-COLLECTOR-C2"
+      ],
+      "result": "PASS",
+      "commit": "c11cc4b195b7a5c68d8f8522516b1dcffcec5139",
+      "artifact": {
+        "path": "quality/evidence/m4-embedded-collector-c2-py310.log",
+        "sha256": "87bd98bb04bcd8c4fda34fa06b90b1cede62f722f69f894791eabdc57e512622"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-EMBEDDED-COLLECTOR-C2",
+          "implementation_commit": "94fc489eda63a3d92b71ed6c5c18010d25f72755",
+          "matches": false
+        }
+      ],
+      "required_by": [],
+      "evidence_status": "HISTORICAL_UNRESOLVED",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-COLLECTOR-C2-FULL-PY311-C11CC4B",
+      "task_ids": [
+        "M4-EMBEDDED-COLLECTOR-C2"
+      ],
+      "result": "PASS",
+      "commit": "c11cc4b195b7a5c68d8f8522516b1dcffcec5139",
+      "artifact": {
+        "path": "quality/evidence/m4-embedded-collector-c2-py311-full.log",
+        "sha256": "eaf719f4447179300ddd56d4f1b6ae56d9d0cb3d3ad1f8b8d4b6f2ef9a04367d"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-EMBEDDED-COLLECTOR-C2",
+          "implementation_commit": "94fc489eda63a3d92b71ed6c5c18010d25f72755",
+          "matches": false
+        }
+      ],
+      "required_by": [],
+      "evidence_status": "HISTORICAL_UNRESOLVED",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-COLLECTOR-C2-RUFF-C11CC4B",
+      "task_ids": [
+        "M4-EMBEDDED-COLLECTOR-C2"
+      ],
+      "result": "PASS",
+      "commit": "c11cc4b195b7a5c68d8f8522516b1dcffcec5139",
+      "artifact": {
+        "path": "quality/evidence/m4-embedded-collector-c2-ruff.log",
+        "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-EMBEDDED-COLLECTOR-C2",
+          "implementation_commit": "94fc489eda63a3d92b71ed6c5c18010d25f72755",
+          "matches": false
+        }
+      ],
+      "required_by": [],
+      "evidence_status": "HISTORICAL_UNRESOLVED",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-COLLECTOR-C2-FORMAT-C11CC4B",
+      "task_ids": [
+        "M4-EMBEDDED-COLLECTOR-C2"
+      ],
+      "result": "PASS",
+      "commit": "c11cc4b195b7a5c68d8f8522516b1dcffcec5139",
+      "artifact": {
+        "path": "quality/evidence/m4-embedded-collector-c2-format.log",
+        "sha256": "3bc53bf3e981a98a34a852e175bf9b77af841edea74fca595d9aedcbaf9a4938"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-EMBEDDED-COLLECTOR-C2",
+          "implementation_commit": "94fc489eda63a3d92b71ed6c5c18010d25f72755",
+          "matches": false
+        }
+      ],
+      "required_by": [],
+      "evidence_status": "HISTORICAL_UNRESOLVED",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-COLLECTOR-C2-PY310-94FC489",
+      "task_ids": [
+        "M4-EMBEDDED-COLLECTOR-C2"
+      ],
+      "result": "PASS",
+      "commit": "94fc489eda63a3d92b71ed6c5c18010d25f72755",
+      "artifact": {
+        "path": "quality/evidence/m4-embedded-collector-c2-py310-94fc489.log",
+        "sha256": "55ad17c0ab79bc4cb07ae4829820d020261831a4f7b1c57e57dc404ffe3f1f13"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-EMBEDDED-COLLECTOR-C2",
+          "implementation_commit": "94fc489eda63a3d92b71ed6c5c18010d25f72755",
+          "matches": true
+        }
+      ],
+      "required_by": [
+        "M4-EMBEDDED-COLLECTOR-C2"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-COLLECTOR-C2-FULL-PY311-94FC489",
+      "task_ids": [
+        "M4-EMBEDDED-COLLECTOR-C2"
+      ],
+      "result": "PASS",
+      "commit": "94fc489eda63a3d92b71ed6c5c18010d25f72755",
+      "artifact": {
+        "path": "quality/evidence/m4-embedded-collector-c2-py311-full-94fc489.log",
+        "sha256": "5b56ada885c8283585ae952111e49f821c2498df96859b713186bab698e7775b"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-EMBEDDED-COLLECTOR-C2",
+          "implementation_commit": "94fc489eda63a3d92b71ed6c5c18010d25f72755",
+          "matches": true
+        }
+      ],
+      "required_by": [
+        "M4-EMBEDDED-COLLECTOR-C2"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-COLLECTOR-C2-RUFF-94FC489",
+      "task_ids": [
+        "M4-EMBEDDED-COLLECTOR-C2"
+      ],
+      "result": "PASS",
+      "commit": "94fc489eda63a3d92b71ed6c5c18010d25f72755",
+      "artifact": {
+        "path": "quality/evidence/m4-embedded-collector-c2-ruff-94fc489.log",
+        "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-EMBEDDED-COLLECTOR-C2",
+          "implementation_commit": "94fc489eda63a3d92b71ed6c5c18010d25f72755",
+          "matches": true
+        }
+      ],
+      "required_by": [
+        "M4-EMBEDDED-COLLECTOR-C2"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-COLLECTOR-C2-FORMAT-94FC489",
+      "task_ids": [
+        "M4-EMBEDDED-COLLECTOR-C2"
+      ],
+      "result": "PASS",
+      "commit": "94fc489eda63a3d92b71ed6c5c18010d25f72755",
+      "artifact": {
+        "path": "quality/evidence/m4-embedded-collector-c2-format-94fc489.log",
+        "sha256": "3bc53bf3e981a98a34a852e175bf9b77af841edea74fca595d9aedcbaf9a4938"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-EMBEDDED-COLLECTOR-C2",
+          "implementation_commit": "94fc489eda63a3d92b71ed6c5c18010d25f72755",
+          "matches": true
+        }
+      ],
+      "required_by": [
+        "M4-EMBEDDED-COLLECTOR-C2"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-COLLECTOR-C2-UV-CI-94FC489",
+      "task_ids": [
+        "M4-EMBEDDED-COLLECTOR-C2"
+      ],
+      "result": "PASS",
+      "commit": "94fc489eda63a3d92b71ed6c5c18010d25f72755",
+      "artifact": {
+        "path": "quality/evidence/m4-embedded-collector-c2-uv-tests-94fc489.log",
+        "sha256": "2651366684ff91144dddacd733522fc5009472516e2d0368bd512d01c55a09cc"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-EMBEDDED-COLLECTOR-C2",
+          "implementation_commit": "94fc489eda63a3d92b71ed6c5c18010d25f72755",
+          "matches": true
+        }
+      ],
+      "required_by": [
+        "M4-EMBEDDED-COLLECTOR-C2"
+      ],
+      "evidence_status": "REQUIRED_STALE",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-COLLECTOR-C2-REQCHECK-R70",
+      "task_ids": [
+        "M4-EMBEDDED-COLLECTOR-C2"
+      ],
+      "result": "PASS",
+      "commit": "2f4a4dc629bb17c25a7116ef29e7d71d98c6f723",
+      "artifact": {
+        "path": "quality/evidence/m4-embedded-collector-c2-requirement-check-r70.json",
+        "sha256": "853cee6b99d8e9282eca00fbdc5a779fd93f949926b7dd9a8ccdfc09e61dc5ad"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-EMBEDDED-COLLECTOR-C2",
+          "implementation_commit": "94fc489eda63a3d92b71ed6c5c18010d25f72755",
+          "matches": false
+        }
+      ],
+      "required_by": [],
+      "evidence_status": "HISTORICAL_UNRESOLVED",
+      "superseded_by": {}
+    },
+    {
+      "test_id": "TEST-M4-COLLECTOR-C2-PROGRESSCHECK-R69",
+      "task_ids": [
+        "M4-EMBEDDED-COLLECTOR-C2"
+      ],
+      "result": "PASS",
+      "commit": "2f4a4dc629bb17c25a7116ef29e7d71d98c6f723",
+      "artifact": {
+        "path": "quality/evidence/m4-embedded-collector-c2-progress-check-r69-final.json",
+        "sha256": "1f30aa78d69c3ac31ac82eeb6cc18b4db4d7cec5bc14d45326e0f3378dc451f3"
+      },
+      "matches_implementation": false,
+      "task_comparisons": [
+        {
+          "task_id": "M4-EMBEDDED-COLLECTOR-C2",
+          "implementation_commit": "94fc489eda63a3d92b71ed6c5c18010d25f72755",
+          "matches": false
+        }
+      ],
+      "required_by": [],
+      "evidence_status": "HISTORICAL_UNRESOLVED",
+      "superseded_by": {}
+    }
+  ],
+  "stale_tests": [
+    "TEST-M1-CORE-CI-070",
+    "TEST-M1-CORE-CI-6BB",
+    "TEST-M1-CORE-FULL-070",
+    "TEST-M1-CORE-FULL-6BB",
+    "TEST-M1-CORE-REVALIDATE-519",
+    "TEST-M1-CORE-RUFF-070",
+    "TEST-M1-CORE-RUFF-519",
+    "TEST-M1-CORE-RUFF-6BB",
+    "TEST-M1-FULL-781B",
+    "TEST-M1-GUI-BOUNDS-FA7",
+    "TEST-M1-GUI-FLOW-CI-070",
+    "TEST-M1-GUI-FLOW-FULL-070",
+    "TEST-M1-GUI-FLOW-RUFF-070",
+    "TEST-M1-PERF-CLEANPATH-AD67",
+    "TEST-M1-PERF-OBS-80DB",
+    "TEST-M1-PERF-RUFF-80DB",
+    "TEST-M1-PERF-RUFF-AD67",
+    "TEST-M1-PLAYBACK-CI-781B",
+    "TEST-M1-PLAYBACK-FULL-781B",
+    "TEST-M1-PLAYBACK-RUFF-781B",
+    "TEST-M1-RESIDUAL-CI-99EA",
+    "TEST-M1-RESIDUAL-FULL-99EA",
+    "TEST-M1-REVIEW-FULL-3C18",
+    "TEST-M1-REVIEW-MAIN-CI-311-AB5E",
+    "TEST-M1-REVIEW-MAIN-CI-312-AB5E",
+    "TEST-M1-REVIEW-RUFF-3C18",
+    "TEST-M1-RUFF-781B",
+    "TEST-M1-TXT-CI-20",
+    "TEST-M1-TXT-LOCAL-C133",
+    "TEST-M1-TXT-RUFF-C133",
+    "TEST-M2-ANALYSIS-WORKFLOW-LOCAL-FA7",
+    "TEST-M2-ANTIALIAS-CI-817",
+    "TEST-M2-ANTIALIAS-LOCAL-817",
+    "TEST-M2-CAL-FIT-CI-18",
+    "TEST-M2-CAL-FIT-LOCAL-54C",
+    "TEST-M2-CAL-FIT-RUFF-54C",
+    "TEST-M2-CALIBRATION-CI-21EC",
+    "TEST-M2-CALIBRATION-LOCAL-21EC",
+    "TEST-M2-FREQUENCY-LOCAL-D911",
+    "TEST-M2-FREQUENCY-LOCAL-DC44A5C",
+    "TEST-M2-SAMPLING-CORRECTION-CI-817",
+    "TEST-M2-SAMPLING-CORRECTION-LOCAL-817",
+    "TEST-M2-SAMPLING-LOCAL-E28",
+    "TEST-M2-TEMP-CI-19",
+    "TEST-M2-TEMP-LOCAL-D371",
+    "TEST-M2-TEMP-RUFF-D371",
+    "TEST-M2-TEMP-SERIES-DB511",
+    "TEST-M2-TEMP-SERIES-REQCHECK-ADDF",
+    "TEST-M2-TEMP-SERIES-RUFF-DB511",
+    "TEST-M2-TIME-DOMAIN-LOCAL-A4BC",
+    "TEST-M2-WORKFLOW-CI-17",
+    "TEST-M3-EVENTS-FULL-457B",
+    "TEST-M3-EVENTS-FULL-7708",
+    "TEST-M3-EVENTS-FULL-7AA7",
+    "TEST-M3-EVENTS-REQCHECK-457B",
+    "TEST-M3-EVENTS-REQCHECK-7708",
+    "TEST-M3-EVENTS-REQCHECK-7AA7",
+    "TEST-M3-EVENTS-RUFF-457B",
+    "TEST-M3-EVENTS-RUFF-7708",
+    "TEST-M3-EVENTS-RUFF-7AA7",
+    "TEST-M3-REVALIDATED-FULL-B3AA",
+    "TEST-M3-REVALIDATED-REQCHECK-B3AA",
+    "TEST-M3-REVALIDATED-RUFF-B3AA",
+    "TEST-M4-COLLECTOR-C1-FORMAT-8B05E2",
+    "TEST-M4-COLLECTOR-C1-FORMAT-C46CE02",
+    "TEST-M4-COLLECTOR-C1-PY310-8B05E2",
+    "TEST-M4-COLLECTOR-C1-PY310-C46CE02",
+    "TEST-M4-COLLECTOR-C1-PY311-8B05E2",
+    "TEST-M4-COLLECTOR-C1-PY311-C46CE02",
+    "TEST-M4-COLLECTOR-C1-REQCHECK-8B05E2",
+    "TEST-M4-COLLECTOR-C1-REQCHECK-C46CE02",
+    "TEST-M4-COLLECTOR-C1-RUFF-8B05E2",
+    "TEST-M4-COLLECTOR-C1-RUFF-C46CE02",
+    "TEST-M4-COLLECTOR-C1-ZIPAPP-8B05E2",
+    "TEST-M4-COLLECTOR-C1-ZIPAPP-C46CE02",
+    "TEST-M4-COLLECTOR-C1-ZIPAPP-SMOKE-8B05E2",
+    "TEST-M4-COLLECTOR-C1-ZIPAPP-SMOKE-C46CE02",
+    "TEST-M4-COLLECTOR-C2-FORMAT-94FC489",
+    "TEST-M4-COLLECTOR-C2-FORMAT-C11CC4B",
+    "TEST-M4-COLLECTOR-C2-FULL-PY311-94FC489",
+    "TEST-M4-COLLECTOR-C2-FULL-PY311-C11CC4B",
+    "TEST-M4-COLLECTOR-C2-PROGRESSCHECK-R69",
+    "TEST-M4-COLLECTOR-C2-PY310-94FC489",
+    "TEST-M4-COLLECTOR-C2-PY310-C11CC4B",
+    "TEST-M4-COLLECTOR-C2-REQCHECK-R70",
+    "TEST-M4-COLLECTOR-C2-RUFF-94FC489",
+    "TEST-M4-COLLECTOR-C2-RUFF-C11CC4B",
+    "TEST-M4-COLLECTOR-C2-UV-CI-94FC489",
+    "TEST-M4-COLLECTOR-TOOLCHAIN-PROBE-HOST",
+    "TEST-M4-HW01-REQCHECK",
+    "TEST-M4-HW01-REQCHECK-FIX",
+    "TEST-M4-HW01-RUFF-FIX",
+    "TEST-M4-HW01-SYSFS-29",
+    "TEST-M4-HW01-SYSFS-32",
+    "TEST-M4-IIO-EVENT-FULL-97D9",
+    "TEST-M4-IIO-EVENT-REQCHECK-97D9",
+    "TEST-M4-IIO-EVENT-REQCHECK-R56",
+    "TEST-M4-IIO-EVENT-RUFF-97D9",
+    "TEST-M4-IIO-FIX-FULL-5FA6",
+    "TEST-M4-IIO-FIX-REQCHECK-5FA6",
+    "TEST-M4-IIO-FIX-REQCHECK-R54",
+    "TEST-M4-IIO-FIX-RUFF-5FA6",
+    "TEST-M4-IIO-FULL-9833",
+    "TEST-M4-IIO-REQCHECK-9833",
+    "TEST-M4-IIO-RUFF-9833",
+    "TEST-M4-LIVE-EVENT-FOCUSED-R58",
+    "TEST-M4-LIVE-EVENT-FULL-075C",
+    "TEST-M4-LIVE-EVENT-FULL-R58",
+    "TEST-M4-LIVE-EVENT-FULL-R59",
+    "TEST-M4-LIVE-EVENT-REQCHECK-075C",
+    "TEST-M4-LIVE-EVENT-RUFF-075C",
+    "TEST-M4-LIVE-EVENT-RUFF-R58",
+    "TEST-M4-LIVE-EVENT-RUFF-R59",
+    "TEST-M4-LIVE-FULL-4E72",
+    "TEST-M4-LIVE-FULL-AB4A",
+    "TEST-M4-LIVE-FULL-AF64",
+    "TEST-M4-LIVE-FULL-DE8944",
+    "TEST-M4-LIVE-REQCHECK-4E72",
+    "TEST-M4-LIVE-REQCHECK-AB4A",
+    "TEST-M4-LIVE-REQCHECK-AF64",
+    "TEST-M4-LIVE-REQCHECK-DE8944",
+    "TEST-M4-LIVE-RUFF-4E72",
+    "TEST-M4-LIVE-RUFF-AB4A",
+    "TEST-M4-LIVE-RUFF-AF64",
+    "TEST-M4-LIVE-RUFF-DE8944",
+    "TEST-M4-PROVIDER-FULL-ABD6",
+    "TEST-M4-PROVIDER-FULL-DA27",
+    "TEST-M4-PROVIDER-REQCHECK-ABD6",
+    "TEST-M4-PROVIDER-REQCHECK-DA27",
+    "TEST-M4-PROVIDER-RUFF-ABD6",
+    "TEST-M4-PROVIDER-RUFF-DA27",
+    "TEST-M4-SHARED-FULL-B3AA",
+    "TEST-M4-SHARED-REQCHECK-B3AA",
+    "TEST-M4-SHARED-RUFF-B3AA",
+    "TEST-M4-STREAM-FOCUSED-541C",
+    "TEST-M4-STREAM-FULL-541C",
+    "TEST-M4-STREAM-REQCHECK-541C",
+    "TEST-M4-STREAM-RUFF-541C",
+    "TEST-M4-TCP-FOCUSED-B3AA",
+    "TEST-M4-TCP-FOCUSED-C2CF",
+    "TEST-M4-TCP-FULL-B3AA",
+    "TEST-M4-TCP-FULL-C2CF",
+    "TEST-M4-TCP-REQCHECK-B3AA",
+    "TEST-M4-TCP-REQCHECK-C2CF",
+    "TEST-M4-TCP-RUFF-B3AA",
+    "TEST-M4-TCP-RUFF-C2CF"
+  ],
+  "stale_tasks": [
+    "M1-GUI-FILE-FLOW",
+    "M1-GUI-SELECTION-BOUNDS",
+    "M1-PERFORMANCE-BASELINE",
+    "M1-RECORDING-PLAYBACK",
+    "M1-RESIDUAL-FIXES",
+    "M1-REVIEW-FIXES",
+    "M1-SIGNAL-CORE",
+    "M1-TXT-DIAGNOSTIC",
+    "M2-ANALYSIS-WORKFLOW-018",
+    "M2-CALIBRATION-013",
+    "M2-CALIBRATION-FIT-013",
+    "M2-FREQUENCY-016",
+    "M2-SAMPLING-017",
+    "M2-SAMPLING-017-ANTI-ALIAS",
+    "M2-TEMPERATURE-COMP-013",
+    "M2-TEMPERATURE-SERIES-013",
+    "M2-TIME-DOMAIN-015",
+    "M3-BASELINE-SEGMENTATION",
+    "M3-EVENT-WORKFLOW",
+    "M3-INTENSITY-MORPHOLOGY",
+    "M4-EMBEDDED-COLLECTOR-C1",
+    "M4-EMBEDDED-COLLECTOR-C2",
+    "M4-HW01-SYSFS-POLLING",
+    "M4-PROVIDER-CORE",
+    "M4-STREAM-RECORDER"
+  ],
+  "dirty_paths": [
+    ".maef/progress.json",
+    "HANDOVER.md",
+    "docs/EMBEDDED_IMU_COLLECTOR.md",
+    "quality/evidence/m4-embedded-collector-c2-progress-check-r69-final.json",
+    "quality/evidence/m4-embedded-collector-c2-progress-check-r70.json",
+    "quality/evidence/m4-embedded-collector-c2-recovery-r70.json",
+    "quality/evidence/m4-embedded-collector-c2-requirement-check-final.json",
+    "quality/evidence/m4-embedded-collector-c2-requirement-check-r70.json",
+    "quality/evidence/m4-embedded-collector-c2-simulated.md"
+  ],
+  "issues": [],
+  "progress_ledger": {
+    "available": true,
+    "status": "VALID",
+    "path": ".maef/progress.json",
+    "revision": 70
+  },
+  "actual_development": {
+    "current_branch": "feat/m4-embedded-collector-c2",
+    "head": "2f4a4dc629bb17c25a7116ef29e7d71d98c6f723",
+    "dirty_paths": [
+      ".maef/progress.json",
+      "HANDOVER.md",
+      "docs/EMBEDDED_IMU_COLLECTOR.md",
+      "quality/evidence/m4-embedded-collector-c2-progress-check-r69-final.json",
+      "quality/evidence/m4-embedded-collector-c2-progress-check-r70.json",
+      "quality/evidence/m4-embedded-collector-c2-recovery-r70.json",
+      "quality/evidence/m4-embedded-collector-c2-requirement-check-final.json",
+      "quality/evidence/m4-embedded-collector-c2-requirement-check-r70.json",
+      "quality/evidence/m4-embedded-collector-c2-simulated.md"
+    ],
+    "worktrees": [
+      {
+        "path": "/workspace/imu-analyzer",
+        "HEAD": "2f4a4dc629bb17c25a7116ef29e7d71d98c6f723",
+        "branch": "feat/m4-embedded-collector-c2",
+        "dirty_paths": [
+          ".maef/progress.json",
+          "HANDOVER.md",
+          "docs/EMBEDDED_IMU_COLLECTOR.md",
+          "quality/evidence/m4-embedded-collector-c2-progress-check-r69-final.json",
+          "quality/evidence/m4-embedded-collector-c2-progress-check-r70.json",
+          "quality/evidence/m4-embedded-collector-c2-recovery-r70.json",
+          "quality/evidence/m4-embedded-collector-c2-requirement-check-final.json",
+          "quality/evidence/m4-embedded-collector-c2-requirement-check-r70.json",
+          "quality/evidence/m4-embedded-collector-c2-simulated.md"
+        ],
+        "status": "DIRTY"
+      },
+      {
+        "path": "/tmp/imu-analyzer-m1-fix",
+        "HEAD": "99ea1f324661345a87dcb9566b327f2a3a214b0b",
+        "branch": "fix/m1-time-and-empty-selection",
+        "dirty_paths": [],
+        "status": "CLEAN"
+      },
+      {
+        "path": "/tmp/imu-analyzer-m2-followup",
+        "HEAD": "b7d89ae0c9e47d1df34cdde7123b81ba8b018ea9",
+        "branch": "evaluate/m2-irregular-antialiasing",
+        "dirty_paths": [],
+        "status": "CLEAN"
+      },
+      {
+        "path": "/tmp/imu-c2-revision69",
+        "HEAD": "c11cc4b195b7a5c68d8f8522516b1dcffcec5139",
+        "detached": true,
+        "branch": null,
+        "dirty_paths": [],
+        "status": "CLEAN"
+      }
+    ],
+    "candidate_branches": [
+      "chore/m1-long-record-performance-baseline",
+      "docs/m2-software-acceptance-audit",
+      "evaluate/m2-irregular-antialiasing",
+      "feat/local-validation-edition-0.1",
+      "feat/m1-signal-data-core",
+      "feat/m2-analysis-workflow",
+      "feat/m2-calibration-filtering",
+      "feat/m2-calibration-fitting",
+      "feat/m2-frequency-analysis",
+      "feat/m2-temperature-compensation",
+      "feat/m2-time-domain-features",
+      "feat/m3-event-baseline",
+      "feat/m4-capture-provenance",
+      "feat/m4-embedded-collector-c2",
+      "feat/m4-event-capture-ui",
+      "feat/m4-hw01-sysfs-polling",
+      "feat/m4-linux-iio-provider",
+      "feat/m4-provider-core",
+      "feat/m4-stream-recorder",
+      "fix/m1-review-findings",
+      "fix/m1-txt-format-diagnostic",
+      "fix/m2-irregular-antialiasing",
+      "origin/feat/m4-linux-iio-provider",
+      "origin/pr-24",
+      "origin/pr-29",
+      "origin/pr/8"
+    ],
+    "local_branch_count": 36,
+    "worktree_paths": [
+      "/tmp/imu-analyzer-m1-fix",
+      "/tmp/imu-analyzer-m2-followup",
+      "/tmp/imu-c2-revision69",
+      "/workspace/imu-analyzer"
+    ]
+  },
+  "remote_sync": {
+    "query_status": "NOT_REQUESTED",
+    "live_remote_refs_checked": false,
+    "other_device_results": "UNKNOWN",
+    "ref_query": {
+      "status": "NOT_REQUESTED",
+      "remotes": []
+    },
+    "pull_request_query": {
+      "requested": false,
+      "status": "NOT_REQUESTED",
+      "repository": null
+    },
+    "pull_requests": [],
+    "branch_sync": [
+      {
+        "name": "chore/m1-long-record-performance-baseline",
+        "upstream": null,
+        "sync_state": "NO_UPSTREAM_STATUS_UNKNOWN",
+        "ahead_of_cached_upstream": null,
+        "behind_cached_upstream": null
+      },
+      {
+        "name": "docs/confirm-maef-issue64-recovery-gap",
+        "upstream": null,
+        "sync_state": "NO_UPSTREAM_STATUS_UNKNOWN",
+        "ahead_of_cached_upstream": null,
+        "behind_cached_upstream": null
+      },
+      {
+        "name": "docs/m1-final-checkpoint",
+        "upstream": null,
+        "sync_state": "NO_UPSTREAM_STATUS_UNKNOWN",
+        "ahead_of_cached_upstream": null,
+        "behind_cached_upstream": null
+      },
+      {
+        "name": "docs/m1-merged-status",
+        "upstream": "origin/main",
+        "sync_state": "AHEAD_OF_CACHED_UPSTREAM",
+        "ahead_of_cached_upstream": 1,
+        "behind_cached_upstream": 35
+      },
+      {
+        "name": "docs/m2-software-acceptance-audit",
+        "upstream": null,
+        "sync_state": "NO_UPSTREAM_STATUS_UNKNOWN",
+        "ahead_of_cached_upstream": null,
+        "behind_cached_upstream": null
+      },
+      {
+        "name": "docs/m3-acceptance-and-m4-preparation",
+        "upstream": null,
+        "sync_state": "NO_UPSTREAM_STATUS_UNKNOWN",
+        "ahead_of_cached_upstream": null,
+        "behind_cached_upstream": null
+      },
+      {
+        "name": "docs/m4-acceptance-closeout",
+        "upstream": null,
+        "sync_state": "NO_UPSTREAM_STATUS_UNKNOWN",
+        "ahead_of_cached_upstream": null,
+        "behind_cached_upstream": null
+      },
+      {
+        "name": "docs/maef-requirement-checkpoint",
+        "upstream": null,
+        "sync_state": "NO_UPSTREAM_STATUS_UNKNOWN",
+        "ahead_of_cached_upstream": null,
+        "behind_cached_upstream": null
+      },
+      {
+        "name": "docs/maef-requirement-registry",
+        "upstream": null,
+        "sync_state": "NO_UPSTREAM_STATUS_UNKNOWN",
+        "ahead_of_cached_upstream": null,
+        "behind_cached_upstream": null
+      },
+      {
+        "name": "docs/persist-current-maef-recovery",
+        "upstream": null,
+        "sync_state": "NO_UPSTREAM_STATUS_UNKNOWN",
+        "ahead_of_cached_upstream": null,
+        "behind_cached_upstream": null
+      },
+      {
+        "name": "evaluate/m2-irregular-antialiasing",
+        "upstream": null,
+        "sync_state": "NO_UPSTREAM_STATUS_UNKNOWN",
+        "ahead_of_cached_upstream": null,
+        "behind_cached_upstream": null
+      },
+      {
+        "name": "feat/local-validation-edition-0.1",
+        "upstream": null,
+        "sync_state": "NO_UPSTREAM_STATUS_UNKNOWN",
+        "ahead_of_cached_upstream": null,
+        "behind_cached_upstream": null
+      },
+      {
+        "name": "feat/m1-signal-data-core",
+        "upstream": null,
+        "sync_state": "NO_UPSTREAM_STATUS_UNKNOWN",
+        "ahead_of_cached_upstream": null,
+        "behind_cached_upstream": null
+      },
+      {
+        "name": "feat/m2-analysis-workflow",
+        "upstream": null,
+        "sync_state": "NO_UPSTREAM_STATUS_UNKNOWN",
+        "ahead_of_cached_upstream": null,
+        "behind_cached_upstream": null
+      },
+      {
+        "name": "feat/m2-calibration-dynamic-components",
+        "upstream": null,
+        "sync_state": "NO_UPSTREAM_STATUS_UNKNOWN",
+        "ahead_of_cached_upstream": null,
+        "behind_cached_upstream": null
+      },
+      {
+        "name": "feat/m2-calibration-filtering",
+        "upstream": null,
+        "sync_state": "NO_UPSTREAM_STATUS_UNKNOWN",
+        "ahead_of_cached_upstream": null,
+        "behind_cached_upstream": null
+      },
+      {
+        "name": "feat/m2-calibration-fitting",
+        "upstream": null,
+        "sync_state": "NO_UPSTREAM_STATUS_UNKNOWN",
+        "ahead_of_cached_upstream": null,
+        "behind_cached_upstream": null
+      },
+      {
+        "name": "feat/m2-frequency-analysis",
+        "upstream": null,
+        "sync_state": "NO_UPSTREAM_STATUS_UNKNOWN",
+        "ahead_of_cached_upstream": null,
+        "behind_cached_upstream": null
+      },
+      {
+        "name": "feat/m2-sampling-diagnostics",
+        "upstream": null,
+        "sync_state": "NO_UPSTREAM_STATUS_UNKNOWN",
+        "ahead_of_cached_upstream": null,
+        "behind_cached_upstream": null
+      },
+      {
+        "name": "feat/m2-temperature-compensation",
+        "upstream": null,
+        "sync_state": "NO_UPSTREAM_STATUS_UNKNOWN",
+        "ahead_of_cached_upstream": null,
+        "behind_cached_upstream": null
+      },
+      {
+        "name": "feat/m2-time-domain-features",
+        "upstream": null,
+        "sync_state": "NO_UPSTREAM_STATUS_UNKNOWN",
+        "ahead_of_cached_upstream": null,
+        "behind_cached_upstream": null
+      },
+      {
+        "name": "feat/m3-event-baseline",
+        "upstream": null,
+        "sync_state": "NO_UPSTREAM_STATUS_UNKNOWN",
+        "ahead_of_cached_upstream": null,
+        "behind_cached_upstream": null
+      },
+      {
+        "name": "feat/m4-capture-provenance",
+        "upstream": null,
+        "sync_state": "NO_UPSTREAM_STATUS_UNKNOWN",
+        "ahead_of_cached_upstream": null,
+        "behind_cached_upstream": null
+      },
+      {
+        "name": "feat/m4-embedded-collector",
+        "upstream": null,
+        "sync_state": "NO_UPSTREAM_STATUS_UNKNOWN",
+        "ahead_of_cached_upstream": null,
+        "behind_cached_upstream": null
+      },
+      {
+        "name": "feat/m4-embedded-collector-c2",
+        "upstream": null,
+        "sync_state": "NO_UPSTREAM_STATUS_UNKNOWN",
+        "ahead_of_cached_upstream": null,
+        "behind_cached_upstream": null
+      },
+      {
+        "name": "feat/m4-event-capture-ui",
+        "upstream": null,
+        "sync_state": "NO_UPSTREAM_STATUS_UNKNOWN",
+        "ahead_of_cached_upstream": null,
+        "behind_cached_upstream": null
+      },
+      {
+        "name": "feat/m4-hw01-sysfs-polling",
+        "upstream": null,
+        "sync_state": "NO_UPSTREAM_STATUS_UNKNOWN",
+        "ahead_of_cached_upstream": null,
+        "behind_cached_upstream": null
+      },
+      {
+        "name": "feat/m4-linux-iio-provider",
+        "upstream": null,
+        "sync_state": "NO_UPSTREAM_STATUS_UNKNOWN",
+        "ahead_of_cached_upstream": null,
+        "behind_cached_upstream": null
+      },
+      {
+        "name": "feat/m4-provider-core",
+        "upstream": null,
+        "sync_state": "NO_UPSTREAM_STATUS_UNKNOWN",
+        "ahead_of_cached_upstream": null,
+        "behind_cached_upstream": null
+      },
+      {
+        "name": "feat/m4-stream-recorder",
+        "upstream": null,
+        "sync_state": "NO_UPSTREAM_STATUS_UNKNOWN",
+        "ahead_of_cached_upstream": null,
+        "behind_cached_upstream": null
+      },
+      {
+        "name": "fix/m1-review-findings",
+        "upstream": null,
+        "sync_state": "NO_UPSTREAM_STATUS_UNKNOWN",
+        "ahead_of_cached_upstream": null,
+        "behind_cached_upstream": null
+      },
+      {
+        "name": "fix/m1-time-and-empty-selection",
+        "upstream": null,
+        "sync_state": "NO_UPSTREAM_STATUS_UNKNOWN",
+        "ahead_of_cached_upstream": null,
+        "behind_cached_upstream": null
+      },
+      {
+        "name": "fix/m1-txt-format-diagnostic",
+        "upstream": null,
+        "sync_state": "NO_UPSTREAM_STATUS_UNKNOWN",
+        "ahead_of_cached_upstream": null,
+        "behind_cached_upstream": null
+      },
+      {
+        "name": "fix/m2-irregular-antialiasing",
+        "upstream": null,
+        "sync_state": "NO_UPSTREAM_STATUS_UNKNOWN",
+        "ahead_of_cached_upstream": null,
+        "behind_cached_upstream": null
+      },
+      {
+        "name": "main",
+        "upstream": "origin/main",
+        "sync_state": "MATCHES_CACHED_UPSTREAM",
+        "ahead_of_cached_upstream": 0,
+        "behind_cached_upstream": 0
+      },
+      {
+        "name": "work",
+        "upstream": null,
+        "sync_state": "NO_UPSTREAM_STATUS_UNKNOWN",
+        "ahead_of_cached_upstream": null,
+        "behind_cached_upstream": null
+      },
+      {
+        "name": "origin",
+        "upstream": null,
+        "sync_state": "CACHED_REMOTE_TRACKING_REF",
+        "ahead_of_cached_upstream": null,
+        "behind_cached_upstream": null
+      },
+      {
+        "name": "origin/feat/m4-linux-iio-provider",
+        "upstream": null,
+        "sync_state": "CACHED_REMOTE_TRACKING_REF",
+        "ahead_of_cached_upstream": null,
+        "behind_cached_upstream": null
+      },
+      {
+        "name": "origin/main",
+        "upstream": null,
+        "sync_state": "CACHED_REMOTE_TRACKING_REF",
+        "ahead_of_cached_upstream": null,
+        "behind_cached_upstream": null
+      },
+      {
+        "name": "origin/pr-24",
+        "upstream": null,
+        "sync_state": "CACHED_REMOTE_TRACKING_REF",
+        "ahead_of_cached_upstream": null,
+        "behind_cached_upstream": null
+      },
+      {
+        "name": "origin/pr-29",
+        "upstream": null,
+        "sync_state": "CACHED_REMOTE_TRACKING_REF",
+        "ahead_of_cached_upstream": null,
+        "behind_cached_upstream": null
+      },
+      {
+        "name": "origin/pr/8",
+        "upstream": null,
+        "sync_state": "CACHED_REMOTE_TRACKING_REF",
+        "ahead_of_cached_upstream": null,
+        "behind_cached_upstream": null
+      }
+    ]
+  },
+  "mainline_integration": {
+    "references": {
+      "preferred": "main",
+      "compared": [
+        "main",
+        "origin/main"
+      ],
+      "commits": {
+        "main": "cbd71fe4c8db9ca326659388cbfa5186a3157da0",
+        "origin/main": "cbd71fe4c8db9ca326659388cbfa5186a3157da0"
+      }
+    },
+    "commits_since_current_head": [
+      {
+        "reference": "main",
+        "commits_ahead_of_current_head": 0,
+        "recent_commits_not_in_current_head": [],
+        "truncated": false
+      },
+      {
+        "reference": "origin/main",
+        "commits_ahead_of_current_head": 0,
+        "recent_commits_not_in_current_head": [],
+        "truncated": false
+      }
+    ],
+    "reference_freshness": "See remote_sync.ref_query and tracking_refs; comparisons use recorded commit IDs."
+  },
+  "handover": {
+    "latest": {
+      "path": "HANDOVER.md",
+      "commit": null,
+      "modified_at": "2026-12-07T04:17:55+00:00",
+      "selection": "EXPLICIT_CURRENT",
+      "section": "当前恢复入口（M4）",
+      "section_date": null
+    },
+    "consistency": {
+      "status": "NO_EXPLICIT_GIT_REFERENCES",
+      "conflicts": [],
+      "historical_conflicts": [],
+      "stale_current_summaries": []
+    },
+    "authorization_refs": [
+      {
+        "change_id": "CHG-M1-AUTO",
+        "status": "AUTHORIZED",
+        "authenticated": false
+      },
+      {
+        "change_id": "CHG-M2-AUTO",
+        "status": "AUTHORIZED",
+        "authenticated": false
+      },
+      {
+        "change_id": "CHG-M3-AUTO",
+        "status": "AUTHORIZED",
+        "authenticated": false
+      },
+      {
+        "change_id": "CHG-M4-AUTO",
+        "status": "AUTHORIZED",
+        "authenticated": false
+      },
+      {
+        "change_id": "CHG-M4-EMBEDDED-COLLECTOR",
+        "status": "AUTHORIZED",
+        "authenticated": false
+      }
+    ],
+    "formal_acceptance_references": []
+  },
+  "historical_evidence": {
+    "status": "NOT_REQUESTED",
+    "snapshot_sha": "2f4a4dc629bb17c25a7116ef29e7d71d98c6f723",
+    "current_run": "NOT_RUN",
+    "formal_acceptance": "UNKNOWN_NOT_INFERRED",
+    "issues": []
+  },
+  "actual_development_progress": [
+    {
+      "name": "chore/m1-long-record-performance-baseline",
+      "commit": "37e7fb786f814d5b1d941a0e07f3c5ac500f4dfc",
+      "upstream": null,
+      "sync_state": "NO_UPSTREAM_STATUS_UNKNOWN",
+      "commits_not_in_mainline_ref": 5,
+      "integration_state": "INTEGRATION_NOT_CONFIRMED",
+      "pull_requests": []
+    },
+    {
+      "name": "docs/m2-software-acceptance-audit",
+      "commit": "8d639b6c1d6a6321e08da2e2ac322562723d6e07",
+      "upstream": null,
+      "sync_state": "NO_UPSTREAM_STATUS_UNKNOWN",
+      "commits_not_in_mainline_ref": 2,
+      "integration_state": "INTEGRATION_NOT_CONFIRMED",
+      "pull_requests": []
+    },
+    {
+      "name": "evaluate/m2-irregular-antialiasing",
+      "commit": "b7d89ae0c9e47d1df34cdde7123b81ba8b018ea9",
+      "upstream": null,
+      "sync_state": "NO_UPSTREAM_STATUS_UNKNOWN",
+      "commits_not_in_mainline_ref": 3,
+      "integration_state": "INTEGRATION_NOT_CONFIRMED",
+      "pull_requests": []
+    },
+    {
+      "name": "feat/local-validation-edition-0.1",
+      "commit": "109a4e14a80c1ff6afcf70ddefd6d67786f6809e",
+      "upstream": null,
+      "sync_state": "NO_UPSTREAM_STATUS_UNKNOWN",
+      "commits_not_in_mainline_ref": 10,
+      "integration_state": "INTEGRATION_NOT_CONFIRMED",
+      "pull_requests": []
+    },
+    {
+      "name": "feat/m1-signal-data-core",
+      "commit": "9372fe05584af064520a8c50be55622094794c13",
+      "upstream": null,
+      "sync_state": "NO_UPSTREAM_STATUS_UNKNOWN",
+      "commits_not_in_mainline_ref": 19,
+      "integration_state": "INTEGRATION_NOT_CONFIRMED",
+      "pull_requests": []
+    },
+    {
+      "name": "feat/m2-analysis-workflow",
+      "commit": "a17d996c1dc0c5c0803ad629a0f6692a7e1441f0",
+      "upstream": null,
+      "sync_state": "NO_UPSTREAM_STATUS_UNKNOWN",
+      "commits_not_in_mainline_ref": 2,
+      "integration_state": "INTEGRATION_NOT_CONFIRMED",
+      "pull_requests": []
+    },
+    {
+      "name": "feat/m2-calibration-filtering",
+      "commit": "bda5809d38e70ff374e062f8f40f8ed68d60ad8b",
+      "upstream": null,
+      "sync_state": "NO_UPSTREAM_STATUS_UNKNOWN",
+      "commits_not_in_mainline_ref": 12,
+      "integration_state": "INTEGRATION_NOT_CONFIRMED",
+      "pull_requests": []
+    },
+    {
+      "name": "feat/m2-calibration-fitting",
+      "commit": "e8c521288149eac6517890cf5bb133529bb7037f",
+      "upstream": null,
+      "sync_state": "NO_UPSTREAM_STATUS_UNKNOWN",
+      "commits_not_in_mainline_ref": 2,
+      "integration_state": "INTEGRATION_NOT_CONFIRMED",
+      "pull_requests": []
+    },
+    {
+      "name": "feat/m2-frequency-analysis",
+      "commit": "11c724d4a7d7c1eef6d4eadcfa3c61c312842ed2",
+      "upstream": null,
+      "sync_state": "NO_UPSTREAM_STATUS_UNKNOWN",
+      "commits_not_in_mainline_ref": 5,
+      "integration_state": "INTEGRATION_NOT_CONFIRMED",
+      "pull_requests": []
+    },
+    {
+      "name": "feat/m2-temperature-compensation",
+      "commit": "02466bb95d6a21765e9a6497ee126874b3030fbf",
+      "upstream": null,
+      "sync_state": "NO_UPSTREAM_STATUS_UNKNOWN",
+      "commits_not_in_mainline_ref": 2,
+      "integration_state": "INTEGRATION_NOT_CONFIRMED",
+      "pull_requests": []
+    },
+    {
+      "name": "feat/m2-time-domain-features",
+      "commit": "0c0419455a3e898fbf64b64622d4d5d4e2c18ca7",
+      "upstream": null,
+      "sync_state": "NO_UPSTREAM_STATUS_UNKNOWN",
+      "commits_not_in_mainline_ref": 3,
+      "integration_state": "INTEGRATION_NOT_CONFIRMED",
+      "pull_requests": []
+    },
+    {
+      "name": "feat/m3-event-baseline",
+      "commit": "1bd7410d61ed8bb40b697de1c7650d31920d0b8e",
+      "upstream": null,
+      "sync_state": "NO_UPSTREAM_STATUS_UNKNOWN",
+      "commits_not_in_mainline_ref": 8,
+      "integration_state": "INTEGRATION_NOT_CONFIRMED",
+      "pull_requests": []
+    },
+    {
+      "name": "feat/m4-capture-provenance",
+      "commit": "edb43407ba64e89b117062e4a7ae243f648879f4",
+      "upstream": null,
+      "sync_state": "NO_UPSTREAM_STATUS_UNKNOWN",
+      "commits_not_in_mainline_ref": 2,
+      "integration_state": "INTEGRATION_NOT_CONFIRMED",
+      "pull_requests": []
+    },
+    {
+      "name": "feat/m4-embedded-collector-c2",
+      "commit": "2f4a4dc629bb17c25a7116ef29e7d71d98c6f723",
+      "upstream": null,
+      "sync_state": "NO_UPSTREAM_STATUS_UNKNOWN",
+      "commits_not_in_mainline_ref": 2,
+      "integration_state": "INTEGRATION_NOT_CONFIRMED",
+      "pull_requests": []
+    },
+    {
+      "name": "feat/m4-event-capture-ui",
+      "commit": "9298b12fe3ecdb94ddd90945e3a9fbc38c59f708",
+      "upstream": null,
+      "sync_state": "NO_UPSTREAM_STATUS_UNKNOWN",
+      "commits_not_in_mainline_ref": 8,
+      "integration_state": "INTEGRATION_NOT_CONFIRMED",
+      "pull_requests": []
+    },
+    {
+      "name": "feat/m4-hw01-sysfs-polling",
+      "commit": "93123c25a3239412febadd3973dd484608dc7083",
+      "upstream": null,
+      "sync_state": "NO_UPSTREAM_STATUS_UNKNOWN",
+      "commits_not_in_mainline_ref": 4,
+      "integration_state": "INTEGRATION_NOT_CONFIRMED",
+      "pull_requests": []
+    },
+    {
+      "name": "feat/m4-linux-iio-provider",
+      "commit": "f0813b7d669ebf3e706b6a8e6631b4795f05bdec",
+      "upstream": null,
+      "sync_state": "NO_UPSTREAM_STATUS_UNKNOWN",
+      "commits_not_in_mainline_ref": 12,
+      "integration_state": "INTEGRATION_NOT_CONFIRMED",
+      "pull_requests": []
+    },
+    {
+      "name": "feat/m4-provider-core",
+      "commit": "0984f00bba544745ae65998caab3681f97bee9ab",
+      "upstream": null,
+      "sync_state": "NO_UPSTREAM_STATUS_UNKNOWN",
+      "commits_not_in_mainline_ref": 6,
+      "integration_state": "INTEGRATION_NOT_CONFIRMED",
+      "pull_requests": []
+    },
+    {
+      "name": "feat/m4-stream-recorder",
+      "commit": "7b68687ee71a845e2aa5ce3c567119abb3367806",
+      "upstream": null,
+      "sync_state": "NO_UPSTREAM_STATUS_UNKNOWN",
+      "commits_not_in_mainline_ref": 8,
+      "integration_state": "INTEGRATION_NOT_CONFIRMED",
+      "pull_requests": []
+    },
+    {
+      "name": "fix/m1-review-findings",
+      "commit": "e8d01657204d33b58b0feb077e6a5b74aaff7dc7",
+      "upstream": null,
+      "sync_state": "NO_UPSTREAM_STATUS_UNKNOWN",
+      "commits_not_in_mainline_ref": 3,
+      "integration_state": "INTEGRATION_NOT_CONFIRMED",
+      "pull_requests": []
+    },
+    {
+      "name": "fix/m1-txt-format-diagnostic",
+      "commit": "09ba2e5d589329c23128ff7898e5b5bbc21ed19a",
+      "upstream": null,
+      "sync_state": "NO_UPSTREAM_STATUS_UNKNOWN",
+      "commits_not_in_mainline_ref": 2,
+      "integration_state": "INTEGRATION_NOT_CONFIRMED",
+      "pull_requests": []
+    },
+    {
+      "name": "fix/m2-irregular-antialiasing",
+      "commit": "e28e73d78bf8609e964cca418dc1c05750b81e77",
+      "upstream": null,
+      "sync_state": "NO_UPSTREAM_STATUS_UNKNOWN",
+      "commits_not_in_mainline_ref": 2,
+      "integration_state": "INTEGRATION_NOT_CONFIRMED",
+      "pull_requests": []
+    },
+    {
+      "name": "origin/feat/m4-linux-iio-provider",
+      "commit": "826c508e1fad3bad33b546ee232f9422722cf8ee",
+      "upstream": null,
+      "sync_state": "CACHED_REMOTE_TRACKING_REF",
+      "commits_not_in_mainline_ref": 2,
+      "integration_state": "INTEGRATION_NOT_CONFIRMED",
+      "pull_requests": []
+    },
+    {
+      "name": "origin/pr-24",
+      "commit": "5482dec0bb568afddd9dfd15feecb8d951129834",
+      "upstream": null,
+      "sync_state": "CACHED_REMOTE_TRACKING_REF",
+      "commits_not_in_mainline_ref": 7,
+      "integration_state": "INTEGRATION_NOT_CONFIRMED",
+      "pull_requests": []
+    },
+    {
+      "name": "origin/pr-29",
+      "commit": "1f3610631065498d3cd5b8ef804eb2bd89dd8675",
+      "upstream": null,
+      "sync_state": "CACHED_REMOTE_TRACKING_REF",
+      "commits_not_in_mainline_ref": 6,
+      "integration_state": "INTEGRATION_NOT_CONFIRMED",
+      "pull_requests": []
+    },
+    {
+      "name": "origin/pr/8",
+      "commit": "c401266a2872a9e612d751a0f7c478b0a849bf4f",
+      "upstream": null,
+      "sync_state": "CACHED_REMOTE_TRACKING_REF",
+      "commits_not_in_mainline_ref": 5,
+      "integration_state": "INTEGRATION_NOT_CONFIRMED",
+      "pull_requests": []
+    }
+  ],
+  "formal_acceptance": {
+    "status": "UNKNOWN_NOT_INFERRED",
+    "references": []
+  },
+  "warnings": [
+    "PR state was not queried; local remote-tracking refs are a cached snapshot.",
+    "Branches and worktrees on other devices cannot be discovered from this repository.",
+    "Formal acceptance is project-specific and is not inferred from commits, tests, sync, or ledger status."
+  ],
+  "revalidation_required": true,
+  "ready_to_resume": false,
+  "next_action": "将 C2 parser/模拟 stream、需求追溯、Python 3.10/3.11 测试、CI 工作流及恢复证据推送为独立 PR；对 PR 精确 head 完成 CI 与独立评审，门禁通过后集成。",
+  "notice": "Coordination records only; no authenticated approval, test execution, task lease or formal acceptance.",
+  "omitted_detail_sections": [
+    "historical_evidence.entries",
+    "remote_sync.pr_commit_history",
+    "remote_sync.tracking_refs",
+    "remote_sync.live_refs",
+    "remote_sync.full pull request records and check annotations",
+    "remote_sync.full branch comparisons",
+    "mainline_integration.branches",
+    "handover.source document contents",
+    "handover.project_status_sources",
+    "test command and raw artifact contents"
+  ]
+}
