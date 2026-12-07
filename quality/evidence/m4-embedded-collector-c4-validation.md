@@ -5,6 +5,7 @@
 - Base: GitHub `main` / `d60f58441316dab4c8ae92d19339d4cbee5893e3` (PR #38, #39 and #40 already merged).
 - Requirement: `REQ-IMU-045`, still `APPROVED`; no verification status change is requested by this software batch.
 - MAEF: 0.2.3. Requirement check is `VALID`/exit 0. Revision 78 progress check is `VALID`/exit 0; official `progress recover --summary` is still `NEEDS_REVALIDATION`/exit 1 for historical stale task/test evidence. It is preserved without deleting records, bypassing the gate, or changing MAEF source.
+- The official MAEF `progress record` appended revision 79 with nine test/build/soak/requirement-check artifacts bound to commit `669f8701dbdeb4c2031bec2e0bc9c2b78fc0643a`. Revision 79 `progress check` is `VALID`/exit 0; `progress recover --summary` remains `NEEDS_REVALIDATION`/exit 1.
 - Every socket and IIO input in this report is simulated. No TBOX, `/sys/bus/iio/devices`, `/dev/iio:*`, Sensor HAL, physical sensor or vehicle was accessed.
 - Physical IIO Buffer use remains fail closed because generic Linux cannot establish buffer ownership. The deployable CLI uses read-only sysfs polling; virtual IIO Buffer-to-TCP is exercised through the existing provider API.
 
@@ -30,6 +31,8 @@
 | MAEF requirement check | `VALID`, exit 0 |
 | MAEF progress check at revision 78 | `VALID`, exit 0 |
 | MAEF progress recovery at revision 78 | `NEEDS_REVALIDATION`, exit 1; historical stale evidence retained |
+| MAEF progress check at revision 79 | `VALID`, exit 0 |
+| MAEF progress recovery at revision 79 | `NEEDS_REVALIDATION`, exit 1; historical stale evidence retained |
 
 The Python 3.10 host receiver integration suite is not run in that interpreter because the Analyzer host package imports NumPy; the embedded Collector and protocol tests do not require NumPy. CI's Python 3.11/3.12 jobs run the host receiver integration.
 
@@ -72,6 +75,7 @@ Command stdout/stderr and exit codes are retained in sibling files:
 - `m4-embedded-collector-c4-ruff.log`, `m4-embedded-collector-c4-zipapp-build.log`, `m4-embedded-collector-c4-zipapp-version.log`, `m4-embedded-collector-c4-zipapp-help.log`, `m4-embedded-collector-c4-zipapp-sha256.txt`
 - `m4-embedded-collector-c4-soak.log`
 - `m4-embedded-collector-c4-maef-requirement.json` plus `.exit-code`, `m4-embedded-collector-c4-maef-progress-check.json` plus `.exit-code`, and `m4-embedded-collector-c4-maef-recovery-summary.json` plus `.exit-code`
+- Revision 79 outputs: `m4-embedded-collector-c4-maef-progress-check-r79.json`, `m4-embedded-collector-c4-maef-requirement-r79.json`, and `m4-embedded-collector-c4-maef-recovery-r79.json`, each with a sibling `.exit-code` file.
 
 The zipapp built from this candidate has SHA-256 `9c2ac77c78a9c3d5f0759ff9758e6d9f06481d7503ea78d617e7896bb352f97a` (the build output is in `/tmp`, not a committed ARM64 binary).
 
