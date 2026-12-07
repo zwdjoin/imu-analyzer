@@ -30,6 +30,8 @@ All final test runs below used commit `f5ce773b0f139c79f72585f9de3ebbd9568af402`
 | MAEF requirement registry | `maef requirement check --registry docs/PRODUCT_REQUIREMENTS.md` | VALID, exit 0 | `m4-embedded-collector-overlayfs-requirement-check-rev84.json` |
 | MAEF progress before this update | `maef progress check --project /workspace/imu-analyzer` | VALID, exit 0 at revision 84; four existing tasks remain incomplete | `m4-embedded-collector-overlayfs-progress-check-rev84.json` |
 | MAEF progress after this update | `maef progress check --project /workspace/imu-analyzer` | VALID, exit 0 at revision 85; the same four tasks remain incomplete | `m4-embedded-collector-overlayfs-progress-check-rev85.json` |
+| Standalone deployment package | `.venv/bin/python scripts/build_imu_collector.py --output /tmp/imu-collector-overlayfs.pyz`; Python 3.10.15 `-S` version/help/capture-help smoke | Passed. Zipapp build identity `12bdab2472b140557e86b00cac825c01c4e7f59c`; 42,432 bytes; SHA-256 `9942787a7bb98e1ac855c85edf82e09a8f69f1c04293ecbecbe0dc0928137545` | `m4-embedded-collector-overlayfs-zipapp.log` |
+| MAEF progress after package evidence | `maef progress check --project /workspace/imu-analyzer` | VALID, exit 0 at revision 86; task remains in progress for final PR/CI/review and TBOX retest | `m4-embedded-collector-overlayfs-progress-check-rev86.json` |
 
 The Analyzer package declares Python `>=3.11`; therefore its full test suite is not a supported Python 3.10 target. Python 3.10 validation covers the independent Collector-compatible test set. The CI workflow runs Python 3.11/3.12 and requires Ruff lint. A repository-wide Ruff formatter check reports 44 pre-existing files needing formatting; they were not mass-formatted as part of this fix.
 
@@ -49,6 +51,8 @@ SHA-256 of retained raw outputs:
 | MAEF requirement check output | `853cee6b99d8e9282eca00fbdc5a779fd93f949926b7dd9a8ccdfc09e61dc5ad` |
 | MAEF progress check output | `b44da0d6a0e234eb81eebb872f8caef0a492bdea88df2274520cb489292562a9` |
 | MAEF progress revision 85 check output | `6289f668acd4c929e1b39d74e372d6683edfa6aef4de977b76add60aae55e2b0` |
+| Zipapp build/runtime smoke output | `68bfa75ac285dd1e9cca549de23fb225a7fbfb3298537665bb8954073ceaceeb` |
+| MAEF progress revision 86 check output | `48137aec69d7c1106f089de9cd6f21fc38dbfb6a2c40660316efa77672002541` |
 
 ## Remaining validation
 
