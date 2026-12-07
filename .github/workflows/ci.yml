@@ -21,10 +21,12 @@ jobs:
       - name: Install dependencies
         run: uv sync --extra test
       - name: Lint
-        run: uv run ruff check src tests
+        run: uv run ruff check src tests collector scripts/build_imu_collector.py
       - name: Test core data and CLI
         continue-on-error: true
         run: uv run pytest -q tests/test_data_core.py -k 'not main_window'
+      - name: Test embedded Collector
+        run: PYTHONPATH=. uv run pytest -q tests/test_collector_c1.py tests/collector/test_iio_buffer.py
       - name: Install Qt runtime
         run: sudo apt-get update && sudo apt-get install -y libegl1
       - name: Test desktop GUI
