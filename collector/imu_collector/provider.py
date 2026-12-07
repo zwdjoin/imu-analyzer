@@ -256,7 +256,11 @@ class SysfsPollingProvider:
                     )
                 )
             else:
-                physical = (raw + offset) * scale
+                try:
+                    physical = (raw + offset) * scale
+                except OverflowError:
+                    errors.append(f"{axis_name}: converted value overflowed")
+                    continue
                 if not math.isfinite(physical):
                     errors.append(f"{axis_name}: converted value is non-finite")
                     continue

@@ -4,6 +4,7 @@ import csv
 import hashlib
 import json
 import os
+import tempfile
 from collections.abc import Iterable
 from datetime import datetime, timezone
 from pathlib import Path
@@ -30,15 +31,19 @@ def write_recording(
     """Create a new output and sidecar; never overwrite a prior capture."""
     output = Path(output)
     sidecar = output.with_suffix(output.suffix + ".metadata.json")
-    created_output = False
-    created_sidecar = False
+    temporary_paths: list[Path] = []
+    published: list[tuple[Path, tuple[int, int]]] = []
     try:
         output.parent.mkdir(parents=True, exist_ok=True)
         if output.exists() or sidecar.exists():
             raise CaptureError("output or metadata already exists; refusing to overwrite")
+        data_fd, data_name = tempfile.mkstemp(
+            prefix=f".{output.name}.", suffix=".partial", dir=output.parent
+        )
+        temporary_data = Path(data_name)
+        temporary_paths.append(temporary_data)
         if output_format == "json":
-            with output.open("x", encoding="utf-8", newline="\n") as stream:
-                created_output = True
+            with os.fdopen(data_fd, "w", encoding="utf-8", newline="\n") as stream:
                 json.dump(
                     {
                         "schema_version": 1,
@@ -55,8 +60,7 @@ def write_recording(
                 )
                 stream.write("\n")
         elif output_format == "csv":
-            with output.open("x", encoding="utf-8", newline="") as stream:
-                created_output = True
+            with os.fdopen(data_fd, "w", encoding="utf-8", newline="") as stream:
                 writer = csv.writer(stream)
                 writer.writerow(
                     (
@@ -106,9 +110,10 @@ def write_recording(
                         )
                     )
         else:
+            os.close(data_fd)
             raise CaptureError("format must be json or csv")
-        _fsync_file(output)
-        digest = _sha256(output)
+        _fsync_file(temporary_data)
+        digest = _sha256(temporary_data)
         sidecar_data = {
             "schema_version": 1,
             "created_utc": datetime.now(timezone.utc).isoformat(),  # noqa: UP017 - Python 3.10
@@ -119,23 +124,47 @@ def write_recording(
             "diagnostics": diagnostics,
             "integrity_note": "SHA-256 covers data_file bytes; sidecar is not self-hashed",
         }
-        with sidecar.open("x", encoding="utf-8", newline="\n") as stream:
-            created_sidecar = True
+        metadata_fd, metadata_name = tempfile.mkstemp(
+            prefix=f".{sidecar.name}.", suffix=".partial", dir=sidecar.parent
+        )
+        temporary_sidecar = Path(metadata_name)
+        temporary_paths.append(temporary_sidecar)
+        with os.fdopen(metadata_fd, "w", encoding="utf-8", newline="\n") as stream:
             json.dump(sidecar_data, stream, ensure_ascii=False, indent=2, allow_nan=False)
             stream.write("\n")
-        _fsync_file(sidecar)
+        _fsync_file(temporary_sidecar)
+
+        # The sidecar is the completion marker and is published only after the data.
+        # link() creates each final name atomically and fails if it already exists.
+        data_identity = _file_identity(temporary_data)
+        os.link(temporary_data, output)
+        published.append((output, data_identity))
+        temporary_data.unlink()
+        temporary_paths.remove(temporary_data)
+        sidecar_identity = _file_identity(temporary_sidecar)
+        os.link(temporary_sidecar, sidecar)
+        published.append((sidecar, sidecar_identity))
+        temporary_sidecar.unlink()
+        temporary_paths.remove(temporary_sidecar)
+        _fsync_directory(output.parent)
         return {"data": str(output), "sidecar": str(sidecar), "sha256": digest}
-    except CaptureError:
-        raise
-    except (OSError, UnicodeError, ValueError, TypeError, csv.Error) as exc:
-        for path, owned in ((output, created_output), (sidecar, created_sidecar)):
-            if not owned:
-                continue
+    except BaseException as exc:
+        for path in temporary_paths:
             try:
                 path.unlink()
             except OSError:
                 pass
-        raise CaptureError(f"recording write failed: {exc}") from exc
+        for path, identity in published:
+            try:
+                if _file_identity(path) == identity:
+                    path.unlink()
+            except OSError:
+                pass
+        if isinstance(exc, (KeyboardInterrupt, SystemExit, CaptureError)):
+            raise
+        if isinstance(exc, (OSError, UnicodeError, ValueError, TypeError, csv.Error)):
+            raise CaptureError(f"recording write failed: {exc}") from exc
+        raise
 
 
 def _fsync_file(path: Path) -> None:
@@ -149,3 +178,16 @@ def _sha256(path: Path) -> str:
         for block in iter(lambda: stream.read(1024 * 1024), b""):
             digest.update(block)
     return digest.hexdigest()
+
+
+def _file_identity(path: Path) -> tuple[int, int]:
+    info = path.stat(follow_symlinks=False)
+    return info.st_dev, info.st_ino
+
+
+def _fsync_directory(path: Path) -> None:
+    descriptor = os.open(str(path), os.O_RDONLY)
+    try:
+        os.fsync(descriptor)
+    finally:
+        os.close(descriptor)

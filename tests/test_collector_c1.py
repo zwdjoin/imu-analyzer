@@ -228,6 +228,18 @@ class CollectorC1Tests(unittest.TestCase):
         self.assertIn("x:", gap.reason)
         self.assertEqual(provider.diagnostics()["angular_velocity"]["gaps"], 1)
 
+    def test_extreme_raw_conversion_is_a_gap_not_an_uncaught_error(self):
+        config_path = _configuration(
+            self.root,
+            self.base / "capture.json",
+            {"acceleration": str(self.acc), "angular_velocity": str(self.gyro)},
+        )
+        provider = SysfsPollingProvider(load_config(config_path))
+        _write(self.acc / "in_accel_x_raw", "1" + "0" * 400)
+        sample, gap = provider.sample_attempt("acceleration")
+        self.assertIsNone(sample)
+        self.assertIn("overflowed", gap.reason)
+
     def test_missing_primary_and_mirror_selection_fail_closed(self):
         mirror = _make_device(self.root, 40, "gyro-mirror", "gyro")
         config_path = _configuration(
@@ -300,6 +312,24 @@ class CollectorC1Tests(unittest.TestCase):
             self.assertRaises(CaptureError),
         ):
             write_recording(output, "json", {}, [], [], {})
+
+    def test_keyboard_interrupt_does_not_publish_partial_capture(self):
+        output = self.base / "interrupted.json"
+
+        def write_then_interrupt(_value, stream, **_kwargs):
+            stream.write('{"partial":')
+            raise KeyboardInterrupt
+
+        with (
+            mock.patch(
+                "collector.imu_collector.recording.json.dump", side_effect=write_then_interrupt
+            ),
+            self.assertRaises(KeyboardInterrupt),
+        ):
+            write_recording(output, "json", {}, [], [], {})
+        self.assertFalse(output.exists())
+        self.assertFalse(output.with_suffix(".json.metadata.json").exists())
+        self.assertEqual(list(self.base.glob(".*.partial")), [])
 
     def test_cli_discover_capture_and_diagnostics_stay_in_simulated_sysfs(self):
         output = self.base / "cli-capture.json"
