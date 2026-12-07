@@ -3,7 +3,11 @@
 import hashlib
 import io
 import json
+import os
+import subprocess
+import sys
 import tempfile
+import threading
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
@@ -404,6 +408,167 @@ class CollectorC1Tests(unittest.TestCase):
         self.assertEqual(saved["metadata"]["source"]["kind"], "simulated")
         with self.assertRaises(CaptureError):
             write_recording(output, "json", {}, [], [], {})
+
+    def test_recording_csv_and_json_publish_without_hard_links(self):
+        for output_format in ("json", "csv"):
+            output = self.base / f"no-hard-links.{output_format}"
+            with mock.patch(
+                "collector.imu_collector.recording.os.link",
+                side_effect=PermissionError(13, "hard links are disabled"),
+            ):
+                result = write_recording(output, output_format, {}, [], [], {})
+            self.assertEqual(result["sha256"], hashlib.sha256(output.read_bytes()).hexdigest())
+            sidecar = json.loads(Path(result["sidecar"]).read_text(encoding="utf-8"))
+            self.assertEqual(sidecar["data_file_sha256"], result["sha256"])
+            self.assertTrue(output.exists())
+
+    def test_existing_data_and_existing_sidecar_are_never_overwritten(self):
+        output = self.base / "existing.json"
+        output.write_bytes(b"keep data")
+        with self.assertRaises(CaptureError):
+            write_recording(output, "json", {}, [], [], {})
+        self.assertEqual(output.read_bytes(), b"keep data")
+        self.assertFalse(output.with_suffix(".json.metadata.json").exists())
+
+        output.unlink()
+        sidecar = output.with_suffix(".json.metadata.json")
+        sidecar.write_bytes(b"keep sidecar")
+        with self.assertRaises(CaptureError):
+            write_recording(output, "json", {}, [], [], {})
+        self.assertFalse(output.exists())
+        self.assertEqual(sidecar.read_bytes(), b"keep sidecar")
+
+    def test_recording_data_and_sidecar_write_failures_clean_partial_files(self):
+        output = self.base / "failed.json"
+        with (
+            mock.patch(
+                "collector.imu_collector.recording.json.dump",
+                side_effect=OSError("data write failed"),
+            ),
+            self.assertRaises(CaptureError),
+        ):
+            write_recording(output, "json", {}, [], [], {})
+        self.assertFalse(output.exists())
+        self.assertFalse(output.with_suffix(".json.metadata.json").exists())
+        self.assertEqual(list(self.base.glob(".*.partial")), [])
+
+        original_dump = json.dump
+        dump_count = 0
+
+        def fail_sidecar(document, stream, **kwargs):
+            nonlocal dump_count
+            dump_count += 1
+            if dump_count == 2:
+                stream.write("{")
+                raise OSError("sidecar write failed")
+            original_dump(document, stream, **kwargs)
+
+        with (
+            mock.patch("collector.imu_collector.recording.json.dump", side_effect=fail_sidecar),
+            self.assertRaises(CaptureError),
+        ):
+            write_recording(output, "json", {}, [], [], {})
+        self.assertFalse(output.exists())
+        self.assertFalse(output.with_suffix(".json.metadata.json").exists())
+        self.assertEqual(list(self.base.glob(".*.partial")), [])
+
+    def test_sidecar_publish_failure_rolls_back_only_its_data_file(self):
+        from collector.imu_collector import recording
+
+        output = self.base / "sidecar-publish-failed.json"
+        original_publish = recording._rename_no_replace
+
+        def fail_sidecar(source, destination):
+            if destination.name.endswith(".metadata.json"):
+                raise PermissionError(13, "simulated publish failure")
+            original_publish(source, destination)
+
+        with (
+            mock.patch.object(recording, "_rename_no_replace", side_effect=fail_sidecar),
+            self.assertRaises(CaptureError),
+        ):
+            write_recording(output, "json", {}, [], [], {})
+        self.assertFalse(output.exists())
+        self.assertFalse(output.with_suffix(".json.metadata.json").exists())
+        self.assertEqual(list(self.base.glob(".*.partial")), [])
+
+    def test_concurrent_recordings_to_same_path_have_one_complete_winner(self):
+        from concurrent.futures import ThreadPoolExecutor
+
+        from collector.imu_collector import recording
+
+        output = self.base / "concurrent.json"
+        barrier = threading.Barrier(2)
+        original_publish = recording._rename_no_replace
+
+        def rendezvous_on_data(source, destination):
+            if destination == output:
+                barrier.wait(timeout=5)
+            return original_publish(source, destination)
+
+        def capture(label):
+            return write_recording(output, "json", {"writer": label}, [], [], {})
+
+        with (
+            mock.patch.object(recording, "_rename_no_replace", side_effect=rendezvous_on_data),
+            ThreadPoolExecutor(max_workers=2) as pool,
+        ):
+            futures = [pool.submit(capture, label) for label in ("a", "b")]
+            results = []
+            for future in futures:
+                try:
+                    results.append(future.result())
+                except CaptureError:
+                    results.append(None)
+        self.assertEqual(sum(result is not None for result in results), 1)
+        sidecar_path = output.with_suffix(".json.metadata.json")
+        self.assertTrue(output.exists())
+        self.assertTrue(sidecar_path.exists())
+        digest = hashlib.sha256(output.read_bytes()).hexdigest()
+        self.assertEqual(json.loads(sidecar_path.read_text())["data_file_sha256"], digest)
+        self.assertEqual(list(self.base.glob(".*.partial")), [])
+
+    def test_interrupted_orphan_data_is_not_promoted_or_overwritten(self):
+        output = self.base / "orphaned.json"
+        orphan_data = b'{"incomplete": true}\n'
+        output.write_bytes(orphan_data)
+        with self.assertRaises(CaptureError):
+            write_recording(output, "json", {}, [], [], {})
+        self.assertEqual(output.read_bytes(), orphan_data)
+        self.assertFalse(output.with_suffix(".json.metadata.json").exists())
+
+    def test_process_exit_after_data_publish_leaves_incomplete_record_untrusted(self):
+        output = self.base / "process-interrupted.json"
+        script = """
+import os
+from pathlib import Path
+from collector.imu_collector import recording
+original = recording._rename_no_replace
+def publish_data_then_exit(source, destination):
+    original(source, destination)
+    if destination.name == 'process-interrupted.json':
+        os._exit(77)
+recording._rename_no_replace = publish_data_then_exit
+recording.write_recording(Path(__import__('sys').argv[1]), 'json', {}, [], [], {})
+"""
+        result = subprocess.run(
+            [sys.executable, "-c", script, str(output)],
+            cwd=Path(__file__).resolve().parents[1],
+            env={**os.environ, "PYTHONPATH": "collector:src"},
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(result.returncode, 77, result.stderr)
+        sidecar = output.with_suffix(".json.metadata.json")
+        self.assertTrue(output.exists())
+        self.assertFalse(sidecar.exists())
+        self.assertEqual(len(list(self.base.glob(".*.partial"))), 1)
+        preserved = output.read_bytes()
+        with self.assertRaises(CaptureError):
+            write_recording(output, "json", {}, [], [], {})
+        self.assertEqual(output.read_bytes(), preserved)
+        self.assertFalse(sidecar.exists())
 
     def test_write_failure_is_reported(self):
         output = self.base / "readonly" / "capture.json"
