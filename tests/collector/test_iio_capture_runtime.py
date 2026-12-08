@@ -175,7 +175,7 @@ class TestIioCaptureRuntime(TestCase):
             acc = _device(sysfs_root, "iio:device9", "in_accel", "0.00980665")
             gyro = _device(sysfs_root, "iio:device3", "in_anglvel", "0.000076")
             parent = root / "hardware" / "sensor"
-            driver = root / "drivers" / "st_asm330lhh_i2c"
+            driver = root / "drivers" / "test_iio_driver"
             parent.mkdir(parents=True)
             driver.mkdir(parents=True)
             (parent / "driver").symlink_to(driver)
@@ -273,7 +273,7 @@ class TestIioCaptureRuntime(TestCase):
             acc = _device(sysfs_root, "iio:device9", "in_accel", "0.00980665")
             gyro = _device(sysfs_root, "iio:device3", "in_anglvel", "0.000076")
             parent = root / "hardware" / "sensor"
-            driver = root / "drivers" / "st_asm330lhh_i2c"
+            driver = root / "drivers" / "test_iio_driver"
             parent.mkdir(parents=True)
             driver.mkdir(parents=True)
             (parent / "driver").symlink_to(driver)

@@ -15,6 +15,7 @@ from collector.imu_collector.iio_capture import (
     build_plan_spec,
     load_iio_capture_config,
 )
+from collector.imu_collector.iio_lifecycle import LocalIioLifecycleOps
 
 
 def _make_device(root: Path, selector: str, sensor: str, name: str | None = None):
@@ -63,6 +64,126 @@ def _config(path: Path, root: Path, acc: Path, gyro: Path, **overrides):
     document.update(overrides)
     path.write_text(json.dumps(document), encoding="utf-8")
     return path
+
+
+class TestIioIdentity(TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.bus = self.root / "bus" / "iio" / "devices"
+        self.bus.mkdir(parents=True)
+        self.parent = self.root / "devices" / "platform" / "i2c-7" / "7-006a"
+        self.parent.mkdir(parents=True)
+        self.driver = self.root / "bus" / "i2c" / "drivers" / "st_asm330lhh_i2c"
+        self.driver.mkdir(parents=True)
+        (self.parent / "driver").symlink_to(self.driver)
+
+    def device(self, index, sensor, name, *, parent=None, explicit=False):
+        parent = self.parent if parent is None else parent
+        selector = f"iio:device{index}"
+        link = self.bus / selector
+        if explicit:
+            _make_device(self.bus, selector, sensor, name)
+            (link / "device").symlink_to(parent)
+        else:
+            canonical = _make_device(parent, selector, sensor, name)
+            link.symlink_to(canonical)
+        return link
+
+    def pair(self, *, explicit=False, gyro_parent=None, gyro_name="asm330lhh_gyro"):
+        acc = self.device(13, "acceleration", "asm330lhh_accel", explicit=explicit)
+        gyro = self.device(21, "angular_velocity", gyro_name, parent=gyro_parent, explicit=explicit)
+        path = _config(self.root / "capture.json", self.bus, acc, gyro)
+        return acc, gyro, load_iio_capture_config(path)
+
+    def assert_identity(self, config, acc, gyro):
+        request = build_lifecycle_request(config)
+        self.assertEqual([item["path"] for item in request["devices"]], [str(acc), str(gyro)])
+        for item in request["devices"]:
+            self.assertEqual(item["expected_parent"], str(self.parent))
+            self.assertEqual(item["expected_driver"], self.driver.name)
+            identity = LocalIioLifecycleOps().device_identity(Path(item["path"]))
+            self.assertEqual(
+                identity,
+                {
+                    "name": item["device_name"],
+                    "driver": self.driver.name,
+                    "parent": str(self.parent),
+                },
+            )
+
+    def test_standard_explicit_device_links(self):
+        acc, gyro, config = self.pair(explicit=True)
+        self.assert_identity(config, acc, gyro)
+
+    def test_qualcomm_bus_links_with_direct_physical_parent(self):
+        acc, gyro, config = self.pair()
+        self.assert_identity(config, acc, gyro)
+
+    def test_missing_driver_does_not_inherit_controller_driver(self):
+        _, _, config = self.pair()
+        (self.parent / "driver").unlink()
+        (self.parent.parent / "driver").symlink_to(self.driver)
+        with self.assertRaisesRegex(ConfigurationError, "cannot resolve IIO sensor/parent/driver"):
+            build_lifecycle_request(config)
+
+    def test_incorrect_driver(self):
+        _, _, config = self.pair()
+        wrong = self.driver.with_name("other_driver")
+        wrong.mkdir()
+        (self.parent / "driver").unlink()
+        (self.parent / "driver").symlink_to(wrong)
+        with self.assertRaisesRegex(ConfigurationError, "expected driver st_asm330lhh_i2c"):
+            build_lifecycle_request(config)
+
+    def other_parent(self):
+        other = self.parent.with_name("7-006b")
+        other.mkdir()
+        (other / "driver").symlink_to(self.driver)
+        return other
+
+    def test_same_driver_on_different_physical_parents_is_rejected(self):
+        _, _, config = self.pair(gyro_parent=self.other_parent())
+        with self.assertRaisesRegex(ConfigurationError, "share the same physical I2C parent"):
+            build_lifecycle_request(config)
+
+    def test_conflicting_explicit_and_ancestry_parents_are_rejected(self):
+        acc, _, config = self.pair()
+        (acc / "device").symlink_to(self.other_parent())
+        with self.assertRaisesRegex(ConfigurationError, "ambiguous IIO parent"):
+            build_lifecycle_request(config)
+
+    def test_broken_explicit_link_does_not_fall_back_to_ancestry(self):
+        acc, _, config = self.pair()
+        (acc / "device").symlink_to(self.root / "missing")
+        with self.assertRaisesRegex(ConfigurationError, "cannot resolve IIO sensor/parent/driver"):
+            build_lifecycle_request(config)
+
+    def test_missing_sensor_identity(self):
+        acc, _, config = self.pair()
+        (acc / "name").unlink()
+        with self.assertRaisesRegex(ConfigurationError, "sensor/parent/driver"):
+            build_lifecycle_request(config)
+
+    def test_wrong_role_name_is_rejected(self):
+        _, _, config = self.pair(gyro_name="asm330lhh_accel")
+        with self.assertRaisesRegex(ConfigurationError, "expected angular_velocity sensor name"):
+            build_lifecycle_request(config)
+
+    def test_explicit_profile_rejects_entirely_different_hardware(self):
+        acc, gyro, _ = self.pair()
+        wrong = self.driver.with_name("other_driver")
+        wrong.mkdir()
+        (self.parent / "driver").unlink()
+        (self.parent / "driver").symlink_to(wrong)
+        (acc / "name").write_text("generic_acc", encoding="ascii")
+        (gyro / "name").write_text("generic_gyro", encoding="ascii")
+        config = _config(
+            self.root / "capture.json", self.bus, acc, gyro, identity_profile="asm330lhh_i2c"
+        )
+        with self.assertRaisesRegex(ConfigurationError, "expected driver st_asm330lhh_i2c"):
+            build_lifecycle_request(load_iio_capture_config(config))
 
 
 class TestIioCaptureConfigAndPlan(TestCase):
@@ -157,7 +278,7 @@ class TestIioCaptureConfigAndPlan(TestCase):
             acc = _make_device(sysfs, "iio:device8", "acceleration")
             gyro = _make_device(sysfs, "iio:device2", "angular_velocity")
             hardware_parent = root / "hardware" / "asm330"
-            driver = root / "drivers" / "st_asm330lhh_i2c"
+            driver = root / "drivers" / "test_iio_driver"
             hardware_parent.mkdir(parents=True)
             driver.mkdir(parents=True)
             for device in (acc, gyro):
@@ -198,7 +319,7 @@ class TestIioCaptureConfigAndPlan(TestCase):
                 "52 104 208\n", encoding="ascii"
             )
             hardware_parent = root / "hardware" / "asm330"
-            driver = root / "drivers" / "st_asm330lhh_i2c"
+            driver = root / "drivers" / "test_iio_driver"
             hardware_parent.mkdir(parents=True)
             driver.mkdir(parents=True)
             (hardware_parent / "driver").symlink_to(driver)
@@ -239,7 +360,7 @@ class TestIioCaptureConfigAndPlan(TestCase):
                 "52 104 208\n", encoding="ascii"
             )
             parent = root / "hardware" / "asm330"
-            driver = root / "drivers" / "st_asm330lhh_i2c"
+            driver = root / "drivers" / "test_iio_driver"
             parent.mkdir(parents=True)
             driver.mkdir(parents=True)
             (parent / "driver").symlink_to(driver)

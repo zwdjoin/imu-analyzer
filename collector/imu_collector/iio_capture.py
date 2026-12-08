@@ -30,6 +30,7 @@ _LOG = logging.getLogger("imu_collector.iio_capture")
 _ALLOWED_KEYS = {
     "schema_version",
     "sysfs_root",
+    "identity_profile",
     "output",
     "duration_s",
     "max_samples_per_sensor",
@@ -51,6 +52,12 @@ _ALLOWED_KEYS = {
     "log_level",
 }
 _SENSORS = ("acceleration", "angular_velocity", "temperature")
+_ASM330LHH_NAMES = {
+    "acceleration": "asm330lhh_accel",
+    "angular_velocity": "asm330lhh_gyro",
+    "temperature": "asm330lhh_temp",
+}
+_ASM330LHH_DRIVER = "st_asm330lhh_i2c"
 _GYRO_RAD_TO_DEG = 180.0 / math.pi
 _AVAILABLE_RATE_KEYS = {
     "acceleration": ("in_accel_sampling_frequency_available", "sampling_frequency_available"),
@@ -124,6 +131,7 @@ class IioCaptureConfig:
     watermark: int
     timestamp_unit: str
     targets: tuple[IioTargetConfig, ...]
+    identity_profile: str | None
     tcp_host: str | None
     tcp_port: int | None
     device_id: str | None
@@ -213,6 +221,10 @@ def load_iio_capture_config(
         raise ConfigurationError(
             "C5 uses the Linux IIO timestamp ABI unit ns; unsupported override"
         )
+
+    identity_profile = raw.get("identity_profile")
+    if identity_profile not in (None, "asm330lhh_i2c"):
+        raise ConfigurationError("identity_profile must be asm330lhh_i2c when specified")
 
     devices = raw.get("devices")
     if not isinstance(devices, dict):
@@ -329,6 +341,7 @@ def load_iio_capture_config(
         watermark=watermark,
         timestamp_unit=timestamp_unit,
         targets=tuple(targets),
+        identity_profile=identity_profile,
         tcp_host=host,
         tcp_port=port,
         device_id=device_id,
@@ -652,16 +665,47 @@ def build_plan_spec(config: IioCaptureConfig) -> dict[str, Any]:
 
 def build_lifecycle_request(config: IioCaptureConfig) -> dict[str, Any]:
     """Map the read-only discovery plan to the guarded lifecycle contract."""
+    from .iio_lifecycle import IioOwnershipError, resolve_iio_identity
+
     targets, blockers = _select_target_devices(config)
-    devices = []
+    identities = {}
     for target in targets:
         path = Path(target["path"])
         try:
-            parent = str((path / "device").resolve(strict=True))
-            driver = (path / "device" / "driver").resolve(strict=True).name
-        except OSError as exc:
-            blockers.append(f"{path.name}: cannot read device parent/driver identity: {exc}")
+            identity = resolve_iio_identity(path)
+        except IioOwnershipError as exc:
+            blockers.append(str(exc))
             continue
+        if identity["name"] != target["device_name"]:
+            blockers.append(f"{path.name}: IIO sensor name changed during discovery")
+        identities[target["path"]] = identity
+
+    asm330lhh = config.identity_profile == "asm330lhh_i2c" or any(
+        identity["name"] in _ASM330LHH_NAMES.values() or identity["driver"] == _ASM330LHH_DRIVER
+        for identity in identities.values()
+    )
+    if asm330lhh:
+        for target in targets:
+            identity = identities.get(target["path"])
+            if identity is None:
+                continue
+            if identity["driver"] != _ASM330LHH_DRIVER:
+                blockers.append(f"{target['path']}: expected driver {_ASM330LHH_DRIVER}")
+            for role in target["sensor_roles"]:
+                expected_name = _ASM330LHH_NAMES[role]
+                if identity["name"] != expected_name:
+                    blockers.append(
+                        f"{target['path']}: expected {role} sensor name {expected_name}"
+                    )
+        if len({identity["parent"] for identity in identities.values()}) > 1:
+            blockers.append("ASM330LHH roles must share the same physical I2C parent")
+    if blockers:
+        raise ConfigurationError("IIO capture plan is blocked: " + "; ".join(blockers))
+
+    devices = []
+    for target in targets:
+        path = Path(target["path"])
+        identity = identities[target["path"]]
         scale_offset_paths = {}
         for channel in target["channels"]:
             if channel == "in_timestamp":
@@ -716,8 +760,8 @@ def build_lifecycle_request(config: IioCaptureConfig) -> dict[str, Any]:
             {
                 "path": target["path"],
                 "device_name": target["device_name"],
-                "expected_driver": driver,
-                "expected_parent": parent,
+                "expected_driver": identity["driver"],
+                "expected_parent": identity["parent"],
                 "channels": target["channels"],
                 "length": target["length"],
                 "watermark": target["watermark"],
