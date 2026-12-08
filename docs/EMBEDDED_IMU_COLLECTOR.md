@@ -96,7 +96,7 @@ First create and review a read-only plan on the TBOX:
 python3.10 ./imu-collector.pyz plan-iio-buffer --config ./imu-collector.iio-buffer.json
 ```
 
-Planning only reads sysfs metadata, the Android init state for `sensor_hal_daemon`, `/proc` file descriptor ownership, and output-directory capacity. It does not stop the HAL, open `/dev/iio:*`, write sysfs, or start a buffer. Unknown identity, ownership, timestamp clock, rate, scan layout, disabled-buffer precondition, or filesystem preflight fails closed.
+Planning only reads sysfs metadata, HAL state for `sensor_hal_daemon` (Android init or the fixed systemd unit with PID/cgroup verification), `/proc` file descriptor ownership, and output-directory capacity. It does not stop the HAL, open `/dev/iio:*`, write sysfs, or start a buffer. Unknown identity, ownership, HAL state, timestamp clock, rate, scan layout, disabled-buffer precondition, or filesystem preflight fails closed. The optional `hal_timeout_s` config sets the HAL timeout, default 8 seconds.
 
 The distinct `capture-iio-buffer --execute --confirm-plan-sha256 <digest>` entry point can stop only `sensor_hal_daemon` when it was active, configure the selected scan enables/length/watermark, enable the buffer last, read each IIO device independently, record/send bounded batches, close owned file descriptors, disable owned buffers, restore the prior attributes and restore the HAL only if it was active at start. It never writes sampling frequency, scale, offset, driver, device tree, or another service. Recovery failures are returned as errors and the HAL remains stopped if an owned buffer cannot be restored safely. An originally inactive HAL is not started.
 

@@ -230,6 +230,22 @@ class TestIioCaptureConfigAndPlan(TestCase):
             with self.assertRaisesRegex(ConfigurationError, "watermark"):
                 load_iio_capture_config(root / "config.json")
 
+    def test_hal_timeout_configuration(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            config = _config(root / "capture.json", root, root / "acc", root / "gyro")
+            self.assertEqual(load_iio_capture_config(config).hal_timeout_s, 8.0)
+            document = json.loads(config.read_text())
+            document["hal_timeout_s"] = 2.5
+            config.write_text(json.dumps(document))
+            self.assertEqual(load_iio_capture_config(config).hal_timeout_s, 2.5)
+            for invalid in (0, -1, 61, True, "8"):
+                with self.subTest(invalid=invalid):
+                    document["hal_timeout_s"] = invalid
+                    config.write_text(json.dumps(document))
+                    with self.assertRaisesRegex(ConfigurationError, "hal_timeout_s"):
+                        load_iio_capture_config(config)
+
     def test_plan_reads_dynamic_devices_and_desired_scan_layout_without_writes(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
