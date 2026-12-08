@@ -91,10 +91,12 @@ class TestIioIdentity(TestCase):
             link.symlink_to(canonical)
         return link
 
-    def pair(self, *, explicit=False, gyro_parent=None, gyro_name="asm330lhh_gyro"):
+    def pair(
+        self, *, explicit=False, gyro_parent=None, gyro_name="asm330lhh_gyro", **config_options
+    ):
         acc = self.device(13, "acceleration", "asm330lhh_accel", explicit=explicit)
         gyro = self.device(21, "angular_velocity", gyro_name, parent=gyro_parent, explicit=explicit)
-        path = _config(self.root / "capture.json", self.bus, acc, gyro)
+        path = _config(self.root / "capture.json", self.bus, acc, gyro, **config_options)
         return acc, gyro, load_iio_capture_config(path)
 
     def assert_identity(self, config, acc, gyro):
@@ -129,13 +131,24 @@ class TestIioIdentity(TestCase):
             build_lifecycle_request(config)
 
     def test_incorrect_driver(self):
-        _, _, config = self.pair()
+        _, _, config = self.pair(identity_profile="asm330lhh_i2c")
         wrong = self.driver.with_name("other_driver")
         wrong.mkdir()
         (self.parent / "driver").unlink()
         (self.parent / "driver").symlink_to(wrong)
         with self.assertRaisesRegex(ConfigurationError, "expected driver st_asm330lhh_i2c"):
             build_lifecycle_request(config)
+
+    def test_same_sensor_names_on_non_bsp_driver_keep_standard_support(self):
+        _, _, config = self.pair(explicit=True)
+        standard_driver = self.driver.with_name("st_asm330lhh_spi")
+        standard_driver.mkdir()
+        (self.parent / "driver").unlink()
+        (self.parent / "driver").symlink_to(standard_driver)
+        request = build_lifecycle_request(config)
+        self.assertTrue(
+            all(d["expected_driver"] == standard_driver.name for d in request["devices"])
+        )
 
     def other_parent(self):
         other = self.parent.with_name("7-006b")

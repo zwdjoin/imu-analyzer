@@ -55,7 +55,6 @@ _SENSORS = ("acceleration", "angular_velocity", "temperature")
 _ASM330LHH_NAMES = {
     "acceleration": "asm330lhh_accel",
     "angular_velocity": "asm330lhh_gyro",
-    "temperature": "asm330lhh_temp",
 }
 _ASM330LHH_DRIVER = "st_asm330lhh_i2c"
 _GYRO_RAD_TO_DEG = 180.0 / math.pi
@@ -681,8 +680,7 @@ def build_lifecycle_request(config: IioCaptureConfig) -> dict[str, Any]:
         identities[target["path"]] = identity
 
     asm330lhh = config.identity_profile == "asm330lhh_i2c" or any(
-        identity["name"] in _ASM330LHH_NAMES.values() or identity["driver"] == _ASM330LHH_DRIVER
-        for identity in identities.values()
+        identity["driver"] == _ASM330LHH_DRIVER for identity in identities.values()
     )
     if asm330lhh:
         for target in targets:
@@ -692,8 +690,8 @@ def build_lifecycle_request(config: IioCaptureConfig) -> dict[str, Any]:
             if identity["driver"] != _ASM330LHH_DRIVER:
                 blockers.append(f"{target['path']}: expected driver {_ASM330LHH_DRIVER}")
             for role in target["sensor_roles"]:
-                expected_name = _ASM330LHH_NAMES[role]
-                if identity["name"] != expected_name:
+                expected_name = _ASM330LHH_NAMES.get(role)
+                if expected_name is not None and identity["name"] != expected_name:
                     blockers.append(
                         f"{target['path']}: expected {role} sensor name {expected_name}"
                     )
