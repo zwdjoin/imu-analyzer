@@ -179,6 +179,40 @@ class TestIioCaptureConfigAndPlan(TestCase):
             )
             self.assertNotIn("sampling_frequency", str(gyro_request.get("write_paths", [])))
 
+    def test_sensor_specific_effective_sampling_frequency_paths_are_preserved(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            sysfs = root / "iio"
+            sysfs.mkdir()
+            acc = _make_device(sysfs, "iio:device8", "acceleration")
+            gyro = _make_device(sysfs, "iio:device2", "angular_velocity")
+            for device in (acc, gyro):
+                (device / "sampling_frequency").unlink()
+                (device / "sampling_frequency_available").unlink()
+            (acc / "in_accel_sampling_frequency").write_text("104\n", encoding="ascii")
+            (acc / "in_accel_sampling_frequency_available").write_text(
+                "52 104 208\n", encoding="ascii"
+            )
+            (gyro / "in_anglvel_sampling_frequency").write_text("104\n", encoding="ascii")
+            (gyro / "in_anglvel_sampling_frequency_available").write_text(
+                "52 104 208\n", encoding="ascii"
+            )
+            hardware_parent = root / "hardware" / "asm330"
+            driver = root / "drivers" / "st_asm330lhh_i2c"
+            hardware_parent.mkdir(parents=True)
+            driver.mkdir(parents=True)
+            (hardware_parent / "driver").symlink_to(driver)
+            for device in (acc, gyro):
+                (device / "device").symlink_to(hardware_parent)
+            config_path = _config(root / "capture.json", sysfs, acc, gyro)
+            config = load_iio_capture_config(config_path)
+            request = build_lifecycle_request(config)
+            paths = {
+                item["device_name"]: item["sampling_frequency_path"] for item in request["devices"]
+            }
+            self.assertEqual(paths["acceleration"], "in_accel_sampling_frequency")
+            self.assertEqual(paths["angular_velocity"], "in_anglvel_sampling_frequency")
+
     def test_operation_digest_covers_output_and_capture_limits(self):
         class StubLifecycle:
             def plan_dict(self):

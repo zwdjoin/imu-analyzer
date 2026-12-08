@@ -8,9 +8,9 @@ Scope: software and simulated IIO/TCP verification only. No TBOX, physical IIO d
 
 | Environment | Command | Result | Log |
 |---|---|---:|---|
-| CPython 3.10.15 | `PYTHONPATH=src:collector /tmp/c5-py310/bin/python -m pytest -q tests/collector/test_collector_client_stdlib.py tests/collector/test_iio_buffer.py tests/collector/test_iio_buffer_performance.py tests/collector/test_iio_capture.py tests/collector/test_iio_capture_runtime.py tests/collector/test_iio_lifecycle.py tests/collector/test_iio_streaming_recording.py tests/collector/test_reliable_stream.py tests/collector/test_wire_protocol.py` | 68 passed, 9 subtests | `m4-c5-py310-collector.log` |
-| CPython 3.11.18 | `PYTHONPATH=src:collector .venv/bin/python -m pytest -q` | 304 passed, 29 subtests | `m4-c5-py311-full.log` |
-| CPython 3.12.14 | `PYTHONPATH=src:collector QT_QPA_PLATFORM=offscreen /tmp/c5-py312/bin/python -m pytest -q` | 304 passed, 29 subtests | `m4-c5-py312-full.log` |
+| CPython 3.10.15 | `PYTHONPATH=src:collector /tmp/c5-py310/bin/python -m pytest -q tests/collector/test_collector_client_stdlib.py tests/collector/test_iio_buffer.py tests/collector/test_iio_buffer_performance.py tests/collector/test_iio_capture.py tests/collector/test_iio_capture_runtime.py tests/collector/test_iio_lifecycle.py tests/collector/test_iio_streaming_recording.py tests/collector/test_reliable_stream.py tests/collector/test_wire_protocol.py` | 69 passed, 9 subtests | `m4-c5-py310-collector.log` |
+| CPython 3.11.18 | `PYTHONPATH=src:collector .venv/bin/python -m pytest -q` | 305 passed, 29 subtests | `m4-c5-py311-full.log` |
+| CPython 3.12.14 | `PYTHONPATH=src:collector QT_QPA_PLATFORM=offscreen /tmp/c5-py312/bin/python -m pytest -q` | 305 passed, 29 subtests | `m4-c5-py312-full.log` |
 | Ruff | `.venv/bin/ruff check src tests collector scripts` | passed | `m4-c5-ruff.log` |
 | Ruff format | 11 changed C5 implementation/test files | passed | `m4-c5-format.log` |
 | MAEF 0.3.16 | `maef requirement check --registry docs/PRODUCT_REQUIREMENTS.md` | VALID, exit 0, no issues | `m4-c5-requirement-check.json` |
@@ -36,10 +36,18 @@ The `capture-iio-buffer --execute --confirm-plan-sha256 ...` command is an imple
 
 ## Evidence hashes
 
-- CPython 3.10 log: `9579a6c499db57e5168119943319c0f4ea1e3f4ed52e778ac583b20297db7c2e`
-- CPython 3.11 log: `e580734c2673737bd5d01de52102570fdaf05335741f371ed891fe58bccc6f48`
-- CPython 3.12 log: `8da554e29ad8dc6096c82543e4ee532e2585b22626bbe4b283ea531820d431fe`
+- CPython 3.10 log: `ee076f3457c3a4580ae633ce1b5a4cd3fc50c5a6de27b877e0d6f4e6071962ba`
+- CPython 3.11 log: `2805735b94ff34e93dbe5712ac316824be1af5891cdad6aefa6d041fda80a47f`
+- CPython 3.12 log: `94b7766fa2877b70d9500afdcc732e582a838cade412d28333f992f5627d614f`
 - Ruff log: `82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18`
 - Format log: `75b7030be9d7de96bf4e76e79b1f03f14af8899d169fd8d79564d59167d1ab80`
 
 Test-log evidence was generated from the C5 working tree based on main `dd8483d0f2926d8de47dcf49c8ce3395a8c74648`; the final implementation commit, zipapp digest, Reviewer, GitHub CI and PR integration are recorded after those gates complete.
+
+## MAEF progress and recovery
+
+MAEF Native Development 0.3.16 recorded the C5 task with the existing authorized change `CHG-M4-EMBEDDED-COLLECTOR` and requirement `REQ-IMU-045`; it did not create a duplicate requirement. Revision 89 `progress check` is VALID (exit 0). The task remains VERIFYING pending PR review/CI. `progress recover --summary` remains NEEDS_REVALIDATION (exit 1): the prior checkpoint discovered an old candidate PR #41 and could not verify remote PR state (`REMOTE_PR_STATE_UNAVAILABLE`). That historical recovery issue remains visible and was not waived or rewritten. See `m4-c5-progress-check-r89.json` and `m4-c5-progress-recover-r89.json`.
+
+## Independent review
+
+The initial independent review of commit `1532d2054223717a3537f072ab22f2e899983b6f` returned FAIL for a missing sensor-specific effective sampling-frequency attribute path. The finding and code change are documented in `m4-c5-review-1532d205.md`; the current commit requires a fresh independent review before the PR gate can pass.
