@@ -1,0 +1,1960 @@
+{
+  "schema_version": 1,
+  "git": {
+    "remote_main": "067234599bf9f999db8536633febd06ac530de7b",
+    "checked_out_main": "067234599bf9f999db8536633febd06ac530de7b",
+    "checked_out_main_clean": true,
+    "existing_checkout_head": "12d473bea9c6ac7598e4fae0e3ec3e4900304522",
+    "existing_checkout_branch": "work",
+    "existing_checkout_clean": true
+  },
+  "project_state": {
+    "c5": "VERIFYING",
+    "requirement": "REQ-IMU-045",
+    "requirement_status": "APPROVED",
+    "progress_revision": 93
+  },
+  "historical_zipapp_log": {
+    "name": "imu-collector-c5.pyz",
+    "build": "0fa3fe8d5c9992ff39a6a006068aad09c9dc9cac-dirty",
+    "sha256": "627d842c53d01b8a254692250239fb32b843cb1142bad17ebe54c5e0b24186a8",
+    "bytes": 68628,
+    "actual_file_verified": false
+  },
+  "collector_regression": {
+    "python": "3.11.18",
+    "passed": 85,
+    "subtests_passed": 11
+  },
+  "tbox": {
+    "status": "not_run_no_connection",
+    "identity": null,
+    "acc_gyro_temp_mapping": null,
+    "scan_layout": null,
+    "buffer_controls": null,
+    "odr_readback": null,
+    "effective_physical_odr": null,
+    "hal_fd_snapshot": null,
+    "operation_plan": null
+  },
+  "cloud_host": {
+    "schema_version": 1,
+    "evidence_kind": "cloud_host_probe",
+    "utc_time": "2026-12-08T04:29:32.218489+00:00",
+    "runtime": {
+      "machine": "x86_64",
+      "release": "6.18.64",
+      "python": "3.12.14",
+      "libc": [
+        "glibc",
+        "2.41"
+      ]
+    },
+    "iio_root": "/sys/bus/iio/devices",
+    "config_path": null,
+    "kernel_stride_observed_from_samples": null,
+    "actual_sample_rate_hz": null,
+    "artifact": {
+      "path": "/workspace/work/imu-collector-main.pyz",
+      "sha256": "594fde755f822ee06e71a471aabef50ef3028c8a99198276c143a203408a0528",
+      "size_bytes": 68625,
+      "expected_sha256": "594fde755f822ee06e71a471aabef50ef3028c8a99198276c143a203408a0528",
+      "matched": true
+    },
+    "cli": {
+      "version": {
+        "value": {
+          "exit_code": 0,
+          "stdout": "imu-collector 0.1.0 build_commit=067234599bf9f999db8536633febd06ac530de7b runtime_python=3.12.14 (Python >=3.10, standard library only)\n",
+          "stderr": ""
+        }
+      },
+      "help": {
+        "value": {
+          "exit_code": 0,
+          "stdout": "usage: imu-collector [-h]\n                     {version,discover,inspect,capture,stream,status,diagnostics,plan-iio-buffer,capture-iio-buffer}\n                     ...\n\nRead-only standalone IIO sysfs collector (C1)\n\npositional arguments:\n  {version,discover,inspect,capture,stream,status,diagnostics,plan-iio-buffer,capture-iio-buffer}\n    version             show collector version and Python compatibility\n    discover            enumerate IIO devices and read-only capabilities\n    inspect             inspect one discovered device by current selector or\n                        name\n    capture             perform bounded read-only sysfs polling and save a\n                        local recording\n    stream              send bounded read-only sysfs polling batches to an\n                        Analyzer Collector v1 listener\n    status              read the latest bounded stream status snapshot\n    diagnostics         summarize a capture sidecar\n    plan-iio-buffer     show a read-only, ownership-aware IIO buffer operation\n                        plan\n    capture-iio-buffer  plan or explicitly execute bounded IIO buffer capture\n\noptions:\n  -h, --help            show this help message and exit\n",
+          "stderr": ""
+        }
+      },
+      "plan_help": {
+        "value": {
+          "exit_code": 0,
+          "stdout": "usage: imu-collector plan-iio-buffer [-h] --config CONFIG\n                                     [--duration DURATION] [--output OUTPUT]\n                                     [--device-acc DEVICE_ACC]\n                                     [--device-gyro DEVICE_GYRO]\n                                     [--device-temp DEVICE_TEMP]\n                                     [--acc-rate ACC_RATE]\n                                     [--gyro-rate GYRO_RATE]\n                                     [--buffer-length BUFFER_LENGTH]\n                                     [--watermark WATERMARK]\n                                     [--tcp-host TCP_HOST]\n                                     [--tcp-port TCP_PORT] [--execute]\n                                     [--confirm-plan-sha256 CONFIRM_PLAN_SHA256]\n\noptions:\n  -h, --help            show this help message and exit\n  --config CONFIG       strict English JSON IIO buffer configuration\n  --duration DURATION   bounded capture duration in seconds\n  --output OUTPUT       CSV output path; must not already exist\n  --device-acc DEVICE_ACC\n                        exact discovered IIO selector, path or name\n  --device-gyro DEVICE_GYRO\n                        exact discovered IIO selector, path or name\n  --device-temp DEVICE_TEMP\n                        optional exact discovered temperature IIO\n                        selector/path/name\n  --acc-rate ACC_RATE   read-only expected ACC sampling rate in Hz\n  --gyro-rate GYRO_RATE\n                        read-only expected GYRO sampling rate in Hz\n  --buffer-length BUFFER_LENGTH\n                        requested per-device buffer length\n  --watermark WATERMARK\n                        requested per-device buffer watermark\n  --tcp-host TCP_HOST   optional Ubuntu Analyzer TCP listener host\n  --tcp-port TCP_PORT   optional Ubuntu Analyzer TCP listener port\n  --execute             arm capture; hardware writes require a separate\n                        operator authorization\n  --confirm-plan-sha256 CONFIRM_PLAN_SHA256\n                        exact digest printed by the read-only plan\n",
+          "stderr": ""
+        }
+      },
+      "discover": {
+        "value": {
+          "exit_code": 2,
+          "stdout": null,
+          "stderr": "imu-collector: error: IIO sysfs root is not a readable directory: /sys/bus/iio/devices\n"
+        }
+      }
+    },
+    "hal": {
+      "android_init_state": {
+        "error": "IioHalError: cannot read Android init state for sensor_hal_daemon: [Errno 2] No such file or directory: 'getprop'"
+      },
+      "process_snapshot": {
+        "value": {
+          "pids": [],
+          "permission_errors": 0
+        }
+      }
+    },
+    "devices": [],
+    "status": "collection_error",
+    "error": "DiscoveryError: IIO sysfs root is not a readable directory: /sys/bus/iio/devices"
+  },
+  "synthetic": {
+    "schema_version": 1,
+    "evidence_kind": "synthetic_fixture",
+    "utc_time": "2026-12-08T04:29:31.137670+00:00",
+    "runtime": {
+      "machine": "x86_64",
+      "release": "6.18.64",
+      "python": "3.12.14",
+      "libc": [
+        "glibc",
+        "2.41"
+      ]
+    },
+    "iio_root": "/workspace/work/fake-iio-odpabrlb/iio",
+    "config_path": "/workspace/work/fake-iio-odpabrlb/config.json",
+    "kernel_stride_observed_from_samples": null,
+    "actual_sample_rate_hz": null,
+    "artifact": {
+      "path": "/workspace/work/imu-collector-main.pyz",
+      "sha256": "594fde755f822ee06e71a471aabef50ef3028c8a99198276c143a203408a0528",
+      "size_bytes": 68625,
+      "expected_sha256": "594fde755f822ee06e71a471aabef50ef3028c8a99198276c143a203408a0528",
+      "matched": true
+    },
+    "cli": {
+      "version": {
+        "value": {
+          "exit_code": 0,
+          "stdout": "imu-collector 0.1.0 build_commit=067234599bf9f999db8536633febd06ac530de7b runtime_python=3.12.14 (Python >=3.10, standard library only)\n",
+          "stderr": ""
+        }
+      },
+      "help": {
+        "value": {
+          "exit_code": 0,
+          "stdout": "usage: imu-collector [-h]\n                     {version,discover,inspect,capture,stream,status,diagnostics,plan-iio-buffer,capture-iio-buffer}\n                     ...\n\nRead-only standalone IIO sysfs collector (C1)\n\npositional arguments:\n  {version,discover,inspect,capture,stream,status,diagnostics,plan-iio-buffer,capture-iio-buffer}\n    version             show collector version and Python compatibility\n    discover            enumerate IIO devices and read-only capabilities\n    inspect             inspect one discovered device by current selector or\n                        name\n    capture             perform bounded read-only sysfs polling and save a\n                        local recording\n    stream              send bounded read-only sysfs polling batches to an\n                        Analyzer Collector v1 listener\n    status              read the latest bounded stream status snapshot\n    diagnostics         summarize a capture sidecar\n    plan-iio-buffer     show a read-only, ownership-aware IIO buffer operation\n                        plan\n    capture-iio-buffer  plan or explicitly execute bounded IIO buffer capture\n\noptions:\n  -h, --help            show this help message and exit\n",
+          "stderr": ""
+        }
+      },
+      "plan_help": {
+        "value": {
+          "exit_code": 0,
+          "stdout": "usage: imu-collector plan-iio-buffer [-h] --config CONFIG\n                                     [--duration DURATION] [--output OUTPUT]\n                                     [--device-acc DEVICE_ACC]\n                                     [--device-gyro DEVICE_GYRO]\n                                     [--device-temp DEVICE_TEMP]\n                                     [--acc-rate ACC_RATE]\n                                     [--gyro-rate GYRO_RATE]\n                                     [--buffer-length BUFFER_LENGTH]\n                                     [--watermark WATERMARK]\n                                     [--tcp-host TCP_HOST]\n                                     [--tcp-port TCP_PORT] [--execute]\n                                     [--confirm-plan-sha256 CONFIRM_PLAN_SHA256]\n\noptions:\n  -h, --help            show this help message and exit\n  --config CONFIG       strict English JSON IIO buffer configuration\n  --duration DURATION   bounded capture duration in seconds\n  --output OUTPUT       CSV output path; must not already exist\n  --device-acc DEVICE_ACC\n                        exact discovered IIO selector, path or name\n  --device-gyro DEVICE_GYRO\n                        exact discovered IIO selector, path or name\n  --device-temp DEVICE_TEMP\n                        optional exact discovered temperature IIO\n                        selector/path/name\n  --acc-rate ACC_RATE   read-only expected ACC sampling rate in Hz\n  --gyro-rate GYRO_RATE\n                        read-only expected GYRO sampling rate in Hz\n  --buffer-length BUFFER_LENGTH\n                        requested per-device buffer length\n  --watermark WATERMARK\n                        requested per-device buffer watermark\n  --tcp-host TCP_HOST   optional Ubuntu Analyzer TCP listener host\n  --tcp-port TCP_PORT   optional Ubuntu Analyzer TCP listener port\n  --execute             arm capture; hardware writes require a separate\n                        operator authorization\n  --confirm-plan-sha256 CONFIRM_PLAN_SHA256\n                        exact digest printed by the read-only plan\n",
+          "stderr": ""
+        }
+      },
+      "discover": {
+        "value": {
+          "exit_code": 0,
+          "stdout": {
+            "devices": [
+              {
+                "selector": "iio:device2",
+                "path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device2",
+                "name": "asm330lhh_gyro",
+                "channels": {
+                  "acceleration": {},
+                  "angular_velocity": {
+                    "x": {
+                      "sensor": "angular_velocity",
+                      "axis": "x",
+                      "raw_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device2/in_anglvel_x_raw",
+                      "scale_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device2/in_anglvel_x_scale",
+                      "offset_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device2/in_anglvel_x_offset",
+                      "raw_access": {
+                        "exists": true,
+                        "readable": true,
+                        "read_mode_bits": true,
+                        "mode_octal": "0600",
+                        "error": null
+                      },
+                      "scale_access": {
+                        "exists": true,
+                        "readable": true,
+                        "read_mode_bits": true,
+                        "mode_octal": "0600",
+                        "error": null
+                      },
+                      "offset_access": {
+                        "exists": true,
+                        "readable": true,
+                        "read_mode_bits": true,
+                        "mode_octal": "0600",
+                        "error": null
+                      },
+                      "unit": "rad/s"
+                    },
+                    "y": {
+                      "sensor": "angular_velocity",
+                      "axis": "y",
+                      "raw_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device2/in_anglvel_y_raw",
+                      "scale_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device2/in_anglvel_y_scale",
+                      "offset_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device2/in_anglvel_y_offset",
+                      "raw_access": {
+                        "exists": true,
+                        "readable": true,
+                        "read_mode_bits": true,
+                        "mode_octal": "0600",
+                        "error": null
+                      },
+                      "scale_access": {
+                        "exists": true,
+                        "readable": true,
+                        "read_mode_bits": true,
+                        "mode_octal": "0600",
+                        "error": null
+                      },
+                      "offset_access": {
+                        "exists": true,
+                        "readable": true,
+                        "read_mode_bits": true,
+                        "mode_octal": "0600",
+                        "error": null
+                      },
+                      "unit": "rad/s"
+                    },
+                    "z": {
+                      "sensor": "angular_velocity",
+                      "axis": "z",
+                      "raw_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device2/in_anglvel_z_raw",
+                      "scale_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device2/in_anglvel_z_scale",
+                      "offset_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device2/in_anglvel_z_offset",
+                      "raw_access": {
+                        "exists": true,
+                        "readable": true,
+                        "read_mode_bits": true,
+                        "mode_octal": "0600",
+                        "error": null
+                      },
+                      "scale_access": {
+                        "exists": true,
+                        "readable": true,
+                        "read_mode_bits": true,
+                        "mode_octal": "0600",
+                        "error": null
+                      },
+                      "offset_access": {
+                        "exists": true,
+                        "readable": true,
+                        "read_mode_bits": true,
+                        "mode_octal": "0600",
+                        "error": null
+                      },
+                      "unit": "rad/s"
+                    }
+                  }
+                },
+                "temperature": null,
+                "sampling_frequency": {
+                  "acceleration": "104",
+                  "angular_velocity": "104",
+                  "temperature": null
+                },
+                "scan_elements": {
+                  "in_anglvel_x": {
+                    "en": "1",
+                    "index": "0",
+                    "type": "le:s16/16>>0"
+                  },
+                  "in_anglvel_y": {
+                    "en": "1",
+                    "index": "1",
+                    "type": "le:s16/16>>0"
+                  },
+                  "in_anglvel_z": {
+                    "en": "1",
+                    "index": "2",
+                    "type": "le:s16/16>>0"
+                  },
+                  "in_timestamp": {
+                    "en": "1",
+                    "index": "3",
+                    "type": "le:s64/64>>0"
+                  }
+                },
+                "attributes": {
+                  "sampling_frequency": "104",
+                  "sampling_frequency_available": "26 52 104 208",
+                  "current_timestamp_clock": "monotonic"
+                },
+                "errors": []
+              },
+              {
+                "selector": "iio:device8",
+                "path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device8",
+                "name": "asm330lhh_accel",
+                "channels": {
+                  "acceleration": {
+                    "x": {
+                      "sensor": "acceleration",
+                      "axis": "x",
+                      "raw_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device8/in_accel_x_raw",
+                      "scale_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device8/in_accel_x_scale",
+                      "offset_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device8/in_accel_x_offset",
+                      "raw_access": {
+                        "exists": true,
+                        "readable": true,
+                        "read_mode_bits": true,
+                        "mode_octal": "0600",
+                        "error": null
+                      },
+                      "scale_access": {
+                        "exists": true,
+                        "readable": true,
+                        "read_mode_bits": true,
+                        "mode_octal": "0600",
+                        "error": null
+                      },
+                      "offset_access": {
+                        "exists": true,
+                        "readable": true,
+                        "read_mode_bits": true,
+                        "mode_octal": "0600",
+                        "error": null
+                      },
+                      "unit": "m/s^2"
+                    },
+                    "y": {
+                      "sensor": "acceleration",
+                      "axis": "y",
+                      "raw_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device8/in_accel_y_raw",
+                      "scale_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device8/in_accel_y_scale",
+                      "offset_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device8/in_accel_y_offset",
+                      "raw_access": {
+                        "exists": true,
+                        "readable": true,
+                        "read_mode_bits": true,
+                        "mode_octal": "0600",
+                        "error": null
+                      },
+                      "scale_access": {
+                        "exists": true,
+                        "readable": true,
+                        "read_mode_bits": true,
+                        "mode_octal": "0600",
+                        "error": null
+                      },
+                      "offset_access": {
+                        "exists": true,
+                        "readable": true,
+                        "read_mode_bits": true,
+                        "mode_octal": "0600",
+                        "error": null
+                      },
+                      "unit": "m/s^2"
+                    },
+                    "z": {
+                      "sensor": "acceleration",
+                      "axis": "z",
+                      "raw_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device8/in_accel_z_raw",
+                      "scale_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device8/in_accel_z_scale",
+                      "offset_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device8/in_accel_z_offset",
+                      "raw_access": {
+                        "exists": true,
+                        "readable": true,
+                        "read_mode_bits": true,
+                        "mode_octal": "0600",
+                        "error": null
+                      },
+                      "scale_access": {
+                        "exists": true,
+                        "readable": true,
+                        "read_mode_bits": true,
+                        "mode_octal": "0600",
+                        "error": null
+                      },
+                      "offset_access": {
+                        "exists": true,
+                        "readable": true,
+                        "read_mode_bits": true,
+                        "mode_octal": "0600",
+                        "error": null
+                      },
+                      "unit": "m/s^2"
+                    }
+                  },
+                  "angular_velocity": {}
+                },
+                "temperature": null,
+                "sampling_frequency": {
+                  "acceleration": "104",
+                  "angular_velocity": "104",
+                  "temperature": null
+                },
+                "scan_elements": {
+                  "in_accel_x": {
+                    "en": "1",
+                    "index": "0",
+                    "type": "le:s16/16>>0"
+                  },
+                  "in_accel_y": {
+                    "en": "1",
+                    "index": "1",
+                    "type": "le:s16/16>>0"
+                  },
+                  "in_accel_z": {
+                    "en": "1",
+                    "index": "2",
+                    "type": "le:s16/16>>0"
+                  },
+                  "in_timestamp": {
+                    "en": "1",
+                    "index": "3",
+                    "type": "le:s64/64>>0"
+                  }
+                },
+                "attributes": {
+                  "sampling_frequency": "104",
+                  "sampling_frequency_available": "26 52 104 208",
+                  "current_timestamp_clock": "monotonic"
+                },
+                "errors": []
+              },
+              {
+                "selector": "iio:device9",
+                "path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device9",
+                "name": "asm330lhh_accel_mirror",
+                "channels": {
+                  "acceleration": {
+                    "x": {
+                      "sensor": "acceleration",
+                      "axis": "x",
+                      "raw_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device9/in_accel_x_raw",
+                      "scale_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device9/in_accel_x_scale",
+                      "offset_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device9/in_accel_x_offset",
+                      "raw_access": {
+                        "exists": true,
+                        "readable": true,
+                        "read_mode_bits": true,
+                        "mode_octal": "0600",
+                        "error": null
+                      },
+                      "scale_access": {
+                        "exists": true,
+                        "readable": true,
+                        "read_mode_bits": true,
+                        "mode_octal": "0600",
+                        "error": null
+                      },
+                      "offset_access": {
+                        "exists": true,
+                        "readable": true,
+                        "read_mode_bits": true,
+                        "mode_octal": "0600",
+                        "error": null
+                      },
+                      "unit": "m/s^2"
+                    },
+                    "y": {
+                      "sensor": "acceleration",
+                      "axis": "y",
+                      "raw_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device9/in_accel_y_raw",
+                      "scale_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device9/in_accel_y_scale",
+                      "offset_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device9/in_accel_y_offset",
+                      "raw_access": {
+                        "exists": true,
+                        "readable": true,
+                        "read_mode_bits": true,
+                        "mode_octal": "0600",
+                        "error": null
+                      },
+                      "scale_access": {
+                        "exists": true,
+                        "readable": true,
+                        "read_mode_bits": true,
+                        "mode_octal": "0600",
+                        "error": null
+                      },
+                      "offset_access": {
+                        "exists": true,
+                        "readable": true,
+                        "read_mode_bits": true,
+                        "mode_octal": "0600",
+                        "error": null
+                      },
+                      "unit": "m/s^2"
+                    },
+                    "z": {
+                      "sensor": "acceleration",
+                      "axis": "z",
+                      "raw_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device9/in_accel_z_raw",
+                      "scale_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device9/in_accel_z_scale",
+                      "offset_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device9/in_accel_z_offset",
+                      "raw_access": {
+                        "exists": true,
+                        "readable": true,
+                        "read_mode_bits": true,
+                        "mode_octal": "0600",
+                        "error": null
+                      },
+                      "scale_access": {
+                        "exists": true,
+                        "readable": true,
+                        "read_mode_bits": true,
+                        "mode_octal": "0600",
+                        "error": null
+                      },
+                      "offset_access": {
+                        "exists": true,
+                        "readable": true,
+                        "read_mode_bits": true,
+                        "mode_octal": "0600",
+                        "error": null
+                      },
+                      "unit": "m/s^2"
+                    }
+                  },
+                  "angular_velocity": {}
+                },
+                "temperature": null,
+                "sampling_frequency": {
+                  "acceleration": "104",
+                  "angular_velocity": "104",
+                  "temperature": null
+                },
+                "scan_elements": {
+                  "in_accel_x": {
+                    "en": "1",
+                    "index": "0",
+                    "type": "le:s16/16>>0"
+                  },
+                  "in_accel_y": {
+                    "en": "1",
+                    "index": "1",
+                    "type": "le:s16/16>>0"
+                  },
+                  "in_accel_z": {
+                    "en": "1",
+                    "index": "2",
+                    "type": "le:s16/16>>0"
+                  },
+                  "in_timestamp": {
+                    "en": "1",
+                    "index": "3",
+                    "type": "le:s64/64>>0"
+                  }
+                },
+                "attributes": {
+                  "sampling_frequency": "104",
+                  "sampling_frequency_available": "26 52 104 208",
+                  "current_timestamp_clock": "monotonic"
+                },
+                "errors": []
+              }
+            ]
+          },
+          "stderr": ""
+        }
+      }
+    },
+    "hal": {
+      "android_init_state": {
+        "error": "IioHalError: cannot read Android init state for sensor_hal_daemon: [Errno 2] No such file or directory: 'getprop'"
+      },
+      "process_snapshot": {
+        "value": {
+          "pids": [],
+          "permission_errors": 0
+        }
+      }
+    },
+    "devices": [
+      {
+        "selector": "iio:device2",
+        "path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device2",
+        "name": "asm330lhh_gyro",
+        "channels": {
+          "acceleration": {},
+          "angular_velocity": {
+            "x": {
+              "sensor": "angular_velocity",
+              "axis": "x",
+              "raw_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device2/in_anglvel_x_raw",
+              "scale_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device2/in_anglvel_x_scale",
+              "offset_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device2/in_anglvel_x_offset",
+              "raw_access": {
+                "exists": true,
+                "readable": true,
+                "read_mode_bits": true,
+                "mode_octal": "0600",
+                "error": null
+              },
+              "scale_access": {
+                "exists": true,
+                "readable": true,
+                "read_mode_bits": true,
+                "mode_octal": "0600",
+                "error": null
+              },
+              "offset_access": {
+                "exists": true,
+                "readable": true,
+                "read_mode_bits": true,
+                "mode_octal": "0600",
+                "error": null
+              },
+              "unit": "rad/s"
+            },
+            "y": {
+              "sensor": "angular_velocity",
+              "axis": "y",
+              "raw_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device2/in_anglvel_y_raw",
+              "scale_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device2/in_anglvel_y_scale",
+              "offset_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device2/in_anglvel_y_offset",
+              "raw_access": {
+                "exists": true,
+                "readable": true,
+                "read_mode_bits": true,
+                "mode_octal": "0600",
+                "error": null
+              },
+              "scale_access": {
+                "exists": true,
+                "readable": true,
+                "read_mode_bits": true,
+                "mode_octal": "0600",
+                "error": null
+              },
+              "offset_access": {
+                "exists": true,
+                "readable": true,
+                "read_mode_bits": true,
+                "mode_octal": "0600",
+                "error": null
+              },
+              "unit": "rad/s"
+            },
+            "z": {
+              "sensor": "angular_velocity",
+              "axis": "z",
+              "raw_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device2/in_anglvel_z_raw",
+              "scale_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device2/in_anglvel_z_scale",
+              "offset_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device2/in_anglvel_z_offset",
+              "raw_access": {
+                "exists": true,
+                "readable": true,
+                "read_mode_bits": true,
+                "mode_octal": "0600",
+                "error": null
+              },
+              "scale_access": {
+                "exists": true,
+                "readable": true,
+                "read_mode_bits": true,
+                "mode_octal": "0600",
+                "error": null
+              },
+              "offset_access": {
+                "exists": true,
+                "readable": true,
+                "read_mode_bits": true,
+                "mode_octal": "0600",
+                "error": null
+              },
+              "unit": "rad/s"
+            }
+          }
+        },
+        "temperature": null,
+        "sampling_frequency": {
+          "acceleration": "104",
+          "angular_velocity": "104",
+          "temperature": null
+        },
+        "scan_elements": {
+          "in_anglvel_x": {
+            "en": "1",
+            "index": "0",
+            "type": "le:s16/16>>0"
+          },
+          "in_anglvel_y": {
+            "en": "1",
+            "index": "1",
+            "type": "le:s16/16>>0"
+          },
+          "in_anglvel_z": {
+            "en": "1",
+            "index": "2",
+            "type": "le:s16/16>>0"
+          },
+          "in_timestamp": {
+            "en": "1",
+            "index": "3",
+            "type": "le:s64/64>>0"
+          }
+        },
+        "attributes": {
+          "sampling_frequency": "104",
+          "sampling_frequency_available": "26 52 104 208",
+          "current_timestamp_clock": "monotonic"
+        },
+        "errors": [],
+        "identity_probe": {
+          "error": "FileNotFoundError: [Errno 2] No such file or directory: '/workspace/work/fake-iio-odpabrlb/iio/iio:device2/device'"
+        },
+        "resolved_sysfs_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device2",
+        "fd_probe": {
+          "value": {
+            "complete": false,
+            "owners": [],
+            "error": "cannot stat /dev/iio:device2: [Errno 2] No such file or directory: '/dev/iio:device2'"
+          }
+        },
+        "configuration": {
+          "value": {
+            "current_timestamp_clock": {
+              "value": "monotonic"
+            },
+            "in_anglvel_x_offset": {
+              "value": "2"
+            },
+            "in_anglvel_x_scale": {
+              "value": "0.000076"
+            },
+            "in_anglvel_y_offset": {
+              "value": "2"
+            },
+            "in_anglvel_y_scale": {
+              "value": "0.000076"
+            },
+            "in_anglvel_z_offset": {
+              "value": "2"
+            },
+            "in_anglvel_z_scale": {
+              "value": "0.000076"
+            },
+            "sampling_frequency": {
+              "value": "104"
+            },
+            "sampling_frequency_available": {
+              "value": "26 52 104 208"
+            }
+          }
+        },
+        "buffers": {
+          "value": {
+            "buffer": {
+              "enable": {
+                "value": "0"
+              },
+              "length": {
+                "value": "64"
+              },
+              "watermark": {
+                "value": "1"
+              }
+            }
+          }
+        },
+        "decoded_types": {
+          "in_anglvel_x": {
+            "value": {
+              "endianness": "le",
+              "signed": true,
+              "real_bits": 16,
+              "storage_bits": 16,
+              "shift": 0
+            }
+          },
+          "in_anglvel_y": {
+            "value": {
+              "endianness": "le",
+              "signed": true,
+              "real_bits": 16,
+              "storage_bits": 16,
+              "shift": 0
+            }
+          },
+          "in_anglvel_z": {
+            "value": {
+              "endianness": "le",
+              "signed": true,
+              "real_bits": 16,
+              "storage_bits": 16,
+              "shift": 0
+            }
+          },
+          "in_timestamp": {
+            "value": {
+              "endianness": "le",
+              "signed": true,
+              "real_bits": 64,
+              "storage_bits": 64,
+              "shift": 0
+            }
+          }
+        },
+        "currently_enabled_parser_layout": {
+          "value": {
+            "parser_stride_bytes": 16,
+            "channels": [
+              {
+                "name": "in_anglvel_x",
+                "index": 0,
+                "scan_type": {
+                  "endianness": "le",
+                  "signed": true,
+                  "real_bits": 16,
+                  "storage_bits": 16,
+                  "shift": 0
+                },
+                "byte_offset": 0,
+                "sensor": "angular_velocity",
+                "axis": "x",
+                "scale": 7.6e-05,
+                "offset": 2.0,
+                "unit": "rad/s",
+                "padding_before_bytes": 0
+              },
+              {
+                "name": "in_anglvel_y",
+                "index": 1,
+                "scan_type": {
+                  "endianness": "le",
+                  "signed": true,
+                  "real_bits": 16,
+                  "storage_bits": 16,
+                  "shift": 0
+                },
+                "byte_offset": 2,
+                "sensor": "angular_velocity",
+                "axis": "y",
+                "scale": 7.6e-05,
+                "offset": 2.0,
+                "unit": "rad/s",
+                "padding_before_bytes": 0
+              },
+              {
+                "name": "in_anglvel_z",
+                "index": 2,
+                "scan_type": {
+                  "endianness": "le",
+                  "signed": true,
+                  "real_bits": 16,
+                  "storage_bits": 16,
+                  "shift": 0
+                },
+                "byte_offset": 4,
+                "sensor": "angular_velocity",
+                "axis": "z",
+                "scale": 7.6e-05,
+                "offset": 2.0,
+                "unit": "rad/s",
+                "padding_before_bytes": 0
+              },
+              {
+                "name": "in_timestamp",
+                "index": 3,
+                "scan_type": {
+                  "endianness": "le",
+                  "signed": true,
+                  "real_bits": 64,
+                  "storage_bits": 64,
+                  "shift": 0
+                },
+                "byte_offset": 8,
+                "sensor": "timestamp",
+                "axis": null,
+                "scale": null,
+                "offset": 0.0,
+                "unit": null,
+                "padding_before_bytes": 2
+              }
+            ],
+            "tail_padding_bytes": 0
+          }
+        },
+        "inspect": {
+          "value": {
+            "exit_code": 0,
+            "stdout": {
+              "selector": "iio:device2",
+              "path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device2",
+              "name": "asm330lhh_gyro",
+              "channels": {
+                "acceleration": {},
+                "angular_velocity": {
+                  "x": {
+                    "sensor": "angular_velocity",
+                    "axis": "x",
+                    "raw_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device2/in_anglvel_x_raw",
+                    "scale_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device2/in_anglvel_x_scale",
+                    "offset_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device2/in_anglvel_x_offset",
+                    "raw_access": {
+                      "exists": true,
+                      "readable": true,
+                      "read_mode_bits": true,
+                      "mode_octal": "0600",
+                      "error": null
+                    },
+                    "scale_access": {
+                      "exists": true,
+                      "readable": true,
+                      "read_mode_bits": true,
+                      "mode_octal": "0600",
+                      "error": null
+                    },
+                    "offset_access": {
+                      "exists": true,
+                      "readable": true,
+                      "read_mode_bits": true,
+                      "mode_octal": "0600",
+                      "error": null
+                    },
+                    "unit": "rad/s"
+                  },
+                  "y": {
+                    "sensor": "angular_velocity",
+                    "axis": "y",
+                    "raw_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device2/in_anglvel_y_raw",
+                    "scale_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device2/in_anglvel_y_scale",
+                    "offset_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device2/in_anglvel_y_offset",
+                    "raw_access": {
+                      "exists": true,
+                      "readable": true,
+                      "read_mode_bits": true,
+                      "mode_octal": "0600",
+                      "error": null
+                    },
+                    "scale_access": {
+                      "exists": true,
+                      "readable": true,
+                      "read_mode_bits": true,
+                      "mode_octal": "0600",
+                      "error": null
+                    },
+                    "offset_access": {
+                      "exists": true,
+                      "readable": true,
+                      "read_mode_bits": true,
+                      "mode_octal": "0600",
+                      "error": null
+                    },
+                    "unit": "rad/s"
+                  },
+                  "z": {
+                    "sensor": "angular_velocity",
+                    "axis": "z",
+                    "raw_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device2/in_anglvel_z_raw",
+                    "scale_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device2/in_anglvel_z_scale",
+                    "offset_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device2/in_anglvel_z_offset",
+                    "raw_access": {
+                      "exists": true,
+                      "readable": true,
+                      "read_mode_bits": true,
+                      "mode_octal": "0600",
+                      "error": null
+                    },
+                    "scale_access": {
+                      "exists": true,
+                      "readable": true,
+                      "read_mode_bits": true,
+                      "mode_octal": "0600",
+                      "error": null
+                    },
+                    "offset_access": {
+                      "exists": true,
+                      "readable": true,
+                      "read_mode_bits": true,
+                      "mode_octal": "0600",
+                      "error": null
+                    },
+                    "unit": "rad/s"
+                  }
+                }
+              },
+              "temperature": null,
+              "sampling_frequency": {
+                "acceleration": "104",
+                "angular_velocity": "104",
+                "temperature": null
+              },
+              "scan_elements": {
+                "in_anglvel_x": {
+                  "en": "1",
+                  "index": "0",
+                  "type": "le:s16/16>>0"
+                },
+                "in_anglvel_y": {
+                  "en": "1",
+                  "index": "1",
+                  "type": "le:s16/16>>0"
+                },
+                "in_anglvel_z": {
+                  "en": "1",
+                  "index": "2",
+                  "type": "le:s16/16>>0"
+                },
+                "in_timestamp": {
+                  "en": "1",
+                  "index": "3",
+                  "type": "le:s64/64>>0"
+                }
+              },
+              "attributes": {
+                "sampling_frequency": "104",
+                "sampling_frequency_available": "26 52 104 208",
+                "current_timestamp_clock": "monotonic"
+              },
+              "errors": []
+            },
+            "stderr": ""
+          }
+        }
+      },
+      {
+        "selector": "iio:device8",
+        "path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device8",
+        "name": "asm330lhh_accel",
+        "channels": {
+          "acceleration": {
+            "x": {
+              "sensor": "acceleration",
+              "axis": "x",
+              "raw_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device8/in_accel_x_raw",
+              "scale_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device8/in_accel_x_scale",
+              "offset_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device8/in_accel_x_offset",
+              "raw_access": {
+                "exists": true,
+                "readable": true,
+                "read_mode_bits": true,
+                "mode_octal": "0600",
+                "error": null
+              },
+              "scale_access": {
+                "exists": true,
+                "readable": true,
+                "read_mode_bits": true,
+                "mode_octal": "0600",
+                "error": null
+              },
+              "offset_access": {
+                "exists": true,
+                "readable": true,
+                "read_mode_bits": true,
+                "mode_octal": "0600",
+                "error": null
+              },
+              "unit": "m/s^2"
+            },
+            "y": {
+              "sensor": "acceleration",
+              "axis": "y",
+              "raw_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device8/in_accel_y_raw",
+              "scale_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device8/in_accel_y_scale",
+              "offset_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device8/in_accel_y_offset",
+              "raw_access": {
+                "exists": true,
+                "readable": true,
+                "read_mode_bits": true,
+                "mode_octal": "0600",
+                "error": null
+              },
+              "scale_access": {
+                "exists": true,
+                "readable": true,
+                "read_mode_bits": true,
+                "mode_octal": "0600",
+                "error": null
+              },
+              "offset_access": {
+                "exists": true,
+                "readable": true,
+                "read_mode_bits": true,
+                "mode_octal": "0600",
+                "error": null
+              },
+              "unit": "m/s^2"
+            },
+            "z": {
+              "sensor": "acceleration",
+              "axis": "z",
+              "raw_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device8/in_accel_z_raw",
+              "scale_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device8/in_accel_z_scale",
+              "offset_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device8/in_accel_z_offset",
+              "raw_access": {
+                "exists": true,
+                "readable": true,
+                "read_mode_bits": true,
+                "mode_octal": "0600",
+                "error": null
+              },
+              "scale_access": {
+                "exists": true,
+                "readable": true,
+                "read_mode_bits": true,
+                "mode_octal": "0600",
+                "error": null
+              },
+              "offset_access": {
+                "exists": true,
+                "readable": true,
+                "read_mode_bits": true,
+                "mode_octal": "0600",
+                "error": null
+              },
+              "unit": "m/s^2"
+            }
+          },
+          "angular_velocity": {}
+        },
+        "temperature": null,
+        "sampling_frequency": {
+          "acceleration": "104",
+          "angular_velocity": "104",
+          "temperature": null
+        },
+        "scan_elements": {
+          "in_accel_x": {
+            "en": "1",
+            "index": "0",
+            "type": "le:s16/16>>0"
+          },
+          "in_accel_y": {
+            "en": "1",
+            "index": "1",
+            "type": "le:s16/16>>0"
+          },
+          "in_accel_z": {
+            "en": "1",
+            "index": "2",
+            "type": "le:s16/16>>0"
+          },
+          "in_timestamp": {
+            "en": "1",
+            "index": "3",
+            "type": "le:s64/64>>0"
+          }
+        },
+        "attributes": {
+          "sampling_frequency": "104",
+          "sampling_frequency_available": "26 52 104 208",
+          "current_timestamp_clock": "monotonic"
+        },
+        "errors": [],
+        "identity_probe": {
+          "error": "FileNotFoundError: [Errno 2] No such file or directory: '/workspace/work/fake-iio-odpabrlb/iio/iio:device8/device'"
+        },
+        "resolved_sysfs_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device8",
+        "fd_probe": {
+          "value": {
+            "complete": false,
+            "owners": [],
+            "error": "cannot stat /dev/iio:device8: [Errno 2] No such file or directory: '/dev/iio:device8'"
+          }
+        },
+        "configuration": {
+          "value": {
+            "current_timestamp_clock": {
+              "value": "monotonic"
+            },
+            "in_accel_x_offset": {
+              "value": "2"
+            },
+            "in_accel_x_scale": {
+              "value": "0.00980665"
+            },
+            "in_accel_y_offset": {
+              "value": "2"
+            },
+            "in_accel_y_scale": {
+              "value": "0.00980665"
+            },
+            "in_accel_z_offset": {
+              "value": "2"
+            },
+            "in_accel_z_scale": {
+              "value": "0.00980665"
+            },
+            "sampling_frequency": {
+              "value": "104"
+            },
+            "sampling_frequency_available": {
+              "value": "26 52 104 208"
+            }
+          }
+        },
+        "buffers": {
+          "value": {
+            "buffer": {
+              "enable": {
+                "value": "0"
+              },
+              "length": {
+                "value": "64"
+              },
+              "watermark": {
+                "value": "1"
+              }
+            }
+          }
+        },
+        "decoded_types": {
+          "in_accel_x": {
+            "value": {
+              "endianness": "le",
+              "signed": true,
+              "real_bits": 16,
+              "storage_bits": 16,
+              "shift": 0
+            }
+          },
+          "in_accel_y": {
+            "value": {
+              "endianness": "le",
+              "signed": true,
+              "real_bits": 16,
+              "storage_bits": 16,
+              "shift": 0
+            }
+          },
+          "in_accel_z": {
+            "value": {
+              "endianness": "le",
+              "signed": true,
+              "real_bits": 16,
+              "storage_bits": 16,
+              "shift": 0
+            }
+          },
+          "in_timestamp": {
+            "value": {
+              "endianness": "le",
+              "signed": true,
+              "real_bits": 64,
+              "storage_bits": 64,
+              "shift": 0
+            }
+          }
+        },
+        "currently_enabled_parser_layout": {
+          "value": {
+            "parser_stride_bytes": 16,
+            "channels": [
+              {
+                "name": "in_accel_x",
+                "index": 0,
+                "scan_type": {
+                  "endianness": "le",
+                  "signed": true,
+                  "real_bits": 16,
+                  "storage_bits": 16,
+                  "shift": 0
+                },
+                "byte_offset": 0,
+                "sensor": "acceleration",
+                "axis": "x",
+                "scale": 0.00980665,
+                "offset": 2.0,
+                "unit": "m/s^2",
+                "padding_before_bytes": 0
+              },
+              {
+                "name": "in_accel_y",
+                "index": 1,
+                "scan_type": {
+                  "endianness": "le",
+                  "signed": true,
+                  "real_bits": 16,
+                  "storage_bits": 16,
+                  "shift": 0
+                },
+                "byte_offset": 2,
+                "sensor": "acceleration",
+                "axis": "y",
+                "scale": 0.00980665,
+                "offset": 2.0,
+                "unit": "m/s^2",
+                "padding_before_bytes": 0
+              },
+              {
+                "name": "in_accel_z",
+                "index": 2,
+                "scan_type": {
+                  "endianness": "le",
+                  "signed": true,
+                  "real_bits": 16,
+                  "storage_bits": 16,
+                  "shift": 0
+                },
+                "byte_offset": 4,
+                "sensor": "acceleration",
+                "axis": "z",
+                "scale": 0.00980665,
+                "offset": 2.0,
+                "unit": "m/s^2",
+                "padding_before_bytes": 0
+              },
+              {
+                "name": "in_timestamp",
+                "index": 3,
+                "scan_type": {
+                  "endianness": "le",
+                  "signed": true,
+                  "real_bits": 64,
+                  "storage_bits": 64,
+                  "shift": 0
+                },
+                "byte_offset": 8,
+                "sensor": "timestamp",
+                "axis": null,
+                "scale": null,
+                "offset": 0.0,
+                "unit": null,
+                "padding_before_bytes": 2
+              }
+            ],
+            "tail_padding_bytes": 0
+          }
+        },
+        "inspect": {
+          "value": {
+            "exit_code": 0,
+            "stdout": {
+              "selector": "iio:device8",
+              "path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device8",
+              "name": "asm330lhh_accel",
+              "channels": {
+                "acceleration": {
+                  "x": {
+                    "sensor": "acceleration",
+                    "axis": "x",
+                    "raw_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device8/in_accel_x_raw",
+                    "scale_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device8/in_accel_x_scale",
+                    "offset_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device8/in_accel_x_offset",
+                    "raw_access": {
+                      "exists": true,
+                      "readable": true,
+                      "read_mode_bits": true,
+                      "mode_octal": "0600",
+                      "error": null
+                    },
+                    "scale_access": {
+                      "exists": true,
+                      "readable": true,
+                      "read_mode_bits": true,
+                      "mode_octal": "0600",
+                      "error": null
+                    },
+                    "offset_access": {
+                      "exists": true,
+                      "readable": true,
+                      "read_mode_bits": true,
+                      "mode_octal": "0600",
+                      "error": null
+                    },
+                    "unit": "m/s^2"
+                  },
+                  "y": {
+                    "sensor": "acceleration",
+                    "axis": "y",
+                    "raw_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device8/in_accel_y_raw",
+                    "scale_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device8/in_accel_y_scale",
+                    "offset_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device8/in_accel_y_offset",
+                    "raw_access": {
+                      "exists": true,
+                      "readable": true,
+                      "read_mode_bits": true,
+                      "mode_octal": "0600",
+                      "error": null
+                    },
+                    "scale_access": {
+                      "exists": true,
+                      "readable": true,
+                      "read_mode_bits": true,
+                      "mode_octal": "0600",
+                      "error": null
+                    },
+                    "offset_access": {
+                      "exists": true,
+                      "readable": true,
+                      "read_mode_bits": true,
+                      "mode_octal": "0600",
+                      "error": null
+                    },
+                    "unit": "m/s^2"
+                  },
+                  "z": {
+                    "sensor": "acceleration",
+                    "axis": "z",
+                    "raw_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device8/in_accel_z_raw",
+                    "scale_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device8/in_accel_z_scale",
+                    "offset_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device8/in_accel_z_offset",
+                    "raw_access": {
+                      "exists": true,
+                      "readable": true,
+                      "read_mode_bits": true,
+                      "mode_octal": "0600",
+                      "error": null
+                    },
+                    "scale_access": {
+                      "exists": true,
+                      "readable": true,
+                      "read_mode_bits": true,
+                      "mode_octal": "0600",
+                      "error": null
+                    },
+                    "offset_access": {
+                      "exists": true,
+                      "readable": true,
+                      "read_mode_bits": true,
+                      "mode_octal": "0600",
+                      "error": null
+                    },
+                    "unit": "m/s^2"
+                  }
+                },
+                "angular_velocity": {}
+              },
+              "temperature": null,
+              "sampling_frequency": {
+                "acceleration": "104",
+                "angular_velocity": "104",
+                "temperature": null
+              },
+              "scan_elements": {
+                "in_accel_x": {
+                  "en": "1",
+                  "index": "0",
+                  "type": "le:s16/16>>0"
+                },
+                "in_accel_y": {
+                  "en": "1",
+                  "index": "1",
+                  "type": "le:s16/16>>0"
+                },
+                "in_accel_z": {
+                  "en": "1",
+                  "index": "2",
+                  "type": "le:s16/16>>0"
+                },
+                "in_timestamp": {
+                  "en": "1",
+                  "index": "3",
+                  "type": "le:s64/64>>0"
+                }
+              },
+              "attributes": {
+                "sampling_frequency": "104",
+                "sampling_frequency_available": "26 52 104 208",
+                "current_timestamp_clock": "monotonic"
+              },
+              "errors": []
+            },
+            "stderr": ""
+          }
+        }
+      },
+      {
+        "selector": "iio:device9",
+        "path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device9",
+        "name": "asm330lhh_accel_mirror",
+        "channels": {
+          "acceleration": {
+            "x": {
+              "sensor": "acceleration",
+              "axis": "x",
+              "raw_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device9/in_accel_x_raw",
+              "scale_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device9/in_accel_x_scale",
+              "offset_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device9/in_accel_x_offset",
+              "raw_access": {
+                "exists": true,
+                "readable": true,
+                "read_mode_bits": true,
+                "mode_octal": "0600",
+                "error": null
+              },
+              "scale_access": {
+                "exists": true,
+                "readable": true,
+                "read_mode_bits": true,
+                "mode_octal": "0600",
+                "error": null
+              },
+              "offset_access": {
+                "exists": true,
+                "readable": true,
+                "read_mode_bits": true,
+                "mode_octal": "0600",
+                "error": null
+              },
+              "unit": "m/s^2"
+            },
+            "y": {
+              "sensor": "acceleration",
+              "axis": "y",
+              "raw_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device9/in_accel_y_raw",
+              "scale_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device9/in_accel_y_scale",
+              "offset_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device9/in_accel_y_offset",
+              "raw_access": {
+                "exists": true,
+                "readable": true,
+                "read_mode_bits": true,
+                "mode_octal": "0600",
+                "error": null
+              },
+              "scale_access": {
+                "exists": true,
+                "readable": true,
+                "read_mode_bits": true,
+                "mode_octal": "0600",
+                "error": null
+              },
+              "offset_access": {
+                "exists": true,
+                "readable": true,
+                "read_mode_bits": true,
+                "mode_octal": "0600",
+                "error": null
+              },
+              "unit": "m/s^2"
+            },
+            "z": {
+              "sensor": "acceleration",
+              "axis": "z",
+              "raw_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device9/in_accel_z_raw",
+              "scale_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device9/in_accel_z_scale",
+              "offset_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device9/in_accel_z_offset",
+              "raw_access": {
+                "exists": true,
+                "readable": true,
+                "read_mode_bits": true,
+                "mode_octal": "0600",
+                "error": null
+              },
+              "scale_access": {
+                "exists": true,
+                "readable": true,
+                "read_mode_bits": true,
+                "mode_octal": "0600",
+                "error": null
+              },
+              "offset_access": {
+                "exists": true,
+                "readable": true,
+                "read_mode_bits": true,
+                "mode_octal": "0600",
+                "error": null
+              },
+              "unit": "m/s^2"
+            }
+          },
+          "angular_velocity": {}
+        },
+        "temperature": null,
+        "sampling_frequency": {
+          "acceleration": "104",
+          "angular_velocity": "104",
+          "temperature": null
+        },
+        "scan_elements": {
+          "in_accel_x": {
+            "en": "1",
+            "index": "0",
+            "type": "le:s16/16>>0"
+          },
+          "in_accel_y": {
+            "en": "1",
+            "index": "1",
+            "type": "le:s16/16>>0"
+          },
+          "in_accel_z": {
+            "en": "1",
+            "index": "2",
+            "type": "le:s16/16>>0"
+          },
+          "in_timestamp": {
+            "en": "1",
+            "index": "3",
+            "type": "le:s64/64>>0"
+          }
+        },
+        "attributes": {
+          "sampling_frequency": "104",
+          "sampling_frequency_available": "26 52 104 208",
+          "current_timestamp_clock": "monotonic"
+        },
+        "errors": [],
+        "identity_probe": {
+          "error": "FileNotFoundError: [Errno 2] No such file or directory: '/workspace/work/fake-iio-odpabrlb/iio/iio:device9/device'"
+        },
+        "resolved_sysfs_path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device9",
+        "fd_probe": {
+          "value": {
+            "complete": false,
+            "owners": [],
+            "error": "cannot stat /dev/iio:device9: [Errno 2] No such file or directory: '/dev/iio:device9'"
+          }
+        },
+        "additional_metadata": "mirror excluded from supplemental configuration reads"
+      }
+    ],
+    "config_status": "parsed",
+    "proposed_layout_and_blockers": {
+      "value": {
+        "schema_version": 1,
+        "operation": "iio_buffer_capture",
+        "read_only_planning": true,
+        "source_kind": "unspecified",
+        "sysfs_root": "/workspace/work/fake-iio-odpabrlb/iio",
+        "devices": [
+          {
+            "path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device8",
+            "device_name": "asm330lhh_accel",
+            "devnode": "/dev/iio:device8",
+            "channels": [
+              "in_accel_x",
+              "in_accel_y",
+              "in_accel_z",
+              "in_timestamp"
+            ],
+            "units": {
+              "in_accel_x": "m/s^2",
+              "in_accel_y": "m/s^2",
+              "in_accel_z": "m/s^2"
+            },
+            "source_units": {
+              "in_accel_x": "m/s^2",
+              "in_accel_y": "m/s^2",
+              "in_accel_z": "m/s^2"
+            },
+            "channel_scale_paths": {
+              "in_accel_x": {
+                "scale": "/workspace/work/fake-iio-odpabrlb/iio/iio:device8/in_accel_x_scale",
+                "offset": "/workspace/work/fake-iio-odpabrlb/iio/iio:device8/in_accel_x_offset"
+              },
+              "in_accel_y": {
+                "scale": "/workspace/work/fake-iio-odpabrlb/iio/iio:device8/in_accel_y_scale",
+                "offset": "/workspace/work/fake-iio-odpabrlb/iio/iio:device8/in_accel_y_offset"
+              },
+              "in_accel_z": {
+                "scale": "/workspace/work/fake-iio-odpabrlb/iio/iio:device8/in_accel_z_scale",
+                "offset": "/workspace/work/fake-iio-odpabrlb/iio/iio:device8/in_accel_z_offset"
+              }
+            },
+            "scale_offset": {
+              "in_accel_x": [
+                0.00980665,
+                2.0
+              ],
+              "in_accel_y": [
+                0.00980665,
+                2.0
+              ],
+              "in_accel_z": [
+                0.00980665,
+                2.0
+              ]
+            },
+            "source_scale_offset": {
+              "in_accel_x": [
+                0.00980665,
+                2.0
+              ],
+              "in_accel_y": [
+                0.00980665,
+                2.0
+              ],
+              "in_accel_z": [
+                0.00980665,
+                2.0
+              ]
+            },
+            "unit_conversion": {
+              "in_accel_x": {
+                "from": "m/s^2",
+                "to": "m/s^2",
+                "factor": 1.0
+              },
+              "in_accel_y": {
+                "from": "m/s^2",
+                "to": "m/s^2",
+                "factor": 1.0
+              },
+              "in_accel_z": {
+                "from": "m/s^2",
+                "to": "m/s^2",
+                "factor": 1.0
+              }
+            },
+            "requested_frequency_hz": {
+              "acceleration": 104.0
+            },
+            "effective_frequency_hz": {
+              "acceleration": 104.0
+            },
+            "sampling_frequency_available": {
+              "acceleration": [
+                26.0,
+                52.0,
+                104.0,
+                208.0
+              ]
+            },
+            "clock_id": "CLOCK_MONOTONIC",
+            "timestamp_unit": "ns",
+            "length": 512,
+            "watermark": 64,
+            "sensor_roles": [
+              "acceleration"
+            ],
+            "device_attributes": {
+              "sampling_frequency": "104",
+              "sampling_frequency_available": "26 52 104 208",
+              "current_timestamp_clock": "monotonic"
+            },
+            "device_selector": "iio:device8",
+            "scan_frame_bytes": 16,
+            "scan_layout": [
+              {
+                "name": "in_accel_x",
+                "index": 0,
+                "offset": 0,
+                "size_bytes": 2,
+                "endianness": "le",
+                "signed": true,
+                "real_bits": 16,
+                "storage_bits": 16,
+                "shift": 0
+              },
+              {
+                "name": "in_accel_y",
+                "index": 1,
+                "offset": 2,
+                "size_bytes": 2,
+                "endianness": "le",
+                "signed": true,
+                "real_bits": 16,
+                "storage_bits": 16,
+                "shift": 0
+              },
+              {
+                "name": "in_accel_z",
+                "index": 2,
+                "offset": 4,
+                "size_bytes": 2,
+                "endianness": "le",
+                "signed": true,
+                "real_bits": 16,
+                "storage_bits": 16,
+                "shift": 0
+              },
+              {
+                "name": "in_timestamp",
+                "index": 3,
+                "offset": 8,
+                "size_bytes": 8,
+                "endianness": "le",
+                "signed": true,
+                "real_bits": 64,
+                "storage_bits": 64,
+                "shift": 0
+              }
+            ]
+          },
+          {
+            "path": "/workspace/work/fake-iio-odpabrlb/iio/iio:device2",
+            "device_name": "asm330lhh_gyro",
+            "devnode": "/dev/iio:device2",
+            "channels": [
+              "in_anglvel_x",
+              "in_anglvel_y",
+              "in_anglvel_z",
+              "in_timestamp"
+            ],
+            "units": {
+              "in_anglvel_x": "deg/s",
+              "in_anglvel_y": "deg/s",
+              "in_anglvel_z": "deg/s"
+            },
+            "source_units": {
+              "in_anglvel_x": "rad/s",
+              "in_anglvel_y": "rad/s",
+              "in_anglvel_z": "rad/s"
+            },
+            "channel_scale_paths": {
+              "in_anglvel_x": {
+                "scale": "/workspace/work/fake-iio-odpabrlb/iio/iio:device2/in_anglvel_x_scale",
+                "offset": "/workspace/work/fake-iio-odpabrlb/iio/iio:device2/in_anglvel_x_offset"
+              },
+              "in_anglvel_y": {
+                "scale": "/workspace/work/fake-iio-odpabrlb/iio/iio:device2/in_anglvel_y_scale",
+                "offset": "/workspace/work/fake-iio-odpabrlb/iio/iio:device2/in_anglvel_y_offset"
+              },
+              "in_anglvel_z": {
+                "scale": "/workspace/work/fake-iio-odpabrlb/iio/iio:device2/in_anglvel_z_scale",
+                "offset": "/workspace/work/fake-iio-odpabrlb/iio/iio:device2/in_anglvel_z_offset"
+              }
+            },
+            "scale_offset": {
+              "in_anglvel_x": [
+                0.004354479242994257,
+                2.0
+              ],
+              "in_anglvel_y": [
+                0.004354479242994257,
+                2.0
+              ],
+              "in_anglvel_z": [
+                0.004354479242994257,
+                2.0
+              ]
+            },
+            "source_scale_offset": {
+              "in_anglvel_x": [
+                7.6e-05,
+                2.0
+              ],
+              "in_anglvel_y": [
+                7.6e-05,
+                2.0
+              ],
+              "in_anglvel_z": [
+                7.6e-05,
+                2.0
+              ]
+            },
+            "unit_conversion": {
+              "in_anglvel_x": {
+                "from": "rad/s",
+                "to": "deg/s",
+                "factor": 57.29577951308232
+              },
+              "in_anglvel_y": {
+                "from": "rad/s",
+                "to": "deg/s",
+                "factor": 57.29577951308232
+              },
+              "in_anglvel_z": {
+                "from": "rad/s",
+                "to": "deg/s",
+                "factor": 57.29577951308232
+              }
+            },
+            "requested_frequency_hz": {
+              "angular_velocity": 104.0
+            },
+            "effective_frequency_hz": {
+              "angular_velocity": 104.0
+            },
+            "sampling_frequency_available": {
+              "angular_velocity": [
+                26.0,
+                52.0,
+                104.0,
+                208.0
+              ]
+            },
+            "clock_id": "CLOCK_MONOTONIC",
+            "timestamp_unit": "ns",
+            "length": 512,
+            "watermark": 64,
+            "sensor_roles": [
+              "angular_velocity"
+            ],
+            "device_attributes": {
+              "sampling_frequency": "104",
+              "sampling_frequency_available": "26 52 104 208",
+              "current_timestamp_clock": "monotonic"
+            },
+            "device_selector": "iio:device2",
+            "scan_frame_bytes": 16,
+            "scan_layout": [
+              {
+                "name": "in_anglvel_x",
+                "index": 0,
+                "offset": 0,
+                "size_bytes": 2,
+                "endianness": "le",
+                "signed": true,
+                "real_bits": 16,
+                "storage_bits": 16,
+                "shift": 0
+              },
+              {
+                "name": "in_anglvel_y",
+                "index": 1,
+                "offset": 2,
+                "size_bytes": 2,
+                "endianness": "le",
+                "signed": true,
+                "real_bits": 16,
+                "storage_bits": 16,
+                "shift": 0
+              },
+              {
+                "name": "in_anglvel_z",
+                "index": 2,
+                "offset": 4,
+                "size_bytes": 2,
+                "endianness": "le",
+                "signed": true,
+                "real_bits": 16,
+                "storage_bits": 16,
+                "shift": 0
+              },
+              {
+                "name": "in_timestamp",
+                "index": 3,
+                "offset": 8,
+                "size_bytes": 8,
+                "endianness": "le",
+                "signed": true,
+                "real_bits": 64,
+                "storage_bits": 64,
+                "shift": 0
+              }
+            ]
+          }
+        ],
+        "duration_s": 10.0,
+        "max_samples_per_sensor": 1200,
+        "max_output_bytes": 268435456,
+        "batch_frames": 16,
+        "output": "/workspace/work/fake-iio-odpabrlb/recording.csv",
+        "network": {
+          "tcp_host": null,
+          "tcp_port": null,
+          "device_id": null
+        },
+        "execution_blockers": [],
+        "hardware_writes": [
+          "scan_elements/*_en (selected channels)",
+          "buffer/length",
+          "buffer/watermark",
+          "buffer/enable"
+        ],
+        "not_written": [
+          "sampling_frequency",
+          "scale",
+          "offset",
+          "driver/device-tree settings"
+        ]
+      }
+    },
+    "proposed_plan": {
+      "value": {
+        "exit_code": 2,
+        "stdout": null,
+        "stderr": "imu-collector: error: IIO capture plan is blocked: iio:device8: cannot read device parent/driver identity: [Errno 2] No such file or directory: '/workspace/work/fake-iio-odpabrlb/iio/iio:device8/device'; iio:device2: cannot read device parent/driver identity: [Errno 2] No such file or directory: '/workspace/work/fake-iio-odpabrlb/iio/iio:device2/device'\n"
+      }
+    },
+    "status": "metadata_collected",
+    "assertions": [
+      "wrong SHA fails before CLI",
+      "raw FIFO never opened",
+      "fixture controls unchanged",
+      "two primary layouts and mirror classified",
+      "guarded plan refuses unavailable hardware ownership"
+    ]
+  }
+}
