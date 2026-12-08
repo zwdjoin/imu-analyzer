@@ -608,7 +608,9 @@ def main(argv: list[str] | None = None) -> int:
     except CollectorError as exc:
         print(f"imu-collector: error: {exc}", file=sys.stderr)
         return 2
-    except KeyboardInterrupt:
+    except KeyboardInterrupt as exc:
+        if isinstance(exc.__cause__, CollectorError):
+            print(f"imu-collector: error: {exc.__cause__}", file=sys.stderr)
         print(
             "imu-collector: interrupted; inspect the output and metadata sidecar before retrying",
             file=sys.stderr,

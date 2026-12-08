@@ -1319,8 +1319,9 @@ class IioBufferLifecycle:
                 try:
                     if self.ops.device_identity(path) != device["attributes"]["identity"]:
                         raise IioOwnershipError("IIO device identity changed")
+                    self._require_empty_probe(Path(device["devnode"]))
                 except Exception as exc:  # noqa: BLE001 - isolate an unverifiable device
-                    errors.append(f"verify identity for recovery at {path}: {exc}")
+                    errors.append(f"verify safe recovery at {path}: {exc}")
                     failed_devices.add(path)
 
         for device_path, path_text, _before, after in reversed(self._written):

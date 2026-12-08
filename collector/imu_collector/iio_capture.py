@@ -1238,15 +1238,15 @@ def execute_capture(
                     primary_error = exc
         else:
             files = None
-    if isinstance(primary_error, KeyboardInterrupt):
-        raise primary_error
     if recovery_errors:
         detail = "IIO resource restoration failed: " + "; ".join(recovery_errors)
+        if isinstance(primary_error, KeyboardInterrupt):
+            raise primary_error from CollectorError(detail)
         if primary_error is not None:
             detail += f" (capture error: {primary_error})"
         raise CollectorError(detail) from primary_error
     if primary_error is not None:
-        if isinstance(primary_error, SystemExit):
+        if isinstance(primary_error, (KeyboardInterrupt, SystemExit)):
             raise primary_error
         if isinstance(primary_error, CollectorError):
             raise primary_error

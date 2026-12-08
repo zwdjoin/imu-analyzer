@@ -406,7 +406,7 @@ class TestIioCaptureRuntime(TestCase):
 
         with (
             patch.object(ops, "open_device", side_effect=open_device),
-            self.assertRaises(expected_error),
+            self.assertRaises(expected_error) as raised,
         ):
             execute_capture(
                 config,
@@ -429,14 +429,23 @@ class TestIioCaptureRuntime(TestCase):
             )
         )
         io.BytesIO.close(ops.streams[1])
+        return raised.exception
 
     def test_failed_provider_close_is_preserved_in_recording_and_isolates_device(self):
         self.check_close_failure_diagnostics(OSError("fixture close failure"), CollectorError)
 
     def test_sigint_during_close_keeps_other_device_cleanup_and_propagates_interrupt(self):
-        self.check_close_failure_diagnostics(
+        interrupted = self.check_close_failure_diagnostics(
             KeyboardInterrupt("fixture close failure"), KeyboardInterrupt
         )
+        self.assertIsInstance(interrupted.__cause__, CollectorError)
+        with (
+            patch.object(cli, "_iio_plan_or_capture_with_sigterm_cleanup", side_effect=interrupted),
+            patch("sys.stderr", new_callable=io.StringIO) as stderr,
+        ):
+            self.assertEqual(cli.main(["capture-iio-buffer", "--config", "fixture.json"]), 130)
+        self.assertIn("restoration failed", stderr.getvalue())
+        self.assertIn("fixture close failure", stderr.getvalue())
 
     def test_synthetic_iio_capture_records_samples_and_restores_everything(self):
         with tempfile.TemporaryDirectory() as directory:

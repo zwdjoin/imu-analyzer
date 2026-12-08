@@ -504,12 +504,44 @@ class TestIioBufferLifecycle(TestCase):
         self.assert_restored(self.device)
         self.assertEqual(self.hal.restore_calls, [])
 
+    def test_fd_owner_before_recovery_isolates_device(self):
+        second = self.add_second_device()
+        lifecycle = self.lifecycle()
+        lifecycle.apply(lifecycle.plan_sha256, lambda _: None)
+        owner = IioFdOwner(88, "other", "4", str(second))
+        with patch.object(
+            self.ops,
+            "probe_device_fds",
+            side_effect=lambda path: IioFdProbeResult(
+                True,
+                (owner,) if path.name == second.name else (),
+            ),
+        ):
+            errors = lifecycle.restore()
+        self.assertTrue(
+            any(str(second) in error and "another process" in error for error in errors)
+        )
+        self.assert_restored(self.device)
+        self.assertEqual((second / "buffer" / "enable").read_text().strip(), "1")
+        self.assertEqual(self.hal.restore_calls, [])
+
     def test_late_fd_owner_blocks_hal_restart_even_if_local_readers_closed(self):
         second = self.add_second_device()
         lifecycle = self.lifecycle()
         lifecycle.apply(lifecycle.plan_sha256, lambda _: None)
-        self.ops.external_owners = (IioFdOwner(88, "other", "4", "/dev/fake"),)
-        self.assertTrue(any("verify released" in error for error in lifecycle.restore()))
+        owner = IioFdOwner(88, "other", "4", str(second))
+        empty = IioFdProbeResult(True)
+        with patch.object(
+            self.ops,
+            "probe_device_fds",
+            side_effect=[
+                empty,
+                empty,
+                empty,
+                IioFdProbeResult(True, (owner,)),
+            ],
+        ):
+            self.assertTrue(any("verify released" in error for error in lifecycle.restore()))
         for device in (self.device, second):
             self.assert_restored(device)
         self.assertTrue(all(stream.closed for stream in self.ops.streams))
