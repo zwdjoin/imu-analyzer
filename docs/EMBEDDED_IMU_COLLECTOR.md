@@ -86,7 +86,7 @@ The stream CLI performs sequential read-only sysfs polling and declares host `CL
 
 ## C5 IIO Buffer continuous capture
 
-The C5 command reuses the C2 scan decoder, C4 bounded sender and the OverlayFS-safe streaming CSV/sidecar publisher. It keeps ACC and GYRO timestamps, clock IDs, raw values, physical units, gap records, per-sensor sequence and timestamp interval statistics separate. No host timestamp substitutes for a sensor timestamp. ODR, scale and offset are read only. The output bound, duration, sample cap, scan layout, current/effective rate, available rates, device identity, HAL state, open file descriptors and exact proposed sysfs writes appear in the read-only plan.
+The C5 command reuses the C2 scan decoder, C4 bounded sender and the OverlayFS-safe streaming CSV/sidecar publisher. It keeps ACC and GYRO timestamps, clock IDs, raw values, physical units, gap records, per-sensor sequence and timestamp interval statistics separate. No host timestamp substitutes for a sensor timestamp. ODR, scale and offset are read only. The output bound, duration, sample cap, scan layout, current/effective rate, available rates, device identity, HAL state, open file descriptors and exact proposed sysfs writes appear in the read-only plan. The per-sensor sample cap is enforced inside each decoded batch; over-cap frames are omitted from sample output and identified with `capture_sample_limit` gaps in both CSV and TCP batches.
 
 Copy `docs/imu-collector.iio-buffer.example.json` and replace the two paths with exact primary paths found by `discover`/`inspect`. Config JSON must contain English keys and string values only. The optional `tcp_host`, `tcp_port`, and `device_id` must be set together to use the existing TCP v1 receiver.
 

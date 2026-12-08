@@ -22,7 +22,7 @@ from typing import Any
 from .config import _reject_constant, _validate_config_text
 from .discovery import discover_devices
 from .errors import CollectorError, ConfigurationError
-from .iio_buffer import IioBatch, IioBufferError, IioSample, IioScanLayout
+from .iio_buffer import IioBatch, IioBufferError, IioGap, IioSample, IioScanLayout
 from .recording import StreamingCsvRecording
 
 _LOG = logging.getLogger("imu_collector.iio_capture")
@@ -862,6 +862,34 @@ def _with_gyro_degrees(sample: IioSample) -> IioSample:
     )
 
 
+def _enforce_sample_limit(
+    batch: IioBatch,
+    samples_by_sensor: dict[str, int],
+    max_samples_per_sensor: int,
+) -> IioBatch:
+    """Keep each sensor under its configured cap and report intentionally omitted rows."""
+    accepted = []
+    gaps = list(batch.gaps)
+    batch_counts: dict[str, int] = {}
+    for sample in batch.samples:
+        count = samples_by_sensor.get(sample.sensor, 0) + batch_counts.get(sample.sensor, 0)
+        if count >= max_samples_per_sensor:
+            gaps.append(
+                IioGap(
+                    sample.sensor,
+                    sample.sequence,
+                    sample.sensor_timestamp_ns,
+                    "capture_sample_limit",
+                    sample.sensor_clock,
+                    sample.host_observed_monotonic_ns,
+                )
+            )
+            continue
+        accepted.append(sample)
+        batch_counts[sample.sensor] = batch_counts.get(sample.sensor, 0) + 1
+    return IioBatch(batch.first_scan_sequence, batch.scan_count, tuple(accepted), tuple(gaps))
+
+
 def _tcp_sender(config: IioCaptureConfig, plan: dict[str, Any], *, source_kind: str = "measured"):
     if config.tcp_host is None:
         return None
@@ -1005,8 +1033,10 @@ def execute_capture(
             poller.register(provider.fileno, select.POLLIN | select.POLLERR | select.POLLHUP)
         if sender is not None:
             sender.start()
-        while monotonic() < deadline and all(
-            count < config.max_samples_per_sensor for count in samples_by_sensor.values()
+        capture_sensors = {target.sensor for target in config.targets}
+        while monotonic() < deadline and any(
+            samples_by_sensor.get(sensor, 0) < config.max_samples_per_sensor
+            for sensor in capture_sensors
         ):
             remaining = max(0.0, deadline - monotonic())
             ready = poller.poll(max(1, int(min(remaining, 0.5) * 1000)))
@@ -1026,6 +1056,9 @@ def execute_capture(
                 transformed = IioBatch(
                     batch.first_scan_sequence, batch.scan_count, transformed_samples, batch.gaps
                 )
+                transformed = _enforce_sample_limit(
+                    transformed, samples_by_sensor, config.max_samples_per_sensor
+                )
                 for sample in transformed.samples:
                     recording.write_sample(sample)
                     samples_by_sensor[sample.sensor] = samples_by_sensor.get(sample.sensor, 0) + 1
@@ -1034,6 +1067,21 @@ def execute_capture(
                     gaps_by_sensor[gap.sensor] = gaps_by_sensor.get(gap.sensor, 0) + 1
                 if sender is not None:
                     sender.submit(transformed)
+                for provider in providers:
+                    provider_sensors = {
+                        channel.sensor
+                        for channel in provider.layout.channels
+                        if channel.sensor in capture_sensors
+                    }
+                    if provider_sensors and all(
+                        samples_by_sensor.get(sensor, 0) >= config.max_samples_per_sensor
+                        for sensor in provider_sensors
+                    ):
+                        try:
+                            poller.unregister(provider.fileno)
+                        except (KeyError, OSError, ValueError):
+                            pass
+                        provider.stop()
         if not {"acceleration", "angular_velocity"}.issubset(samples_by_sensor):
             raise CollectorError("IIO capture ended without samples from both ACC and GYRO")
         diagnostics = {
