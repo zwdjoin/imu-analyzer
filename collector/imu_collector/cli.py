@@ -8,6 +8,7 @@ import platform
 import signal
 import sys
 import tempfile
+import threading
 import time
 import uuid
 from pathlib import Path
@@ -143,7 +144,7 @@ def _iio_capture_config(args):
     )
 
 
-def _iio_plan_or_capture(args) -> dict[str, Any]:
+def _iio_plan_or_capture(args, *, stop_requested=lambda: False) -> dict[str, Any]:
     from .iio_capture import _operation_plan, execute_capture, make_lifecycle
 
     config = _iio_capture_config(args)
@@ -162,19 +163,30 @@ def _iio_plan_or_capture(args) -> dict[str, Any]:
         raise CollectorError(
             "--execute requires --confirm-plan-sha256 matching the displayed read-only plan"
         )
-    capture = execute_capture(config, args.confirm_plan_sha256, lifecycle=lifecycle)
+    capture = execute_capture(
+        config, args.confirm_plan_sha256, lifecycle=lifecycle, stop_requested=stop_requested
+    )
     return {"mode": "executed", "plan_sha256": lifecycle.plan_sha256, "capture": capture}
 
 
 def _iio_plan_or_capture_with_sigterm_cleanup(args) -> dict[str, Any]:
-    previous_handler = signal.getsignal(signal.SIGTERM)
-
-    def interrupt_capture(_signum, _frame):
-        raise KeyboardInterrupt("received SIGTERM; beginning safe IIO cleanup")
-
-    signal.signal(signal.SIGTERM, interrupt_capture)
-    try:
+    if (
+        args.action != "capture-iio-buffer"
+        or not args.execute
+        or threading.current_thread() is not threading.main_thread()
+    ):
         return _iio_plan_or_capture(args)
+
+    previous_handler = signal.getsignal(signal.SIGTERM)
+    requested = False
+
+    def request_stop(_signum, _frame):
+        nonlocal requested
+        requested = True
+
+    signal.signal(signal.SIGTERM, request_stop)
+    try:
+        return _iio_plan_or_capture(args, stop_requested=lambda: requested)
     finally:
         signal.signal(signal.SIGTERM, previous_handler)
 
@@ -586,12 +598,19 @@ def main(argv: list[str] | None = None) -> int:
             _json_print(_diagnostics(Path(args.recording)))
             return 0
         if args.action in ("plan-iio-buffer", "capture-iio-buffer"):
-            _json_print(_iio_plan_or_capture_with_sigterm_cleanup(args))
-            return 0
+            result = _iio_plan_or_capture_with_sigterm_cleanup(args)
+            _json_print(result)
+            return (
+                128 + signal.SIGTERM
+                if result.get("capture", {}).get("result") == "interrupted"
+                else 0
+            )
     except CollectorError as exc:
         print(f"imu-collector: error: {exc}", file=sys.stderr)
         return 2
-    except KeyboardInterrupt:
+    except KeyboardInterrupt as exc:
+        if isinstance(exc.__cause__, CollectorError):
+            print(f"imu-collector: error: {exc.__cause__}", file=sys.stderr)
         print(
             "imu-collector: interrupted; inspect the output and metadata sidecar before retrying",
             file=sys.stderr,

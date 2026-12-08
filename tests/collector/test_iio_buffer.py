@@ -518,12 +518,38 @@ class TestIioBuffer(TestCase):
             with self.assertRaisesRegex(UnsafeBufferAccessError, "ownership"):
                 report.require_safe_read()
 
+    def test_failed_close_is_reported_on_every_stop_without_retry(self):
+        for releases_stream in (False, True):
+            with self.subTest(releases_stream=releases_stream):
+                stream = io.BytesIO()
+                calls = []
+
+                def close(calls=calls, releases_stream=releases_stream, stream=stream):
+                    calls.append(True)
+                    if releases_stream:
+                        io.BytesIO.close(stream)
+                    raise OSError("injected close failure")
+
+                stream.close = close
+                provider = IioBufferProvider(stream, _layout(), owns_stream=True)
+                provider.start()
+                for _ in range(2):
+                    with self.assertRaisesRegex(IioBufferError, "injected close failure"):
+                        provider.stop()
+                with self.assertRaisesRegex(IioBufferError, "injected close failure"):
+                    provider.start()
+                self.assertEqual(calls, [True])
+                self.assertEqual(stream.closed, releases_stream)
+                io.BytesIO.close(stream)
+
     def test_provider_stops_and_closes_only_owned_stream(self):
         owned = ChunkedStream(b"")
         provider = IioBufferProvider(owned, _layout(), owns_stream=True)
         provider.start()
-        provider.stop()
-        provider.stop()
+        with mock.patch.object(owned, "close", wraps=owned.close) as close:
+            provider.stop()
+            provider.stop()
+        close.assert_called_once()
         assert provider._closed is True
         with self.assertRaisesRegex(RuntimeError, "closed"):
             provider.start()

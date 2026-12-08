@@ -14,6 +14,7 @@ import select
 import shutil
 import time
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -1038,8 +1039,11 @@ def execute_capture(
     poller_factory=select.poll,
     monotonic=time.monotonic,
     recording_factory=StreamingCsvRecording,
+    stop_requested: Callable[[], bool] = lambda: False,
 ) -> dict[str, Any]:
     """Run explicitly armed capture with bounded duration, samples and file size."""
+    from .iio_lifecycle import IioStopRequested
+
     lifecycle = lifecycle or make_lifecycle(config)
     plan = lifecycle.plan_dict()
     operation_plan = _operation_plan(config, lifecycle)
@@ -1061,12 +1065,22 @@ def execute_capture(
         raise ConfigurationError(f"cannot prepare capture output directory: {exc}") from exc
     if free_bytes < config.max_output_bytes:
         raise ConfigurationError("output free space fell below the planned capture limit")
+    if stop_requested():
+        return {
+            "result": "interrupted",
+            "source_kind": "measured",
+            "samples": {},
+            "gaps": {},
+            "files": None,
+            "diagnostics": {"capture_status": "partial_interrupted", "stop_reason": "SIGTERM"},
+        }
     journal = []
     providers = []
     sender = _tcp_sender(config, plan)
     recording = None
     recovery_errors = []
     primary_error = None
+    setup_interrupted = False
     samples_by_sensor: dict[str, int] = {}
     gaps_by_sensor: dict[str, int] = {}
     deadline = monotonic() + config.duration_s
@@ -1074,7 +1088,9 @@ def execute_capture(
         # The user confirms the complete operation digest (including output and
         # limits). The lifecycle then independently enforces its hardware-state
         # digest before any side effect.
-        opened = lifecycle.apply(lifecycle.plan_sha256, journal.append)
+        opened = lifecycle.apply(
+            lifecycle.plan_sha256, journal.append, stop_requested=stop_requested
+        )
         providers = [entry[2] for entry in opened]
         for provider in providers:
             provider.start()
@@ -1083,19 +1099,19 @@ def execute_capture(
             config.output, metadata, max_data_bytes=config.max_output_bytes
         )
         poller = poller_factory()
-        for provider in providers:
-            poller.register(provider.fileno, select.POLLIN | select.POLLERR | select.POLLHUP)
+        active = {provider.fileno: provider for provider in providers}
+        for fd in active:
+            poller.register(fd, select.POLLIN | select.POLLERR | select.POLLHUP)
         if sender is not None:
             sender.start()
         capture_sensors = {target.sensor for target in config.targets}
-        while monotonic() < deadline and any(
-            samples_by_sensor.get(sensor, 0) < config.max_samples_per_sensor
-            for sensor in capture_sensors
-        ):
+        while not stop_requested() and monotonic() < deadline and active:
             remaining = max(0.0, deadline - monotonic())
             ready = poller.poll(max(1, int(min(remaining, 0.5) * 1000)))
             for fd, event in ready:
-                provider = next((item for item in providers if item.fileno == fd), None)
+                if stop_requested():
+                    break
+                provider = active.get(fd)
                 if provider is None:
                     continue
                 if event & (select.POLLERR | select.POLLHUP):
@@ -1121,22 +1137,24 @@ def execute_capture(
                     gaps_by_sensor[gap.sensor] = gaps_by_sensor.get(gap.sensor, 0) + 1
                 if sender is not None:
                     sender.submit(transformed)
-                for provider in providers:
-                    provider_sensors = {
-                        channel.sensor
-                        for channel in provider.layout.channels
-                        if channel.sensor in capture_sensors
-                    }
-                    if provider_sensors and all(
-                        samples_by_sensor.get(sensor, 0) >= config.max_samples_per_sensor
-                        for sensor in provider_sensors
-                    ):
-                        try:
-                            poller.unregister(provider.fileno)
-                        except (KeyError, OSError, ValueError):
-                            pass
-                        provider.stop()
-        if not {"acceleration", "angular_velocity"}.issubset(samples_by_sensor):
+                provider_sensors = {
+                    channel.sensor
+                    for channel in provider.layout.channels
+                    if channel.sensor in capture_sensors
+                }
+                if provider_sensors and all(
+                    samples_by_sensor.get(sensor, 0) >= config.max_samples_per_sensor
+                    for sensor in provider_sensors
+                ):
+                    try:
+                        poller.unregister(fd)
+                    except (KeyError, OSError, ValueError):
+                        pass
+                    del active[fd]
+                    provider.stop()
+        if not stop_requested() and not {"acceleration", "angular_velocity"}.issubset(
+            samples_by_sensor
+        ):
             raise CollectorError("IIO capture ended without samples from both ACC and GYRO")
         diagnostics = {
             "devices": {provider.source: provider.diagnostics for provider in providers},
@@ -1144,6 +1162,13 @@ def execute_capture(
             "gap_counts": gaps_by_sensor,
             "lifecycle_journal": journal,
             "network": sender.snapshot() if sender is not None else None,
+        }
+    except IioStopRequested:
+        setup_interrupted = True
+        diagnostics = {
+            "sample_counts": samples_by_sensor,
+            "gap_counts": gaps_by_sensor,
+            "lifecycle_journal": journal,
         }
     except BaseException as exc:  # noqa: BLE001 - restore owned hardware state on every exit
         primary_error = exc
@@ -1157,6 +1182,13 @@ def execute_capture(
         for provider in providers:
             try:
                 provider.stop()
+            except (Exception, KeyboardInterrupt) as exc:  # noqa: BLE001 - close other providers
+                diagnostics.setdefault("cleanup_errors", []).append(
+                    f"provider {provider.source}: {type(exc).__name__}: {exc}"
+                )
+                if primary_error is None:
+                    primary_error = exc
+            try:
                 terminal_gaps = provider.terminal_gaps
                 if terminal_gaps:
                     for gap in terminal_gaps:
@@ -1165,8 +1197,10 @@ def execute_capture(
                         gaps_by_sensor[gap.sensor] = gaps_by_sensor.get(gap.sensor, 0) + 1
                     if sender is not None:
                         sender.submit(IioBatch(0, 0, (), terminal_gaps))
-            except Exception as exc:  # noqa: BLE001 - attempt every owned provider cleanup
-                diagnostics.setdefault("cleanup_errors", []).append(f"provider: {exc}")
+            except Exception as exc:  # noqa: BLE001 - preserve cleanup after recording/send errors
+                diagnostics.setdefault("cleanup_errors", []).append(
+                    f"terminal gaps {provider.source}: {exc}"
+                )
                 if primary_error is None:
                     primary_error = exc
         if sender is not None:
@@ -1181,13 +1215,22 @@ def execute_capture(
                 diagnostics.setdefault("cleanup_errors", []).append(f"sender: {exc}")
                 if primary_error is None:
                     primary_error = exc
-        recovery_errors = lifecycle.restore(journal.append)
+        try:
+            recovery_errors = lifecycle.restore(journal.append)
+        except Exception as exc:  # noqa: BLE001 - keep recovery failure in the sidecar
+            recovery_errors = [f"{type(exc).__name__}: {exc}"]
+        interrupted = setup_interrupted or stop_requested()
+        if interrupted:
+            diagnostics["stop_reason"] = "SIGTERM"
+        if primary_error is not None or recovery_errors:
+            diagnostics["capture_status"] = "partial_failed"
+        elif interrupted:
+            diagnostics["capture_status"] = "partial_interrupted"
+        else:
+            diagnostics["capture_status"] = "complete"
+        diagnostics["lifecycle_recovery_errors"] = recovery_errors
         if recording is not None:
-            diagnostics["capture_status"] = (
-                "complete" if primary_error is None else "partial_failed"
-            )
             diagnostics["ended_utc"] = datetime.now(timezone.utc).isoformat()  # noqa: UP017 - Python 3.10 compatibility
-            diagnostics["lifecycle_recovery_errors"] = recovery_errors
             try:
                 files = recording.finalize(diagnostics)
             except Exception as exc:  # noqa: BLE001 - report finalization failure after restoration
@@ -1196,7 +1239,12 @@ def execute_capture(
         else:
             files = None
     if recovery_errors:
-        raise CollectorError("IIO resource restoration failed: " + "; ".join(recovery_errors))
+        detail = "IIO resource restoration failed: " + "; ".join(recovery_errors)
+        if isinstance(primary_error, KeyboardInterrupt):
+            raise primary_error from CollectorError(detail)
+        if primary_error is not None:
+            detail += f" (capture error: {primary_error})"
+        raise CollectorError(detail) from primary_error
     if primary_error is not None:
         if isinstance(primary_error, (KeyboardInterrupt, SystemExit)):
             raise primary_error
@@ -1204,7 +1252,7 @@ def execute_capture(
             raise primary_error
         raise CollectorError(f"IIO capture failed: {primary_error}") from primary_error
     return {
-        "result": "ok",
+        "result": "interrupted" if interrupted else "ok",
         "source_kind": "measured",
         "samples": samples_by_sensor,
         "gaps": gaps_by_sensor,
