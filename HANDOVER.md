@@ -1,5 +1,14 @@
 # 项目交接与执行授权
 
+## 当前恢复摘要：C5 IIO Buffer Continuous Capture（2026-12-08）
+
+- C5 软件研发授权来自用户 2026-12-08 的“C5 IIO Buffer Continuous Capture 开发任务”。唯一正式需求继续使用 `REQ-IMU-045`，状态保持 `APPROVED`；本批只开发、模拟测试、准备计划和部署材料。不得在真实 TBOX 写 buffer/sysfs、打开 `/dev/iio:*`、停止 Sensor HAL 或采集；真实操作需逐次审批精确计划。M5/M6 未启动，未修改 MAEF 源码。
+- 起点 main `dd8483d0f2926d8de47dcf49c8ce3395a8c74648`（PR #45 OverlayFS no-hardlink 修复已集成）；分支 `feature/c5-iio-buffer-continuous-capture`。实现依次提交 `6dbe407af54cc90104dbf811e0187317e54f4694`、样本上限修复 `7d00a65d54cd8c7d368bb04839f4f66080a77d0a`、多角色 ODR fail-closed 修复 `0fa3fe8d5c9992ff39a6a006068aad09c9dc9cac`。PR #46 在本次交接修改前核对到 head `f0040f1779b5d62f3113c2ff2aed00d225fa952a`；该 head 的 Python 3.11/3.12 CI 均 SUCCESS（run `47982946581`），独立 Reviewer `/root/c5_pr_head_review` 复审 PASS，报告已记录在 PR comment `https://github.com/zwdjoin/imu-analyzer/pull/46#issuecomment-7505382499`。本次交接/证据修订会产生文档增量，故合并前必须重查 GitHub 的最新 PR head、CI 和文档增量评审。初始工作区的 `docs/reports/` 未跟踪文件为之前任务报告，保留且未纳入 C5 变更。
+- C5 复用现有 C2 scan decoder、C4 reliable TCP v1/ACK/重连、CSV/sidecar SHA 和 no-replace 发布。新增只读计划和 digest 显式确认执行入口；buffer `*_en`/length/watermark/enable 会在执行时受生命周期与回滚保护，ODR/scale/offset 禁止写。HAL 仅限固定的 `sensor_hal_daemon`，原 inactive 时不启动。执行入口尚未用于真实硬件。
+- 当前模拟覆盖已包含 fake sysfs + scan layout + 多设备 IIO read + gyro `rad/s`→`deg/s` + TCP v1 编码 + CSV/sidecar SHA + buffer/HAL 状态恢复；重点失败路径见 `tests/collector/test_iio_lifecycle.py` 和 `test_iio_capture_runtime.py`。独立 Reviewer 发现的 ODR 路径遗漏、batch 越过样本上限及多角色速率属性歧义均已修复并有回归；`f0040f1` 代码 head 的复审 PASS，本轮稍后的文档增量需对最新 PR head 复核。本轮本地回归：Python 3.10.15 Collector 专项 71 passed/9 subtests；Python 3.11.18 全量 307 passed/29 subtests；Python 3.12.14 全量 307 passed/29 subtests；Ruff 全项目检查通过，11 个 C5 相关文件格式检查通过。GitHub Actions run `47982946581` 在代码 head `f0040f1` 的 Python 3.11/3.12 均 SUCCESS。输出及 SHA 见 `quality/evidence/m4-c5-validation.md`。合成吞吐结果不得描述为 TBOX 性能。
+- 未决硬件风险：`/proc` fd owner 探测不能消除并发打开竞态；SIGKILL/掉电无法触发进程内回滚，若中断需操作员先核对 buffer/HAL 状态并手工恢复。FIFO overflow 计数若内核没有接口保持 unknown；ACC/GYRO 只记录独立 clock ID 与 timestamp，不推断同步。C5 不代表 `REQ-IMU-045` 验收通过。
+- MAEF 0.3.16 requirement check 在实现提交 `0fa3fe8` 的既有记录为 VALID/exit 0；Progress revision 93 `progress check` 为 VALID/exit 0。当前容器中 `maef` 命令不可用（重新执行 requirement/progress check 均返回 shell exit 127），因此本次未重跑 CLI；既有精确证据见 `quality/evidence/m4-c5-requirement-0fa3fe8.json` 与 `m4-c5-progress-check-r93.json`。`progress recover --summary` 仍为 NEEDS_REVALIDATION/exit 1，revision 87 历史 checkpoint 对 PR #41 的远端关系无法确认；新 C5 检查点已记录，旧历史未删除或改写。C5 任务保持 VERIFYING，直到软件集成及后续真实硬件验收分别完成；需求仍为 APPROVED。
+
 ## 当前验收决定及实施授权（2026-12-05，M4 软件研发）
 
 2026-12-05 用户（项目验收主体）在当前 IMU 分析软件 ChatGPT 项目会话明确确认：
@@ -21,7 +30,7 @@
 - MAEF 0.2.3 `progress record` 已正式追加至 revision 86；`progress check` exit 0/VALID，C4 Collector 任务继续保持 IN_PROGRESS（等待最终 PR/CI/独立评审及 TBOX 实测）。revision 84 时 `progress recover --summary` 仍为 NEEDS_REVALIDATION/exit 1 的历史恢复状态保留，未删除旧记录或绕过状态机；真实 TBOX 修复后复测仍待操作员。
 - 已从干净源码提交 `12bdab2472b140557e86b00cac825c01c4e7f59c` 构建独立包 `/tmp/imu-collector-overlayfs.pyz`（42,432 bytes，SHA-256 `9942787a7bb98e1ac855c85edf82e09a8f69f1c04293ecbecbe0dc0928137545`）。Python 3.10.15 `-S` 下 `version`、全局 `--help`、`capture --help` 通过；仅验证开发主机 Python 运行，不代表 TBOX 运行或真实设备采集。
 - `REQ-IMU-045` 继续保持 `APPROVED`。本地模拟文件系统/中断测试不代表真实 TBOX 实测；合并后需操作员以新版 zipapp 在 OverlayFS 使用新的 JSON/CSV 文件名执行采集、核对 sidecar SHA-256 和冲突拒绝结果。仍不访问或修改 IIO/HAL/设备配置，不改变 TCP/旧协议，不启动 M5/M6。
-- PR #45 已打开并推送。Reviewer 首轮审查 head `dd1906c12e4e1ddeb8252aee9521f3c1913eef5b` 未发现代码阻断项；该 head 的 Python 3.11/3.12 CI run `47797334398` 通过。Reviewer 指出本交接与 revision 86 next_action 仍误写为等待建 PR；本次记录修正会形成新 head，因此以上 CI/Review 只属于历史 SHA，必须按 PR 实时 head 重新核对并复评，再按门禁合并。后续硬件步骤仍是操作员在 TBOX 用新版包实测 OverlayFS；PR/CI/Reviewer/merge 的当前值以 GitHub 为准。
+- 历史 PR #45 后续已合并至 main `dd8483d0f2926d8de47dcf49c8ce3395a8c74648`。Reviewer 记录及 CI run `47797334398` 针对 head `dd1906c12e4e1ddeb8252aee9521f3c1913eef5b`，仅是历史 PR head 证据；真实 TBOX OverlayFS 操作员复测仍待完成。当前 C5 PR/CI/review 以 GitHub 实时状态为准。
 
 ### Collector JSON language policy (2026-12-07)
 

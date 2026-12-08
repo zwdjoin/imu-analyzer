@@ -1,0 +1,421 @@
+"""Fake-only tests for guarded IIO buffer planning and cleanup."""
+
+import io
+import tempfile
+from pathlib import Path
+from unittest import TestCase
+
+from collector.imu_collector.iio_lifecycle import (
+    AndroidInitHalController,
+    IioBufferLifecycle,
+    IioFdOwner,
+    IioFdProbeResult,
+    IioHalError,
+    IioLifecycleError,
+    IioLifecycleRecoveryError,
+    IioOwnershipError,
+    IioPlanError,
+    IioPlanMismatchError,
+)
+
+
+class FakeStream(io.BytesIO):
+    def __init__(self, content=b""):
+        super().__init__(content)
+        self.was_closed = False
+
+    def fileno(self):
+        return 321
+
+    def close(self):
+        self.was_closed = True
+        super().close()
+
+
+class FakeHal:
+    def __init__(self, state="active"):
+        self.current_state = state
+        self.stop_calls = 0
+        self.restore_calls = []
+
+    def state(self):
+        return self.current_state
+
+    def stop_if_active(self):
+        self.stop_calls += 1
+        if self.current_state == "active":
+            self.current_state = "inactive"
+            return True
+        return False
+
+    def restore(self, was_active):
+        self.restore_calls.append(was_active)
+        if was_active:
+            self.current_state = "active"
+        return []
+
+
+class FakeLifecycleOps:
+    def __init__(self, hal):
+        self.hal = hal
+        self.writes = []
+        self.fail_write_path = None
+        self.partial_failure_path = None
+        self.fail_restore_paths = set()
+        self.incomplete_probe = False
+        self.external_owners = ()
+        self.streams = []
+        self.identity_by_path = {}
+
+    def read_text(self, path):
+        return Path(path).read_text(encoding="ascii").strip()
+
+    def write_text(self, path, value):
+        path = Path(path)
+        current = path.read_text(encoding="ascii").strip()
+        restoring = (
+            (path.name == "length" and value == "4")
+            or (path.name == "watermark" and value == "1")
+            or (path.name == "enable" and path.parent.name == "buffer" and value == "0")
+        )
+        if self.fail_write_path == str(path):
+            raise OSError("injected write failure")
+        if str(path) in self.fail_restore_paths and restoring:
+            raise OSError("injected restore failure")
+        self.writes.append((str(path), current, value))
+        path.write_text(value + "\n", encoding="ascii")
+        if self.partial_failure_path == str(path):
+            raise OSError("injected failure after sysfs changed value")
+
+    def is_writable(self, path):
+        return Path(path).exists()
+
+    def device_identity(self, path):
+        return self.identity_by_path[str(path)]
+
+    def probe_device_fds(self, devnode):
+        if self.incomplete_probe:
+            return IioFdProbeResult(False, error="injected /proc permission error")
+        if self.hal.current_state == "active":
+            owner = IioFdOwner(71, "sensor_hal_daemon", "19", str(devnode))
+            return IioFdProbeResult(True, (owner,))
+        return IioFdProbeResult(True, self.external_owners)
+
+    def open_device(self, devnode):
+        stream = FakeStream()
+        self.streams.append(stream)
+        return stream
+
+
+class FakeAndroidInitOps:
+    def __init__(self, value="running"):
+        self.value = value
+        self.calls = []
+
+    def getprop(self, key, timeout_s):
+        self.calls.append(("getprop", key, timeout_s))
+        return self.value
+
+    def setprop(self, key, value, timeout_s):
+        self.calls.append(("setprop", key, value, timeout_s))
+        if key == "ctl.stop":
+            self.value = "stopped"
+        elif key == "ctl.start":
+            self.value = "running"
+
+
+def _make_device(root, selector="iio:device17", sensor="accel"):
+    path = root / selector
+    path.mkdir(parents=True)
+    (path / "name").write_text(f"asm330lhh_{sensor}\n", encoding="ascii")
+    prefix = "in_accel" if sensor == "accel" else "in_anglvel"
+    scale = "0.00980665" if sensor == "accel" else "0.001"
+    (path / f"{prefix}_scale").write_text(f"{scale}\n", encoding="ascii")
+    (path / f"{prefix}_offset").write_text("0\n", encoding="ascii")
+    (path / f"{prefix}_sampling_frequency").write_text("104\n", encoding="ascii")
+    (path / f"{prefix}_sampling_frequency_available").write_text(
+        "26 52 104 208\n", encoding="ascii"
+    )
+    (path / "current_timestamp_clock").write_text("monotonic\n", encoding="ascii")
+    (path / "buffer").mkdir()
+    (path / "buffer" / "enable").write_text("0\n", encoding="ascii")
+    (path / "buffer" / "length").write_text("4\n", encoding="ascii")
+    (path / "buffer" / "watermark").write_text("1\n", encoding="ascii")
+    (path / "scan_elements").mkdir()
+    channel_names = [f"{prefix}_{axis}" for axis in "xyz"] + ["in_timestamp"]
+    for index, channel in enumerate(channel_names):
+        scan = path / "scan_elements"
+        (scan / f"{channel}_en").write_text("0\n", encoding="ascii")
+        (scan / f"{channel}_index").write_text(f"{index}\n", encoding="ascii")
+        scan_type = "le:s64/64>>0" if channel == "in_timestamp" else "le:s16/16>>0"
+        (scan / f"{channel}_type").write_text(f"{scan_type}\n", encoding="ascii")
+        if channel != "in_timestamp":
+            (path / f"{channel}_raw").write_text("0\n", encoding="ascii")
+    return path
+
+
+def _request(path, sensor="accel"):
+    prefix = "in_accel" if sensor == "accel" else "in_anglvel"
+    physical_unit = "m/s^2" if sensor == "accel" else "rad/s"
+    channels = [f"{prefix}_{axis}" for axis in "xyz"] + ["in_timestamp"]
+    return {
+        "path": str(path),
+        "device_name": f"asm330lhh_{sensor}",
+        "expected_driver": "st_asm330lhh_i2c",
+        "expected_parent": "/sys/devices/platform/i2c-7/7-006a",
+        "channels": channels,
+        "length": 256,
+        "watermark": 16,
+        "timestamp_unit": "ns",
+        "clock_id": "CLOCK_MONOTONIC",
+        "units": {f"{prefix}_{axis}": physical_unit for axis in "xyz"},
+        "scale_offset_paths": {
+            f"{prefix}_{axis}": {
+                "scale": str(path / f"{prefix}_scale"),
+                "offset": str(path / f"{prefix}_offset"),
+            }
+            for axis in "xyz"
+        },
+        "sampling_frequency_path": f"{prefix}_sampling_frequency",
+        "sampling_frequency_available_path": f"{prefix}_sampling_frequency_available",
+        "requested_frequency_hz": 104,
+        "effective_frequency_hz": 104,
+        "sampling_frequency_available": "26 52 104 208",
+    }
+
+
+class TestIioBufferLifecycle(TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.sysfs_root = Path(self.temp.name) / "sys" / "bus" / "iio" / "devices"
+        self.sysfs_root.mkdir(parents=True)
+        self.device = _make_device(self.sysfs_root)
+        self.hal = FakeHal("active")
+        self.ops = FakeLifecycleOps(self.hal)
+        self.ops.identity_by_path[str(self.device)] = {
+            "name": "asm330lhh_accel",
+            "driver": "st_asm330lhh_i2c",
+            "parent": "/sys/devices/platform/i2c-7/7-006a",
+        }
+        self.request = {
+            "schema_version": 1,
+            "sysfs_root": str(self.sysfs_root),
+            "devices": [_request(self.device)],
+        }
+
+    def lifecycle(self):
+        return IioBufferLifecycle(self.request, ops=self.ops, hal=self.hal)
+
+    def test_plan_is_read_only_and_digest_covers_controls_and_rate_readback(self):
+        lifecycle = self.lifecycle()
+        before = {
+            path: Path(path).read_text(encoding="ascii")
+            for path in (
+                self.device / "buffer" / "enable",
+                self.device / "buffer" / "length",
+                self.device / "buffer" / "watermark",
+                self.device / "in_accel_sampling_frequency",
+            )
+        }
+        plan = lifecycle.plan_dict()
+        digest = lifecycle.plan_sha256
+        self.assertEqual(self.ops.writes, [])
+        self.assertEqual(plan["devices"][0]["requested_frequency_hz"], 104.0)
+        self.assertEqual(plan["devices"][0]["effective_frequency_hz"], 104.0)
+        self.assertEqual(plan["devices"][0]["sampling_frequency_available"], "26 52 104 208")
+        self.assertTrue(plan["devices"][0]["rate_eligible"])
+        write_paths = {item["path"] for item in plan["devices"][0]["attributes"]["write_plan"]}
+        self.assertTrue(all("sampling_frequency" not in path for path in write_paths))
+        self.assertEqual(lifecycle.plan_sha256, digest)
+        for path, value in before.items():
+            self.assertEqual(Path(path).read_text(encoding="ascii"), value)
+
+    def test_wrong_digest_does_not_stop_hal_or_write_sysfs(self):
+        lifecycle = self.lifecycle()
+        lifecycle.plan_dict()
+        with self.assertRaises(IioPlanMismatchError):
+            lifecycle.apply("0" * 64, lambda _event: None)
+        self.assertEqual(self.hal.stop_calls, 0)
+        self.assertEqual(self.ops.writes, [])
+
+    def test_apply_writes_only_allowlisted_attributes_and_restore_restarts_original_hal(self):
+        lifecycle = self.lifecycle()
+        plan = lifecycle.plan_dict()
+        journal = []
+        sessions = lifecycle.apply(lifecycle.plan_sha256, journal.append)
+        self.assertEqual(len(sessions), 1)
+        device_path, fd, provider = sessions[0]
+        self.assertEqual(device_path, str(self.device))
+        self.assertEqual(fd, 321)
+        self.assertEqual(provider.layout.clock_id, "CLOCK_MONOTONIC")
+        self.assertEqual(self.hal.current_state, "inactive")
+        allowed = ("/scan_elements/", "/buffer/length", "/buffer/watermark", "/buffer/enable")
+        self.assertTrue(
+            all(any(path_part in path for path_part in allowed) for path, _, _ in self.ops.writes)
+        )
+        self.assertTrue(all("sampling_frequency" not in path for path, _, _ in self.ops.writes))
+        self.assertEqual(
+            [Path(event["path"]).name for event in journal if event["event"] == "before_write"][-1],
+            "enable",
+        )
+        enabled_positions = [
+            index
+            for index, (path, _, value) in enumerate(self.ops.writes)
+            if path.endswith("/buffer/enable") and value == "1"
+        ]
+        non_enable_positions = [
+            index
+            for index, (path, _, _) in enumerate(self.ops.writes)
+            if not path.endswith("/buffer/enable")
+        ]
+        self.assertTrue(enabled_positions)
+        self.assertGreater(min(enabled_positions), max(non_enable_positions))
+        self.assertEqual(self.device.joinpath("buffer", "enable").read_text().strip(), "1")
+        self.assertEqual(lifecycle.restore(journal.append), [])
+        self.assertTrue(self.ops.streams[0].was_closed)
+        self.assertEqual(self.device.joinpath("buffer", "enable").read_text().strip(), "0")
+        self.assertEqual(self.device.joinpath("buffer", "length").read_text().strip(), "4")
+        self.assertEqual(self.device.joinpath("buffer", "watermark").read_text().strip(), "1")
+        self.assertEqual(self.hal.current_state, "active")
+        self.assertEqual(self.hal.restore_calls, [True])
+        self.assertFalse(plan["devices"][0]["rate_eligible"] is False)
+
+    def test_originally_inactive_hal_is_never_started_during_recovery(self):
+        self.hal.current_state = "inactive"
+        lifecycle = self.lifecycle()
+        sessions = lifecycle.apply(lifecycle.plan_sha256, lambda _event: None)
+        self.assertEqual(self.hal.stop_calls, 1)
+        self.assertEqual(lifecycle.restore(), [])
+        self.assertEqual(self.hal.current_state, "inactive")
+        self.assertEqual(self.hal.restore_calls, [False])
+        sessions[0][2].stop()
+
+    def test_enabled_buffer_mirror_bad_identity_and_incomplete_proc_fail_closed(self):
+        (self.device / "buffer" / "enable").write_text("1\n", encoding="ascii")
+        with self.assertRaises(IioOwnershipError):
+            self.lifecycle().plan_dict()
+        (self.device / "buffer" / "enable").write_text("0\n", encoding="ascii")
+        mirror_request = {
+            **self.request,
+            "devices": [{**self.request["devices"][0], "device_name": "accel_mirror"}],
+        }
+        with self.assertRaises(IioOwnershipError):
+            IioBufferLifecycle(mirror_request, ops=self.ops, hal=self.hal).plan_dict()
+        self.ops.identity_by_path[str(self.device)]["driver"] = "unexpected"
+        with self.assertRaises(IioOwnershipError):
+            self.lifecycle().plan_dict()
+        self.ops.identity_by_path[str(self.device)]["driver"] = "st_asm330lhh_i2c"
+        self.ops.incomplete_probe = True
+        with self.assertRaises(IioOwnershipError):
+            self.lifecycle().plan_dict()
+        self.assertEqual(self.ops.writes, [])
+
+    def test_non_hal_fd_owner_refuses_plan_without_hal_side_effect(self):
+        self.ops.external_owners = (IioFdOwner(82, "other-daemon", "4", "/dev/iio:device17"),)
+        self.hal.current_state = "inactive"
+        with self.assertRaises(IioOwnershipError):
+            self.lifecycle().plan_dict()
+        self.assertEqual(self.hal.stop_calls, 0)
+        self.assertEqual(self.ops.writes, [])
+
+    def test_unavailable_or_changed_timestamp_clock_fails_closed(self):
+        (self.device / "current_timestamp_clock").unlink()
+        with self.assertRaises(IioPlanError):
+            self.lifecycle().plan_dict()
+        (self.device / "current_timestamp_clock").write_text("boottime\n", encoding="ascii")
+        with self.assertRaises(IioPlanError):
+            self.lifecycle().plan_dict()
+        self.assertEqual(self.ops.writes, [])
+
+    def test_rate_mismatch_is_reported_in_plan_but_cannot_be_applied(self):
+        self.request["devices"][0]["requested_frequency_hz"] = 208
+        lifecycle = self.lifecycle()
+        plan = lifecycle.plan_dict()
+        self.assertFalse(plan["devices"][0]["rate_eligible"])
+        with self.assertRaises(IioPlanError):
+            lifecycle.apply(lifecycle.plan_sha256, lambda _event: None)
+        self.assertEqual(self.hal.stop_calls, 0)
+        self.assertEqual(self.ops.writes, [])
+
+    def test_write_failure_rolls_back_attributes_and_restores_hal(self):
+        lifecycle = self.lifecycle()
+        lifecycle.plan_dict()
+        self.ops.fail_write_path = str(self.device / "buffer" / "watermark")
+        with self.assertRaises(IioLifecycleError):
+            lifecycle.apply(lifecycle.plan_sha256, lambda _event: None)
+        self.assertEqual(self.device.joinpath("buffer", "enable").read_text().strip(), "0")
+        self.assertEqual(self.device.joinpath("buffer", "length").read_text().strip(), "4")
+        self.assertEqual(self.device.joinpath("buffer", "watermark").read_text().strip(), "1")
+        self.assertEqual(self.hal.current_state, "active")
+
+    def test_restore_failure_is_distinct_and_keeps_hal_stopped(self):
+        lifecycle = self.lifecycle()
+        lifecycle.plan_dict()
+        self.ops.fail_write_path = str(self.device / "buffer" / "watermark")
+        self.ops.fail_restore_paths.add(str(self.device / "buffer" / "length"))
+        with self.assertRaises(IioLifecycleRecoveryError) as raised:
+            lifecycle.apply(lifecycle.plan_sha256, lambda _event: None)
+        self.assertTrue(raised.exception.recovery_errors)
+        self.assertEqual(self.hal.current_state, "inactive")
+
+    def test_second_device_failure_rolls_back_first_device_session(self):
+        second = _make_device(self.sysfs_root, selector="iio:device18", sensor="gyro")
+        second_request = _request(second, sensor="gyro")
+        self.ops.identity_by_path[str(second)] = {
+            "name": "asm330lhh_gyro",
+            "driver": "st_asm330lhh_i2c",
+            "parent": "/sys/devices/platform/i2c-7/7-006a",
+        }
+        self.request["devices"].append(second_request)
+        lifecycle = self.lifecycle()
+        lifecycle.plan_dict()
+        self.ops.fail_write_path = str(second / "buffer" / "watermark")
+        with self.assertRaises(IioLifecycleError):
+            lifecycle.apply(lifecycle.plan_sha256, lambda _event: None)
+        for device in (self.device, second):
+            self.assertEqual((device / "buffer" / "enable").read_text().strip(), "0")
+            self.assertEqual((device / "buffer" / "length").read_text().strip(), "4")
+            self.assertEqual((device / "buffer" / "watermark").read_text().strip(), "1")
+        self.assertEqual(self.hal.current_state, "active")
+
+
+class TestAndroidInitHalController(TestCase):
+    def test_only_fixed_sensor_hal_is_stopped_and_original_active_state_restored(self):
+        ops = FakeAndroidInitOps("running")
+        states = iter([0.0, 0.0, 0.0, 0.0, 0.0])
+        controller = AndroidInitHalController(
+            ops,
+            timeout_s=1,
+            poll_interval_s=0.01,
+            monotonic=lambda: next(states),
+            sleep=lambda _seconds: None,
+        )
+        self.assertEqual(controller.state(), "active")
+        self.assertTrue(controller.stop_if_active())
+        self.assertEqual(controller.state(), "inactive")
+        self.assertEqual(controller.restore(True), [])
+        self.assertEqual(ops.value, "running")
+        set_calls = [call for call in ops.calls if call[0] == "setprop"]
+        self.assertEqual(
+            set_calls,
+            [
+                ("setprop", "ctl.stop", "sensor_hal_daemon", 1),
+                ("setprop", "ctl.start", "sensor_hal_daemon", 1),
+            ],
+        )
+
+    def test_unknown_hal_state_fails_closed(self):
+        ops = FakeAndroidInitOps("restarting")
+        controller = AndroidInitHalController(ops)
+        with self.assertRaises(IioHalError):
+            controller.state()
+        self.assertFalse(any(call[0] == "setprop" for call in ops.calls))
+
+    def test_originally_stopped_service_is_not_started(self):
+        ops = FakeAndroidInitOps("stopped")
+        controller = AndroidInitHalController(ops)
+        self.assertFalse(controller.stop_if_active())
+        self.assertEqual(controller.restore(False), [])
+        self.assertEqual(ops.value, "stopped")
+        self.assertFalse(any(call[0] == "setprop" for call in ops.calls))
