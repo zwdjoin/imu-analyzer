@@ -7,7 +7,7 @@
 - C5 复用现有 C2 scan decoder、C4 reliable TCP v1/ACK/重连、CSV/sidecar SHA 和 no-replace 发布。新增只读计划和 digest 显式确认执行入口；buffer `*_en`/length/watermark/enable 会在执行时受生命周期与回滚保护，ODR/scale/offset 禁止写。HAL 仅限固定的 `sensor_hal_daemon`，原 inactive 时不启动。执行入口尚未用于真实硬件。
 - 当前模拟覆盖已包含 fake sysfs + scan layout + 多设备 IIO read + gyro `rad/s`→`deg/s` + TCP v1 编码 + CSV/sidecar SHA + buffer/HAL 状态恢复；重点失败路径见 `tests/collector/test_iio_lifecycle.py`。独立 Reviewer 发现的 sensor-specific ODR 属性路径遗漏已补齐并增加回归。本轮本地回归：Python 3.10.15 Collector 专项 69 passed/9 subtests；Python 3.11.18 全量 305 passed/29 subtests；Python 3.12.14 全量 305 passed/29 subtests；Ruff 全项目检查通过，11 个 C5 相关文件格式检查通过。输出及 SHA 见 `quality/evidence/m4-c5-validation.md`。合成吞吐结果不得描述为 TBOX 性能。
 - 未决硬件风险：`/proc` fd owner 探测不能消除并发打开竞态；SIGKILL/掉电无法触发进程内回滚，若中断需操作员先核对 buffer/HAL 状态并手工恢复。FIFO overflow 计数若内核没有接口保持 unknown；ACC/GYRO 只记录独立 clock ID 与 timestamp，不推断同步。C5 不代表 `REQ-IMU-045` 验收通过。
-- MAEF 0.3.16 requirement check 对 `docs/PRODUCT_REQUIREMENTS.md` 为 VALID/exit 0。Progress revision 89 `progress check` 为 VALID/exit 0；C5 任务保持 VERIFYING（PR/独立评审/CI 未完成）。官方 `progress recover --summary` 仍为 NEEDS_REVALIDATION/exit 1，revision 87 历史 checkpoint 把候选关联到过期 PR #41 状态，当前远端关系不可由 MAEF 确认；现 C5 检查点已记录，旧历史未删除或改写。结果见 `quality/evidence/m4-c5-progress-*r89.json`。C5 需求状态仍为 APPROVED。
+- MAEF 0.3.16 requirement check 对 `docs/PRODUCT_REQUIREMENTS.md` 为 VALID/exit 0。Progress revision 91 `progress check` 为 VALID/exit 0；C5 任务保持 VERIFYING（精确 SHA 复评/PR CI 未完成）。官方 `progress recover --summary` 仍为 NEEDS_REVALIDATION/exit 1，revision 87 历史 checkpoint 把候选关联到过期 PR #41 状态，当前远端关系不可由 MAEF 确认；现 C5 检查点已记录，旧历史未删除或改写。结果见 `quality/evidence/m4-c5-progress-*r91.json`。C5 需求状态仍为 APPROVED。
 
 ## 当前验收决定及实施授权（2026-12-05，M4 软件研发）
 
