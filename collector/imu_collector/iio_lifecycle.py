@@ -17,6 +17,7 @@ import re
 import stat
 import subprocess
 import time
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Protocol
@@ -37,6 +38,15 @@ _MAX_BUFFER_LENGTH = 1_000_000
 
 class IioLifecycleError(RuntimeError):
     """A read-only plan or guarded IIO lifecycle operation failed."""
+
+
+class IioStopRequested(IioLifecycleError):
+    """The caller requested a cooperative stop during setup."""
+
+
+def _check_stop_requested(stop_requested: Callable[[], bool]) -> None:
+    if stop_requested():
+        raise IioStopRequested("SIGTERM requested during IIO setup")
 
 
 class IioPlanError(IioLifecycleError):
@@ -982,7 +992,7 @@ class IioBufferLifecycle:
             "after": "1",
         }
         return {
-            "identity": self.ops.device_identity(device_path),
+            "identity": dict(self.ops.device_identity(device_path)),
             "scan_elements": scan_elements,
             "layout": {
                 "frame_size": layout.frame_size,
@@ -1084,7 +1094,11 @@ class IioBufferLifecycle:
             raise IioPlanError(f"required control is not writable by this process: {path}")
 
     def apply(
-        self, expected_sha256: str, journal_callback
+        self,
+        expected_sha256: str,
+        journal_callback,
+        *,
+        stop_requested: Callable[[], bool] = lambda: False,
     ) -> list[tuple[str, int, IioBufferProvider]]:
         """Apply exactly the displayed plan after digest confirmation.
 
@@ -1102,16 +1116,18 @@ class IioBufferLifecycle:
         fresh = self._build_snapshot()
         if hashlib.sha256(_canonical_json(fresh)).hexdigest() != actual_digest:
             raise IioPlanMismatchError("device/HAL/FD state changed since the read-only plan")
-        self._hal_was_active = plan["hal"]["initial_state"] == "active"
+        was_active = plan["hal"]["initial_state"] == "active"
         try:
             journal_callback(
                 {
                     "event": "hal_stop_before",
                     "service": plan["hal"]["service"],
-                    "was_active": self._hal_was_active,
+                    "was_active": was_active,
                 }
             )
-            stopped = self._hal_was_active and self.hal.stop_if_active()
+            _check_stop_requested(stop_requested)
+            self._hal_was_active = was_active
+            stopped = was_active and self.hal.stop_if_active()
             if stopped != self._hal_was_active:
                 raise IioPlanMismatchError("HAL state changed between planning and apply")
             journal_callback(
@@ -1120,16 +1136,19 @@ class IioBufferLifecycle:
             if self.hal.state() != "inactive":
                 raise IioOwnershipError("Sensor HAL did not reach inactive state")
             self._hal_quiesced = True
+            _check_stop_requested(stop_requested)
             self._verify_no_open_devices()
             self._verify_snapshot_controls(plan)
-            self._perform_writes(plan, journal_callback)
+            self._perform_writes(plan, journal_callback, stop_requested)
             for request in self._request["devices"]:
                 device_path = Path(request["path"])
                 devnode = Path("/dev") / device_path.name
                 self._require_empty_probe(devnode)
                 layout = self._layout_for_request(request, device_path)
+                _check_stop_requested(stop_requested)
                 stream = self.ops.open_device(devnode)
                 self._opened.append((device_path, stream, None))  # provider filled below
+                _check_stop_requested(stop_requested)
                 provider = IioBufferProvider(
                     stream,
                     layout,
@@ -1204,7 +1223,9 @@ class IioBufferLifecycle:
                 + ", ".join(f"{o.comm}[{o.pid}] fd={o.fd}" for o in probe.owners)
             )
 
-    def _perform_writes(self, plan: dict[str, Any], journal_callback) -> None:
+    def _perform_writes(
+        self, plan: dict[str, Any], journal_callback, stop_requested: Callable[[], bool]
+    ) -> None:
         writes = [
             (Path(device["path"]), item)
             for device in plan["devices"]
@@ -1215,7 +1236,7 @@ class IioBufferLifecycle:
         writes.sort(key=lambda entry: _write_phase(Path(entry[1]["path"])))
         for device_path, item in writes:
             if _write_phase(Path(item["path"])) < 3:
-                self._write_one(device_path, item, journal_callback)
+                self._write_one(device_path, item, journal_callback, stop_requested)
 
         for device, request in zip(plan["devices"], self._request["devices"]):
             device_path = Path(request["path"])
@@ -1231,16 +1252,25 @@ class IioBufferLifecycle:
 
         for device_path, item in writes:
             if _write_phase(Path(item["path"])) == 3:
-                path = Path(item["path"])
-                if self._read_required(path) != "0":
-                    raise IioOwnershipError(f"buffer enable changed before write: {path}")
-                self._write_one(device_path, item, journal_callback)
+                self._write_one(device_path, item, journal_callback, stop_requested)
 
-    def _write_one(self, device_path: Path, item: dict[str, str], journal_callback) -> None:
+    def _write_one(
+        self,
+        device_path: Path,
+        item: dict[str, str],
+        journal_callback,
+        stop_requested: Callable[[], bool],
+    ) -> None:
         path = Path(item["path"])
         before, after = item["before"], item["after"]
         if before == after:
             return
+        observed = self._read_required(path)
+        if observed != before:
+            raise IioPlanMismatchError(
+                f"control changed before write at {path}: expected {before!r}, got {observed!r}"
+            )
+        _check_stop_requested(stop_requested)
         self._journal(journal_callback, "before_write", path, before, after)
         # Track the attempted write before calling the OS. A short or failed
         # sysfs write may have changed the value before raising.
@@ -1275,11 +1305,23 @@ class IioBufferLifecycle:
                     stream.close()
                 else:
                     provider.stop()
-            except Exception as exc:  # noqa: BLE001 - isolate a failed close from other devices
-                errors.append(f"close provider for {device_path}: {exc}")
+            except (Exception, KeyboardInterrupt) as exc:  # noqa: BLE001 - isolate other devices
+                errors.append(f"close provider for {device_path}: {type(exc).__name__}: {exc}")
                 still_open.append((device_path, stream, provider))
                 failed_devices.add(device_path)
         self._opened = list(reversed(still_open))
+
+        if self._hal_quiesced and self._snapshot is not None:
+            for device in self._snapshot["devices"]:
+                path = Path(device["path"])
+                if path in failed_devices:
+                    continue
+                try:
+                    if self.ops.device_identity(path) != device["attributes"]["identity"]:
+                        raise IioOwnershipError("IIO device identity changed")
+                except Exception as exc:  # noqa: BLE001 - isolate an unverifiable device
+                    errors.append(f"verify identity for recovery at {path}: {exc}")
+                    failed_devices.add(path)
 
         for device_path, path_text, _before, after in reversed(self._written):
             if device_path in failed_devices:
@@ -1339,11 +1381,13 @@ class IioBufferLifecycle:
                 path = Path(device["path"])
                 if path in failed_devices:
                     continue
-                try:
-                    self._require_empty_probe(Path(device["devnode"]))
-                except (OSError, IioLifecycleError) as exc:
-                    errors.append(f"verify released {path}: {exc}")
                 attrs = device["attributes"]
+                try:
+                    if self.ops.device_identity(path) != attrs["identity"]:
+                        raise IioOwnershipError("IIO device identity changed")
+                    self._require_empty_probe(Path(device["devnode"]))
+                except Exception as exc:  # noqa: BLE001 - block HAL when ownership is uncertain
+                    errors.append(f"verify released {path}: {exc}")
                 baseline = {
                     path / "buffer" / key: value for key, value in attrs["buffer_controls"].items()
                 }

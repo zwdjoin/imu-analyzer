@@ -463,6 +463,47 @@ class TestIioBufferLifecycle(TestCase):
         self.assert_restored(self.device)
         self.assertEqual(self.hal.restore_calls, [])
 
+    def test_rebound_device_is_isolated_before_any_recovery_write(self):
+        second = self.add_second_device()
+        lifecycle = self.lifecycle()
+        lifecycle.apply(lifecycle.plan_sha256, lambda _: None)
+        self.ops.identity_by_path[str(second)]["parent"] = "/sys/devices/replacement"
+        writes_before = len(self.ops.writes)
+        errors = lifecycle.restore()
+        self.assertTrue(
+            any(str(second) in error and "identity changed" in error for error in errors)
+        )
+        self.assertTrue(
+            all(
+                Path(path).is_relative_to(self.device)
+                for path, *_ in self.ops.writes[writes_before:]
+            )
+        )
+        self.assert_restored(self.device)
+        self.assertEqual((second / "buffer" / "enable").read_text().strip(), "1")
+        self.assertEqual(self.hal.restore_calls, [])
+
+    def test_control_drift_is_not_overwritten_with_stale_confirmed_before(self):
+        second = self.add_second_device()
+        lifecycle = self.lifecycle()
+        original_write = self.ops.write_text
+        length = second / "buffer" / "length"
+
+        def write(path, value):
+            original_write(path, value)
+            if path == self.device / "buffer" / "length" and value == "256":
+                length.write_text("512\n")
+
+        with (
+            patch.object(self.ops, "write_text", side_effect=write),
+            self.assertRaisesRegex(IioLifecycleRecoveryError, "control changed before write"),
+        ):
+            lifecycle.apply(lifecycle.plan_sha256, lambda _: None)
+        self.assertFalse(any(path == str(length) for path, *_ in self.ops.writes))
+        self.assertEqual(length.read_text().strip(), "512")
+        self.assert_restored(self.device)
+        self.assertEqual(self.hal.restore_calls, [])
+
     def test_late_fd_owner_blocks_hal_restart_even_if_local_readers_closed(self):
         second = self.add_second_device()
         lifecycle = self.lifecycle()

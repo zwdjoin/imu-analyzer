@@ -1042,6 +1042,8 @@ def execute_capture(
     stop_requested: Callable[[], bool] = lambda: False,
 ) -> dict[str, Any]:
     """Run explicitly armed capture with bounded duration, samples and file size."""
+    from .iio_lifecycle import IioStopRequested
+
     lifecycle = lifecycle or make_lifecycle(config)
     plan = lifecycle.plan_dict()
     operation_plan = _operation_plan(config, lifecycle)
@@ -1078,6 +1080,7 @@ def execute_capture(
     recording = None
     recovery_errors = []
     primary_error = None
+    setup_interrupted = False
     samples_by_sensor: dict[str, int] = {}
     gaps_by_sensor: dict[str, int] = {}
     deadline = monotonic() + config.duration_s
@@ -1085,7 +1088,9 @@ def execute_capture(
         # The user confirms the complete operation digest (including output and
         # limits). The lifecycle then independently enforces its hardware-state
         # digest before any side effect.
-        opened = lifecycle.apply(lifecycle.plan_sha256, journal.append)
+        opened = lifecycle.apply(
+            lifecycle.plan_sha256, journal.append, stop_requested=stop_requested
+        )
         providers = [entry[2] for entry in opened]
         for provider in providers:
             provider.start()
@@ -1158,6 +1163,13 @@ def execute_capture(
             "lifecycle_journal": journal,
             "network": sender.snapshot() if sender is not None else None,
         }
+    except IioStopRequested:
+        setup_interrupted = True
+        diagnostics = {
+            "sample_counts": samples_by_sensor,
+            "gap_counts": gaps_by_sensor,
+            "lifecycle_journal": journal,
+        }
     except BaseException as exc:  # noqa: BLE001 - restore owned hardware state on every exit
         primary_error = exc
         diagnostics = {
@@ -1170,9 +1182,9 @@ def execute_capture(
         for provider in providers:
             try:
                 provider.stop()
-            except Exception as exc:  # noqa: BLE001 - attempt every owned provider cleanup
+            except (Exception, KeyboardInterrupt) as exc:  # noqa: BLE001 - close other providers
                 diagnostics.setdefault("cleanup_errors", []).append(
-                    f"provider {provider.source}: {exc}"
+                    f"provider {provider.source}: {type(exc).__name__}: {exc}"
                 )
                 if primary_error is None:
                     primary_error = exc
@@ -1207,7 +1219,7 @@ def execute_capture(
             recovery_errors = lifecycle.restore(journal.append)
         except Exception as exc:  # noqa: BLE001 - keep recovery failure in the sidecar
             recovery_errors = [f"{type(exc).__name__}: {exc}"]
-        interrupted = stop_requested()
+        interrupted = setup_interrupted or stop_requested()
         if interrupted:
             diagnostics["stop_reason"] = "SIGTERM"
         if primary_error is not None or recovery_errors:
@@ -1226,13 +1238,15 @@ def execute_capture(
                     primary_error = exc
         else:
             files = None
+    if isinstance(primary_error, KeyboardInterrupt):
+        raise primary_error
     if recovery_errors:
         detail = "IIO resource restoration failed: " + "; ".join(recovery_errors)
         if primary_error is not None:
             detail += f" (capture error: {primary_error})"
         raise CollectorError(detail) from primary_error
     if primary_error is not None:
-        if isinstance(primary_error, (KeyboardInterrupt, SystemExit)):
+        if isinstance(primary_error, SystemExit):
             raise primary_error
         if isinstance(primary_error, CollectorError):
             raise primary_error

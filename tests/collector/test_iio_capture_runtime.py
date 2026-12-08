@@ -298,6 +298,44 @@ class TestIioCaptureRuntime(TestCase):
     def test_sigterm_at_cleanup_boundary_and_during_cleanup_is_non_interrupting(self):
         self.run_with_sigterm("before_cleanup")
 
+    def test_sigterm_during_hal_stop_rolls_back_without_configuring_or_opening_devices(self):
+        config, lifecycle, ops, hal, _ = self.capture_fixture()
+        digest = _operation_plan(config, lifecycle)["plan_sha256"]
+        original_stop = hal.stop_if_active
+
+        def stop():
+            result = original_stop()
+            signal.raise_signal(signal.SIGTERM)
+            return result
+
+        original = signal.signal(signal.SIGTERM, lambda *_: self.fail("SIGTERM handler missing"))
+        self.addCleanup(signal.signal, signal.SIGTERM, original)
+        with (
+            patch.object(hal, "stop_if_active", side_effect=stop),
+            patch.object(ops, "write_text") as write,
+            patch.object(ops, "open_device") as open_device,
+            patch("collector.imu_collector.iio_capture.make_lifecycle", return_value=lifecycle),
+            patch.object(cli, "_json_print") as output,
+        ):
+            code = cli.main(
+                [
+                    "capture-iio-buffer",
+                    "--config",
+                    str(config.config_path),
+                    "--execute",
+                    "--confirm-plan-sha256",
+                    digest,
+                ]
+            )
+        self.assertEqual(code, 128 + signal.SIGTERM)
+        self.assertEqual(hal.current_state, "active")
+        write.assert_not_called()
+        open_device.assert_not_called()
+        result = output.call_args.args[0]["capture"]
+        self.assertEqual(result["result"], "interrupted")
+        self.assertEqual(result["diagnostics"]["lifecycle_recovery_errors"], [])
+        self.assertIsNone(result["files"])
+
     def test_capture_can_run_in_worker_thread_without_registering_signal_handler(self):
         config, lifecycle, _, _, _ = self.capture_fixture()
         digest = _operation_plan(config, lifecycle)["plan_sha256"]
@@ -354,11 +392,11 @@ class TestIioCaptureRuntime(TestCase):
             ["could not restore Sensor HAL: injected"],
         )
 
-    def test_failed_provider_close_is_preserved_in_recording_and_isolates_device(self):
+    def check_close_failure_diagnostics(self, failure, expected_error):
         config, lifecycle, ops, hal, (acc, gyro) = self.capture_fixture()
         clock = FakeClock()
         original_open = ops.open_device
-        failed_close = Mock(side_effect=OSError("fixture close failure"))
+        failed_close = Mock(side_effect=failure)
 
         def open_device(devnode):
             stream = original_open(devnode)
@@ -368,7 +406,7 @@ class TestIioCaptureRuntime(TestCase):
 
         with (
             patch.object(ops, "open_device", side_effect=open_device),
-            self.assertRaisesRegex(CollectorError, "restoration failed"),
+            self.assertRaises(expected_error),
         ):
             execute_capture(
                 config,
@@ -391,6 +429,14 @@ class TestIioCaptureRuntime(TestCase):
             )
         )
         io.BytesIO.close(ops.streams[1])
+
+    def test_failed_provider_close_is_preserved_in_recording_and_isolates_device(self):
+        self.check_close_failure_diagnostics(OSError("fixture close failure"), CollectorError)
+
+    def test_sigint_during_close_keeps_other_device_cleanup_and_propagates_interrupt(self):
+        self.check_close_failure_diagnostics(
+            KeyboardInterrupt("fixture close failure"), KeyboardInterrupt
+        )
 
     def test_synthetic_iio_capture_records_samples_and_restores_everything(self):
         with tempfile.TemporaryDirectory() as directory:
