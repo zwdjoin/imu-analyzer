@@ -35,11 +35,12 @@ A synthetic decoder throughput test exercised 104/208/416 Hz timestamp sequences
 
 1. Review of `1532d2054223717a3537f072ab22f2e899983b6f`: FAIL, P1 sensor-specific current ODR attributes were not retained. Fixed and tested in `6dbe407`; report `m4-c5-review-1532d205.md`.
 2. Review of PR #46 head `8733f034b6ccfae4a23006610edb474c53a25f44`: PASS WITH ISSUES, P1 last batch could exceed `max_samples_per_sensor`. Fixed in `7d00a65`; report `m4-c5-review-8733f03.md`.
-3. Re-review of `7d00a65d54cd8c7d368bb04839f4f66080a77d0a`: PASS WITH ISSUES, P2 rate attributes could be mismatched on a multi-role IIO node. C5 now binds rate paths per role and rejects differing pairs in `0fa3fe8`; report `m4-c5-review-7d00a65.md`. Independent re-review of `0fa3fe8` and its final PR head is pending.
+3. Re-review of `7d00a65d54cd8c7d368bb04839f4f66080a77d0a`: PASS WITH ISSUES, P2 rate attributes could be mismatched on a multi-role IIO node. C5 now binds rate paths per role and rejects differing pairs in `0fa3fe8`; report `m4-c5-review-7d00a65.md`.
+4. Independent final re-review by `/root/c5_pr_head_review` of PR #46 exact head `f0040f1779b5d62f3113c2ff2aed00d225fa952a` against base `dd8483d0f2926d8de47dcf49c8ce3395a8c74648`: PASS, no new actionable findings. Reviewer verified the ODR pairing and sample-cap fixes, lifecycle/cleanup and HAL boundary; did not rerun tests or access hardware. Result is recorded on PR comment `https://github.com/zwdjoin/imu-analyzer/pull/46#issuecomment-7505382499`.
 
 ## MAEF progress and recovery
 
-MAEF Native Development 0.3.16 uses the existing authorization `CHG-M4-EMBEDDED-COLLECTOR` and requirement `REQ-IMU-045`; no duplicate requirement was created. Progress revision 93 `progress check` is VALID/exit 0 and the C5 task remains VERIFYING. `progress recover --summary` remains NEEDS_REVALIDATION/exit 1 because the prior checkpoint's PR #41 remote relationship is unavailable to the recovery checker (`REMOTE_PR_STATE_UNAVAILABLE`). Historical state was retained, not bypassed. Evidence: `m4-c5-progress-check-r93.json`, `m4-c5-progress-recover-r93.json`.
+MAEF Native Development 0.3.16 uses the existing authorization `CHG-M4-EMBEDDED-COLLECTOR` and requirement `REQ-IMU-045`; no duplicate requirement was created. Existing requirement check on source `0fa3fe8` is VALID/exit 0 (`m4-c5-requirement-0fa3fe8.json`); progress revision 93 `progress check` is VALID/exit 0 and the C5 task remains VERIFYING. In this session the `maef` executable was unavailable (`command not found`, exit 127 for both attempted CLI checks), so no fresh MAEF check was claimed. `progress recover --summary` remains NEEDS_REVALIDATION/exit 1 because the prior checkpoint's PR #41 remote relationship is unavailable to the recovery checker (`REMOTE_PR_STATE_UNAVAILABLE`). Historical state was retained, not bypassed. Evidence: `m4-c5-progress-check-r93.json`, `m4-c5-progress-recover-r93.json`.
 
 ## Limits
 
