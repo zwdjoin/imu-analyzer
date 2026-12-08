@@ -42,6 +42,10 @@ A synthetic decoder throughput test exercised 104/208/416 Hz timestamp sequences
 
 MAEF Native Development 0.3.16 uses the existing authorization `CHG-M4-EMBEDDED-COLLECTOR` and requirement `REQ-IMU-045`; no duplicate requirement was created. Existing requirement check on source `0fa3fe8` is VALID/exit 0 (`m4-c5-requirement-0fa3fe8.json`); progress revision 93 `progress check` is VALID/exit 0 and the C5 task remains VERIFYING. In this session the `maef` executable was unavailable (`command not found`, exit 127 for both attempted CLI checks), so no fresh MAEF check was claimed. `progress recover --summary` remains NEEDS_REVALIDATION/exit 1 because the prior checkpoint's PR #41 remote relationship is unavailable to the recovery checker (`REMOTE_PR_STATE_UNAVAILABLE`). Historical state was retained, not bypassed. Evidence: `m4-c5-progress-check-r93.json`, `m4-c5-progress-recover-r93.json`.
 
+## GitHub integration
+
+PR #46 merged to `main` on 2026-12-08. Final PR head: `41417c7cdb437978bab0c02092342a884d0f1b30`; merge commit: `616a949dddfde1e380b0ece7914c793fa19ecdf4`. CI run `47983410537` succeeded for Python 3.11 and 3.12 on the final PR head. Independent code review and documentation-delta review both passed and are recorded in PR comments `7505382499` and `7505443866`. The feature is integrated as software; physical TBOX/IIO validation remains outstanding and `REQ-IMU-045` is not VERIFIED.
+
 ## Limits
 
 `/proc` FD inspection cannot eliminate a race with another process opening an IIO node after inspection. SIGKILL or power loss bypasses in-process cleanup. FIFO overflow remains unknown where the driver exposes no counter. Different IIO device timestamps are not assumed synchronized.
