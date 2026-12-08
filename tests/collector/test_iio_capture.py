@@ -213,6 +213,56 @@ class TestIioCaptureConfigAndPlan(TestCase):
             self.assertEqual(paths["acceleration"], "in_accel_sampling_frequency")
             self.assertEqual(paths["angular_velocity"], "in_anglvel_sampling_frequency")
 
+    def test_multi_role_device_with_distinct_rate_attribute_pairs_fails_closed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            sysfs = root / "iio"
+            sysfs.mkdir()
+            device = _make_device(sysfs, "iio:device8", "acceleration")
+            (device / "sampling_frequency").unlink()
+            (device / "sampling_frequency_available").unlink()
+            scan = device / "scan_elements"
+            for index, axis in enumerate("xyz", start=3):
+                channel = f"in_anglvel_{axis}"
+                (device / f"{channel}_raw").write_text("0\n", encoding="ascii")
+                (device / f"{channel}_scale").write_text("0.000076\n", encoding="ascii")
+                (scan / f"{channel}_en").write_text("0\n", encoding="ascii")
+                (scan / f"{channel}_index").write_text(f"{index}\n", encoding="ascii")
+                (scan / f"{channel}_type").write_text("le:s16/16>>0\n", encoding="ascii")
+            (scan / "in_timestamp_index").write_text("6\n", encoding="ascii")
+            (device / "in_accel_sampling_frequency").write_text("104\n", encoding="ascii")
+            (device / "in_accel_sampling_frequency_available").write_text(
+                "52 104 208\n", encoding="ascii"
+            )
+            (device / "in_anglvel_sampling_frequency").write_text("104\n", encoding="ascii")
+            (device / "in_anglvel_sampling_frequency_available").write_text(
+                "52 104 208\n", encoding="ascii"
+            )
+            parent = root / "hardware" / "asm330"
+            driver = root / "drivers" / "st_asm330lhh_i2c"
+            parent.mkdir(parents=True)
+            driver.mkdir(parents=True)
+            (parent / "driver").symlink_to(driver)
+            (device / "device").symlink_to(parent)
+            config_path = _config(
+                root / "capture.json",
+                sysfs,
+                device,
+                device,
+                devices={
+                    "acceleration": {
+                        "path": str(device),
+                        "expected_sampling_frequency_hz": 104,
+                    },
+                    "angular_velocity": {
+                        "path": str(device),
+                        "expected_sampling_frequency_hz": 104,
+                    },
+                },
+            )
+            with self.assertRaisesRegex(ConfigurationError, "different per-sensor"):
+                build_lifecycle_request(load_iio_capture_config(config_path))
+
     def test_operation_digest_covers_output_and_capture_limits(self):
         class StubLifecycle:
             def plan_dict(self):

@@ -61,6 +61,15 @@ _AVAILABLE_RATE_KEYS = {
     ),
     "temperature": ("in_temp_sampling_frequency_available", "sampling_frequency_available"),
 }
+_CURRENT_RATE_KEYS = {
+    "acceleration": ("in_accel_sampling_frequency", "sampling_frequency"),
+    "angular_velocity": (
+        "in_anglvel_sampling_frequency",
+        "in_gyro_sampling_frequency",
+        "sampling_frequency",
+    ),
+    "temperature": ("in_temp_sampling_frequency", "sampling_frequency"),
+}
 _CLOCK_ALIASES = {
     "monotonic": "CLOCK_MONOTONIC",
     "monotonic_raw": "CLOCK_MONOTONIC_RAW",
@@ -677,32 +686,32 @@ def build_lifecycle_request(config: IioCaptureConfig) -> dict[str, Any]:
         if len(set(effective_frequencies)) != 1:
             blockers.append(f"{path.name}: one IIO device reports conflicting effective rates")
             continue
-        rate_candidates = []
+        rate_pairs = []
         for role in roles:
-            keys = _AVAILABLE_RATE_KEYS[role]
-            available_key = next(
-                (
-                    key
-                    for key in keys
-                    if key.endswith("_available") and key in target["device_attributes"]
-                ),
+            current_path = next(
+                (key for key in _CURRENT_RATE_KEYS[role] if key in target["device_attributes"]),
                 None,
             )
-            if available_key:
-                rate_candidates.append(available_key)
-        available_path = rate_candidates[0] if rate_candidates else None
-        rate_name_candidates = [
-            candidate.removesuffix("_available") for candidate in rate_candidates
-        ]
-        rate_path = next(
-            (key for key in rate_name_candidates if key in target["device_attributes"]),
-            "sampling_frequency" if "sampling_frequency" in target["device_attributes"] else None,
-        )
-        if rate_path is None or available_path is None:
+            available_path = next(
+                (key for key in _AVAILABLE_RATE_KEYS[role] if key in target["device_attributes"]),
+                None,
+            )
+            if current_path is None or available_path is None:
+                blockers.append(
+                    f"{path.name}: {role} effective/available sampling-rate attribute pair is missing"
+                )
+                continue
+            rate_pairs.append((current_path, available_path))
+        if not rate_pairs:
+            blockers.append(f"{path.name}: no effective/available sampling-rate pair is available")
+            continue
+        if len(set(rate_pairs)) != 1:
             blockers.append(
-                f"{path.name}: effective or available sampling-rate attribute is missing"
+                f"{path.name}: C5 cannot safely attest different per-sensor sampling-rate attribute pairs on one IIO device"
             )
             continue
+        rate_path, available_path = rate_pairs[0]
+        rate_attributes = sorted({attribute for pair in rate_pairs for attribute in pair})
         devices.append(
             {
                 "path": target["path"],
@@ -720,7 +729,7 @@ def build_lifecycle_request(config: IioCaptureConfig) -> dict[str, Any]:
                 "effective_frequency_hz": effective_frequencies[0],
                 "sampling_frequency_path": rate_path,
                 "sampling_frequency_available_path": available_path,
-                "rate_attributes": sorted(set(rate_candidates)),
+                "rate_attributes": rate_attributes,
                 "frames_per_batch": config.batch_frames,
             }
         )
