@@ -14,7 +14,7 @@ Scope: software and simulated IIO/TCP verification only. No TBOX, physical IIO d
 | Ruff | `.venv/bin/ruff check src tests collector scripts` | passed | `m4-c5-ruff-6dbe407.log` |
 | Ruff format | 11 changed C5 implementation/test files | passed | `m4-c5-format-6dbe407.log` |
 | MAEF 0.3.16 requirement check | `maef requirement check --registry docs/PRODUCT_REQUIREMENTS.md` | VALID, exit 0, no issues | `m4-c5-requirement-6dbe407.json` |
-| MAEF 0.3.16 progress check | `maef progress check --project .` | VALID, exit 0, revision 91 | `m4-c5-progress-check-r91.json` |
+| MAEF 0.3.16 progress check | `maef progress check --project .` | VALID, exit 0, revision 92 | `m4-c5-progress-check-r92.json` |
 | Python 3.10 zipapp | `python3.10 -S imu-collector-c5.pyz version/help` | PASS; no pip/imported third-party packages | `m4-c5-zipapp-6dbe407.log` |
 
 Python 3.10 validation is restricted to Collector and its standard-library protocol dependencies because the Analyzer package requires Python 3.11+; it is not represented as a Python 3.10 full-project run.
@@ -44,8 +44,8 @@ The `capture-iio-buffer --execute --confirm-plan-sha256 ...` command is an imple
 - Ruff log: `82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18`
 - Format log: `75b7030be9d7de96bf4e76e79b1f03f14af8899d169fd8d79564d59167d1ab80`
 - MAEF requirement check: `2fba1057bfafe6a4370a16b735bc3f567447bc43643e7617a0100730ac381034`
-- MAEF progress check: `6b58a6b1b17a73275a26af9a2117ac404f47a2290b72f6d588db15a0adea31f1`
-- MAEF progress recover summary: `fac7090566e98f811957762abf1cc3ea543292c4186390423dc209b1763ced2d`
+- MAEF progress check: `10fdb215cffc4fd4fde9a35b11b71e06ae98610621994ba34446533e34c95b0b`
+- MAEF progress recover summary: `372cdde8ac572fbd5b2c976ec5c5249847700a443f278d13ff71d2286df340c6`
 - Python 3.10 zipapp smoke: `18098c4434ab0614e81666b456b3940cabe4c12c3079f4d7d081fefa568a9602`; package SHA-256 `ab3f07a43448f3b383d74a0431167a7b409924b2fe7ad3d3628821504fff3d1c` (68,218 bytes, embedded `6dbe407...-dirty`)
 
 
@@ -53,7 +53,7 @@ The first local test set remains immutable and bound to commit `1532d2054223717a
 
 ## MAEF progress and recovery
 
-MAEF Native Development 0.3.16 recorded the C5 task with the existing authorized change `CHG-M4-EMBEDDED-COLLECTOR` and requirement `REQ-IMU-045`; it did not create a duplicate requirement. Revision 91 `progress check` is VALID (exit 0). The task remains VERIFYING pending PR review/CI. `progress recover --summary` remains NEEDS_REVALIDATION (exit 1): the prior checkpoint discovered an old candidate PR #41 and could not verify remote PR state (`REMOTE_PR_STATE_UNAVAILABLE`). That historical recovery issue remains visible and was not waived or rewritten. See `m4-c5-progress-check-r91.json` and `m4-c5-progress-recover-r91.json`.
+MAEF Native Development 0.3.16 recorded the C5 task with the existing authorized change `CHG-M4-EMBEDDED-COLLECTOR` and requirement `REQ-IMU-045`; it did not create a duplicate requirement. Revision 92 `progress check` is VALID (exit 0). The task remains VERIFYING pending PR review/CI. `progress recover --summary` remains NEEDS_REVALIDATION (exit 1): the prior checkpoint discovered an old candidate PR #41 and could not verify remote PR state (`REMOTE_PR_STATE_UNAVAILABLE`). That historical recovery issue remains visible and was not waived or rewritten. See `m4-c5-progress-check-r92.json` and `m4-c5-progress-recover-r92.json`.
 
 ## Independent review
 
