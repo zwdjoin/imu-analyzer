@@ -5,6 +5,7 @@ import os
 import struct
 import tempfile
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import TestCase, mock
 
 from collector.imu_collector.iio_buffer import (
@@ -204,6 +205,59 @@ class TestIioBuffer(TestCase):
         struct.pack_into("<q", data, channel.byte_offset, 42)
         assert layout.decode(bytes(data)).sensor_timestamp_ns == 42_000_000_000
 
+    def test_requested_layout_can_enable_selected_channels_without_mutating_metadata(self):
+        # Provide channel metadata needed for scale/unit conversion.
+        channels = {
+            "acceleration": {
+                axis: type(
+                    "Channel",
+                    (),
+                    {
+                        "raw_path": f"/sys/bus/iio/devices/iio:device0/in_accel_{axis}_raw",
+                        "scale_path": None,
+                        "offset_path": None,
+                        "unit": "m/s^2",
+                    },
+                )
+                for axis in "xyz"
+            },
+            "angular_velocity": {},
+        }
+        elements = {
+            **_elements(),
+            "in_accel_x": {**_elements()["in_accel_x"], "en": "0"},
+            "in_accel_y": {**_elements()["in_accel_y"], "en": "0"},
+            "in_accel_z": {**_elements()["in_accel_z"], "en": "0"},
+            "in_gyro_x": {**_elements()["in_gyro_x"], "en": "0"},
+            "in_gyro_y": {**_elements()["in_gyro_y"], "en": "0"},
+            "in_gyro_z": {**_elements()["in_gyro_z"], "en": "0"},
+            "in_timestamp": {**_elements()["in_timestamp"], "en": "0"},
+        }
+        device = SimpleNamespace(
+            path="/sys/bus/iio/devices/iio:device0",
+            scan_elements=elements,
+            channels=channels,
+            temperature=None,
+        )
+        elements_before = {name: dict(attrs) for name, attrs in device.scan_elements.items()}
+        enabled = {"in_accel_x", "in_accel_y", "in_accel_z", "in_timestamp"}
+        with self.assertRaisesRegex(IioBufferError, "channels are incomplete"):
+            IioScanLayout.from_device_info(
+                device,
+                timestamp_unit="ns",
+                clock_id="CLOCK_MONOTONIC",
+                enabled_channel_names={"in_accel_x", "in_timestamp"},
+            )
+        # Channel completeness is validated without changing the read-only source metadata.
+        self.assertEqual(device.scan_elements, elements_before)
+
+        layout = IioScanLayout.from_device_info(
+            device, timestamp_unit="ns", clock_id="CLOCK_MONOTONIC", enabled_channel_names=enabled
+        )
+        self.assertEqual(set(layout.sensor_channels["acceleration"]), {"x", "y", "z"})
+        self.assertEqual(layout.sensor_channels["angular_velocity"], {})
+        self.assertEqual(device.scan_elements, elements_before)
+
     def test_buffer_reader_handles_fragmented_frames_preserves_clock_and_source(self):
         layout = _layout()
         provider = IioBufferProvider(
@@ -237,6 +291,41 @@ class TestIioBuffer(TestCase):
         second = provider.read_batch()
         assert second.scan_count == 1
         assert [sample.sequence for sample in second.samples] == [2, 2]
+
+    def test_timestamp_interval_statistics_are_bounded_and_samples_keep_host_read_times(self):
+        provider = IioBufferProvider(
+            io.BytesIO(_frame(100) + _frame(200) + _frame(300)),
+            _layout(),
+            expected_frequency_hz=20_000_000,
+        )
+        provider.start()
+        batch = provider.read_batch(max_frames=3)
+        self.assertEqual(batch.scan_count, 3)
+        sample = batch.samples[0]
+        self.assertLessEqual(sample.host_read_start_monotonic_ns, sample.host_read_end_monotonic_ns)
+        self.assertEqual(sample.host_observed_monotonic_ns, sample.host_read_end_monotonic_ns)
+        stats = provider.diagnostics["timestamp_statistics"]["acceleration"]
+        self.assertEqual(stats["timestamp_count"], 3)
+        self.assertEqual(stats["interval_count"], 2)
+        self.assertEqual(stats["interval_min_ns"], 100)
+        self.assertEqual(stats["interval_max_ns"], 100)
+        self.assertEqual(stats["intervals_over_1_5_expected_period"], 2)
+        self.assertAlmostEqual(
+            provider.diagnostics["timestamp_frequency_hz"]["acceleration"], 10_000_000
+        )
+
+    def test_stop_reports_partial_scan_as_terminal_gap_instead_of_silently_dropping(self):
+        frame = _frame(100)
+        provider = IioBufferProvider(
+            ChunkedStream(frame[:5], chunk_size=5, block_after=True), _layout(), owns_stream=True
+        )
+        provider.start()
+        with self.assertRaises(TimeoutError):
+            provider.read_batch()
+        provider.stop()
+        self.assertEqual(provider.diagnostics["truncated_scan_bytes"], 5)
+        self.assertEqual(len(provider.terminal_gaps), 2)
+        self.assertTrue(all("incomplete scan" in gap.reason for gap in provider.terminal_gaps))
 
     def test_invalid_timestamp_is_counted_as_a_gap_without_a_sample(self):
         provider = IioBufferProvider(io.BytesIO(_frame(-1)), _layout())

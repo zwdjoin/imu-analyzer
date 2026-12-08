@@ -5,6 +5,7 @@ import json
 import logging
 import os
 import platform
+import signal
 import sys
 import tempfile
 import time
@@ -74,7 +75,108 @@ def _parser() -> argparse.ArgumentParser:
     diagnostics = sub.add_parser("diagnostics", help="summarize a capture sidecar")
     diagnostics.add_argument("recording", help="recording sidecar path or data file path")
     diagnostics.set_defaults(action="diagnostics")
+    for command, help_text in (
+        ("plan-iio-buffer", "show a read-only, ownership-aware IIO buffer operation plan"),
+        ("capture-iio-buffer", "plan or explicitly execute bounded IIO buffer capture"),
+    ):
+        iio = sub.add_parser(command, help=help_text)
+        iio.add_argument(
+            "--config", required=True, help="strict English JSON IIO buffer configuration"
+        )
+        iio.add_argument("--duration", type=float, help="bounded capture duration in seconds")
+        iio.add_argument("--output", help="CSV output path; must not already exist")
+        iio.add_argument("--device-acc", help="exact discovered IIO selector, path or name")
+        iio.add_argument("--device-gyro", help="exact discovered IIO selector, path or name")
+        iio.add_argument(
+            "--device-temp", help="optional exact discovered temperature IIO selector/path/name"
+        )
+        iio.add_argument(
+            "--acc-rate", type=float, help="read-only expected ACC sampling rate in Hz"
+        )
+        iio.add_argument(
+            "--gyro-rate", type=float, help="read-only expected GYRO sampling rate in Hz"
+        )
+        iio.add_argument("--buffer-length", type=int, help="requested per-device buffer length")
+        iio.add_argument("--watermark", type=int, help="requested per-device buffer watermark")
+        iio.add_argument("--tcp-host", help="optional Ubuntu Analyzer TCP listener host")
+        iio.add_argument("--tcp-port", type=int, help="optional Ubuntu Analyzer TCP listener port")
+        iio.add_argument(
+            "--execute",
+            action="store_true",
+            help="arm capture; hardware writes require a separate operator authorization",
+        )
+        iio.add_argument("--confirm-plan-sha256", help="exact digest printed by the read-only plan")
+        iio.set_defaults(action=command)
     return parser
+
+
+def _iio_capture_config(args):
+    from .iio_capture import load_iio_capture_config
+
+    device_overrides = {
+        sensor: value
+        for sensor, value in (
+            ("acceleration", args.device_acc),
+            ("angular_velocity", args.device_gyro),
+            ("temperature", args.device_temp),
+        )
+        if value is not None
+    }
+    rate_overrides = {
+        sensor: value
+        for sensor, value in (
+            ("acceleration", args.acc_rate),
+            ("angular_velocity", args.gyro_rate),
+        )
+        if value is not None
+    }
+    return load_iio_capture_config(
+        Path(args.config),
+        device_overrides=device_overrides,
+        rate_overrides=rate_overrides,
+        output_override=Path(args.output) if args.output else None,
+        duration_override=args.duration,
+        buffer_length_override=args.buffer_length,
+        watermark_override=args.watermark,
+        tcp_host_override=args.tcp_host,
+        tcp_port_override=args.tcp_port,
+    )
+
+
+def _iio_plan_or_capture(args) -> dict[str, Any]:
+    from .iio_capture import _operation_plan, execute_capture, make_lifecycle
+
+    config = _iio_capture_config(args)
+    lifecycle = make_lifecycle(config)
+    if args.action == "plan-iio-buffer" and args.execute:
+        raise CollectorError(
+            "plan-iio-buffer is read-only; use capture-iio-buffer for explicitly armed execution"
+        )
+    plan = _operation_plan(config, lifecycle)
+    result = {"plan": plan, "plan_sha256": plan["plan_sha256"]}
+    if not args.execute:
+        result["mode"] = "read_only_plan"
+        result["writes_performed"] = False
+        return result
+    if not args.confirm_plan_sha256:
+        raise CollectorError(
+            "--execute requires --confirm-plan-sha256 matching the displayed read-only plan"
+        )
+    capture = execute_capture(config, args.confirm_plan_sha256, lifecycle=lifecycle)
+    return {"mode": "executed", "plan_sha256": lifecycle.plan_sha256, "capture": capture}
+
+
+def _iio_plan_or_capture_with_sigterm_cleanup(args) -> dict[str, Any]:
+    previous_handler = signal.getsignal(signal.SIGTERM)
+
+    def interrupt_capture(_signum, _frame):
+        raise KeyboardInterrupt("received SIGTERM; beginning safe IIO cleanup")
+
+    signal.signal(signal.SIGTERM, interrupt_capture)
+    try:
+        return _iio_plan_or_capture(args)
+    finally:
+        signal.signal(signal.SIGTERM, previous_handler)
 
 
 def _find_device(root: Path, selector: str) -> dict[str, Any]:
@@ -223,6 +325,7 @@ def _stream(config_path: Path) -> dict[str, Any]:
         for sensor, device in provider.selected.items()
         if device is not None
     ]
+
     def make_client() -> CollectorTcpClient:
         return CollectorTcpClient(
             config.server_host,
@@ -482,11 +585,17 @@ def main(argv: list[str] | None = None) -> int:
         if args.action == "diagnostics":
             _json_print(_diagnostics(Path(args.recording)))
             return 0
+        if args.action in ("plan-iio-buffer", "capture-iio-buffer"):
+            _json_print(_iio_plan_or_capture_with_sigterm_cleanup(args))
+            return 0
     except CollectorError as exc:
         print(f"imu-collector: error: {exc}", file=sys.stderr)
         return 2
     except KeyboardInterrupt:
-        print("imu-collector: interrupted; partial output was not published", file=sys.stderr)
+        print(
+            "imu-collector: interrupted; inspect the output and metadata sidecar before retrying",
+            file=sys.stderr,
+        )
         return 130
     return 2
 

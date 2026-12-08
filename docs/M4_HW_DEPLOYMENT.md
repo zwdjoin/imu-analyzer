@@ -134,3 +134,25 @@ sysfs 轮询没有 sensor sequence/timestamp，因此即使 gap 为 0，也不�
 5. 若可提供，Sensor HAL/标准 Sensor API 与 primary buffer **只读状态/文档**；不要提供 mirror raw、凭据或包含隐私的波形。
 
 据此再判断 A：sysfs 接入，B：采样质量与所需分析是否匹配，C：真实台架事件表现，D：HAL 连续数据方案，E：剩余权限/硬件问题。需求状态在项目验收主体审阅证据前保持 `APPROVED`；模拟/CI 或“状态0 gap”均不升为 `VERIFIED`。
+
+## 10. C5 IIO Buffer 只读计划及执行边界
+
+C5 新增了独立 IIO Buffer 计划与连续采集入口，沿用 C2 scan decoder、C4 可靠 TCP v1 和 CSV/sidecar no-replace 发布。示例配置位于 `docs/imu-collector.iio-buffer.example.json`。当前任务仅实现软件并使用模拟环境验证；本轮不得在 TBOX 执行 buffer 配置或采集。
+
+将当前开发分支构建的 `imu-collector.pyz` 与示例配置复制到 TBOX 后，先在 TBOX 只读运行：
+
+```sh
+python3.10 ./imu-collector.pyz plan-iio-buffer --config ./imu-collector.iio-buffer.json
+```
+
+它输出当前 HAL 状态、发现设备身份/driver/parent、当前 buffer 与 scan 配置、ODR 读回和可用范围、`/proc` FD owner 快照、拟写 sysfs 路径的 before/after、回滚顺序、输出目录空间，以及绑定上述信息与采集设置的 SHA-256。它不停止 HAL、不打开 IIO devnode、不写任何 sysfs。unknown/冲突/镜像/已启用 buffer/空间不足均应停止并保留完整输出。
+
+物理执行命令格式为：
+
+```sh
+python3.10 ./imu-collector.pyz capture-iio-buffer --config ./imu-collector.iio-buffer.json --execute --confirm-plan-sha256 '<exact-plan-sha256>'
+```
+
+该执行会临时停止原本 active 的 `sensor_hal_daemon`，只写计划列出的 scan `*_en`、`buffer/length`、`buffer/watermark`、`buffer/enable`，采集并发布 CSV/sidecar 后关闭 devnode、禁用自己启用的 buffer、按 journal 逆序恢复配置，并仅恢复原本 active 的 HAL。它不会写 ODR/scale/offset 或操作 mirror。上述命令本轮**不得运行**；必须先把具体计划、预期影响和恢复步骤交由用户审批并获得该次 TBOX 操作的单独授权。即使取得授权，也不得在状态不匹配、FD owner 不明或 HAL 恢复失败时继续使用设备。`/proc` 检查无法消除并发进程竞态；SIGKILL/掉电无法由进程内回滚捕获，遇到中断需由设备操作员先确认 buffer/HAL 状态再恢复。
+
+真实设备 ODR、连续 timestamp 质量、FIFO overflow、实际丢样、网络重连表现及事件检测均仍待现场证据；软件模拟、zipapp smoke 和合并 CI 不代表真实硬件验收。

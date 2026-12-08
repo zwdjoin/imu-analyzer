@@ -173,6 +173,12 @@ def inspect_device(
         "in_temp_offset",
         "sampling_frequency",
         "sampling_frequency_available",
+        "in_accel_sampling_frequency_available",
+        "in_anglvel_sampling_frequency_available",
+        "in_gyro_sampling_frequency_available",
+        "in_temp_sampling_frequency_available",
+        "current_timestamp_clock",
+        "available_timestamp_clock",
     )
     attributes = {
         name: _read_optional(path / name, errors) for name in names if (path / name).exists()

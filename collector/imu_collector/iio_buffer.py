@@ -3,6 +3,7 @@
 import math
 import os
 import re
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import BinaryIO
@@ -97,6 +98,9 @@ class IioSample:
     raw: dict[str, int]
     physical: dict[str, float | None]
     unit: str
+    host_read_start_monotonic_ns: int | None = None
+    host_read_end_monotonic_ns: int | None = None
+    host_observed_monotonic_ns: int | None = None
 
 
 @dataclass(frozen=True)
@@ -105,6 +109,8 @@ class IioGap:
     sequence: int
     sensor_timestamp_ns: int | None
     reason: str
+    sensor_clock: str | None = None
+    host_observed_monotonic_ns: int | None = None
 
 
 @dataclass(frozen=True)
@@ -310,11 +316,25 @@ class IioScanLayout:
         *,
         timestamp_unit: str,
         clock_id: str,
+        enabled_channel_names: set[str] | None = None,
         max_frame_bytes: int = _MAX_FRAME_BYTES,
     ) -> "IioScanLayout":
         """Build from C1 read-only metadata without selecting or modifying a device."""
         path = Path(device.path)
         elements = device.scan_elements
+        if enabled_channel_names is not None:
+            if not isinstance(enabled_channel_names, set) or not enabled_channel_names:
+                raise IioBufferError("enabled_channel_names must be a non-empty set")
+            unknown = enabled_channel_names - set(elements)
+            if unknown:
+                raise IioBufferError(
+                    "requested channels are absent from scan_elements: "
+                    + ", ".join(sorted(unknown))
+                )
+            elements = {
+                name: {**attributes, "en": "1" if name in enabled_channel_names else "0"}
+                for name, attributes in elements.items()
+            }
         scale_offset: dict[str, tuple[float | None, float]] = {}
         units: dict[str, str] = {}
         device_channels = device.channels
@@ -389,6 +409,7 @@ class IioBufferProvider:
         source: str = "virtual-iio:fixture",
         owns_stream: bool = False,
         frames_per_batch: int = 64,
+        expected_frequency_hz: float | None = None,
     ) -> None:
         if not isinstance(source, str) or len(source) > 512:
             raise ValueError("IIO source declaration must be a string of at most 512 characters")
@@ -398,12 +419,20 @@ class IioBufferProvider:
             raise UnsafeBufferAccessError("refusing an IIO mirror source")
         if not 0 < frames_per_batch <= _MAX_FRAMES_PER_BATCH:
             raise ValueError(f"frames_per_batch must be between 1 and {_MAX_FRAMES_PER_BATCH}")
+        if expected_frequency_hz is not None and (
+            isinstance(expected_frequency_hz, bool)
+            or not isinstance(expected_frequency_hz, (int, float))
+            or not math.isfinite(expected_frequency_hz)
+            or expected_frequency_hz <= 0
+        ):
+            raise ValueError("expected_frequency_hz must be finite and positive")
         self.stream = stream
         self.layout = layout
         self.source = source
         self.source_kind = "simulated" if source.startswith("virtual-iio:") else "unspecified"
         self.owns_stream = owns_stream
         self.frames_per_batch = frames_per_batch
+        self.expected_frequency_hz = expected_frequency_hz
         self._running = False
         self._remainder = bytearray()
         self._next_scan_sequence = 0
@@ -412,6 +441,62 @@ class IioBufferProvider:
         self._closed = False
         self.invalid_scan_frames = 0
         self.truncated_scan_bytes = 0
+        self._terminal_gaps: tuple[IioGap, ...] = ()
+        self._timestamp_stats: dict[str, dict[str, int | float | None]] = {
+            sensor: {
+                "timestamp_count": 0,
+                "interval_count": 0,
+                "interval_min_ns": None,
+                "interval_max_ns": None,
+                "interval_mean_ns": None,
+                "intervals_over_1_5_expected_period": 0,
+                "duplicate_timestamps": 0,
+                "backward_timestamps": 0,
+                "last_timestamp_ns": None,
+            }
+            for sensor in _SENSORS
+        }
+
+    @property
+    def fileno(self) -> int:
+        """Underlying descriptor for readiness polling by the bounded capture loop."""
+        value = getattr(self.stream, "fileno", None)
+        if not callable(value):
+            raise IioBufferError("IIO stream does not expose a pollable file descriptor")
+        return int(value())
+
+    def _record_timestamp(self, sensor: str, timestamp_ns: int) -> None:
+        stats = self._timestamp_stats[sensor]
+        stats["timestamp_count"] = int(stats["timestamp_count"] or 0) + 1
+        previous = stats["last_timestamp_ns"]
+        if previous is not None:
+            interval = timestamp_ns - int(previous)
+            if interval == 0:
+                stats["duplicate_timestamps"] = int(stats["duplicate_timestamps"] or 0) + 1
+            elif interval < 0:
+                stats["backward_timestamps"] = int(stats["backward_timestamps"] or 0) + 1
+            else:
+                old_count = int(stats["interval_count"] or 0)
+                mean = float(stats["interval_mean_ns"] or 0.0)
+                stats["interval_count"] = old_count + 1
+                stats["interval_mean_ns"] = mean + (interval - mean) / (old_count + 1)
+                minimum = stats["interval_min_ns"]
+                maximum = stats["interval_max_ns"]
+                stats["interval_min_ns"] = (
+                    interval if minimum is None else min(int(minimum), interval)
+                )
+                stats["interval_max_ns"] = (
+                    interval if maximum is None else max(int(maximum), interval)
+                )
+                if (
+                    self.expected_frequency_hz is not None
+                    and interval > 1.5 * 1_000_000_000 / self.expected_frequency_hz
+                ):
+                    stats["intervals_over_1_5_expected_period"] = (
+                        int(stats["intervals_over_1_5_expected_period"] or 0) + 1
+                    )
+        if previous is None or timestamp_ns > int(previous):
+            stats["last_timestamp_ns"] = timestamp_ns
 
     @classmethod
     def open_readonly(
@@ -422,6 +507,7 @@ class IioBufferProvider:
         *,
         device_name: str | None,
         frames_per_batch: int = 64,
+        expected_frequency_hz: float | None = None,
     ) -> "IioBufferProvider":
         """Open only an externally enabled, independently proven collector-owned node."""
         ownership.require_safe_read()
@@ -441,6 +527,7 @@ class IioBufferProvider:
             source=f"iio:{path}",
             owns_stream=True,
             frames_per_batch=frames_per_batch,
+            expected_frequency_hz=expected_frequency_hz,
         )
 
     @staticmethod
@@ -459,12 +546,28 @@ class IioBufferProvider:
         }
 
     @property
-    def diagnostics(self) -> dict[str, int]:
-        """Bounded counters; no raw buffer contents are retained."""
+    def diagnostics(self) -> dict[str, object]:
+        """Bounded counters and per-sensor timestamp interval summaries."""
         return {
             "next_scan_sequence": self._next_scan_sequence,
             "invalid_scan_frames": self.invalid_scan_frames,
             "truncated_scan_bytes": self.truncated_scan_bytes,
+            "fifo_overflow_count": None,
+            "fifo_overflow_observable": False,
+            "timestamp_statistics": {
+                sensor: {key: value for key, value in stats.items() if key != "last_timestamp_ns"}
+                for sensor, stats in self._timestamp_stats.items()
+                if stats["timestamp_count"]
+            },
+            "timestamp_frequency_hz": {
+                sensor: (
+                    1_000_000_000 / float(stats["interval_mean_ns"])
+                    if stats["interval_mean_ns"]
+                    else None
+                )
+                for sensor, stats in self._timestamp_stats.items()
+                if stats["timestamp_count"]
+            },
         }
 
     def start(self) -> None:
@@ -484,6 +587,7 @@ class IioBufferProvider:
         if frame_limit < 1:
             raise IioBufferError("IIO scan frame exceeds the maximum batch byte budget")
         needed = frame_limit * self.layout.frame_size
+        host_read_start_ns = time.monotonic_ns()
         would_block = False
         while len(self._remainder) < needed:
             request_size = needed - len(self._remainder)
@@ -512,6 +616,8 @@ class IioBufferProvider:
             if would_block or self._remainder:
                 raise TimeoutError("IIO buffer has no complete scan frame yet")
             return None
+        host_read_end_ns = time.monotonic_ns()
+        host_observed_ns = host_read_end_ns
         use_size = complete_count * self.layout.frame_size
         data = bytes(self._remainder[:use_size])
         del self._remainder[:use_size]
@@ -530,13 +636,25 @@ class IioBufferProvider:
                         continue
                     sequence = self._sequences[sensor]
                     self._sequences[sensor] += 1
-                    gaps.append(IioGap(sensor, sequence, None, f"invalid IIO scan: {exc}"))
+                    gaps.append(
+                        IioGap(
+                            sensor,
+                            sequence,
+                            None,
+                            f"invalid IIO scan: {exc}",
+                            self.layout.clock_id,
+                            host_observed_ns,
+                        )
+                    )
                 self.invalid_scan_frames += 1
                 continue
             timestamp_ns = decoded.sensor_timestamp_ns
             scan_is_monotonic = (
                 self._last_timestamp_ns is None or timestamp_ns > self._last_timestamp_ns
             )
+            for sensor, axes in self.layout.sensor_channels.items():
+                if axes:
+                    self._record_timestamp(sensor, timestamp_ns)
             if scan_is_monotonic:
                 self._last_timestamp_ns = timestamp_ns
             for sensor, axes in self.layout.sensor_channels.items():
@@ -551,6 +669,8 @@ class IioBufferProvider:
                             sequence,
                             timestamp_ns,
                             "non-monotonic or duplicate IIO timestamp",
+                            self.layout.clock_id,
+                            host_observed_ns,
                         )
                     )
                     continue
@@ -575,10 +695,26 @@ class IioBufferProvider:
                         break
                     physical[axis] = value
                 if error:
-                    gaps.append(IioGap(sensor, sequence, timestamp_ns, error))
+                    gaps.append(
+                        IioGap(
+                            sensor,
+                            sequence,
+                            timestamp_ns,
+                            error,
+                            self.layout.clock_id,
+                            host_observed_ns,
+                        )
+                    )
                 elif unit is None:
                     gaps.append(
-                        IioGap(sensor, sequence, timestamp_ns, "physical unit metadata is missing")
+                        IioGap(
+                            sensor,
+                            sequence,
+                            timestamp_ns,
+                            "physical unit metadata is missing",
+                            self.layout.clock_id,
+                            host_observed_ns,
+                        )
                     )
                 else:
                     samples.append(
@@ -590,6 +726,9 @@ class IioBufferProvider:
                             raw,
                             physical,
                             unit,
+                            host_read_start_ns,
+                            host_read_end_ns,
+                            host_observed_ns,
                         )
                     )
         return IioBatch(first_sequence, complete_count, tuple(samples), tuple(gaps))
@@ -598,10 +737,35 @@ class IioBufferProvider:
         if self._closed:
             return
         self._running = False
-        self._remainder.clear()
+        if self._remainder:
+            partial_bytes = len(self._remainder)
+            self.truncated_scan_bytes += partial_bytes
+            observed = time.monotonic_ns()
+            terminal_gaps = []
+            for sensor, axes in self.layout.sensor_channels.items():
+                if axes:
+                    sequence = self._sequences[sensor]
+                    self._sequences[sensor] += 1
+                    terminal_gaps.append(
+                        IioGap(
+                            sensor,
+                            sequence,
+                            None,
+                            f"capture stopped with {partial_bytes} bytes of an incomplete scan",
+                            self.layout.clock_id,
+                            observed,
+                        )
+                    )
+            self._terminal_gaps = tuple(terminal_gaps)
+            self._remainder.clear()
         if self.owns_stream:
             self.stream.close()
         self._closed = True
+
+    @property
+    def terminal_gaps(self) -> tuple[IioGap, ...]:
+        """Incomplete trailing bytes at stop, represented as gaps rather than samples."""
+        return self._terminal_gaps
 
 
 def inspect_buffer_state(device_path: Path) -> BufferOwnershipReport:
