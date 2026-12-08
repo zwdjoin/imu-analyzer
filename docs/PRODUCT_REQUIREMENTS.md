@@ -684,4 +684,5 @@
 - 验收证据：无真实 TBOX/ASM330LHH 采集及验收证据。用户 2026-12-07 最新消息授权其本机操作者按 `docs/M4_HW_DEPLOYMENT.md` 执行限定的 primary-only 只读发现、inspect、sysfs capture 与隔离 LAN stream 检查；Codex 仍无 TBOX、SSH/ADB、IIO/HAL 访问。本授权不允许写 sysfs、启停/打开 buffer、访问 mirror raw、停止 Sensor HAL、实车试验或公开原始私有波形。
 - C5 Qualcomm BSP 兼容证据：规划和生命周期复核共用只读 sysfs 身份解析；合成测试覆盖显式设备链接、IIO 直接隶属 I2C client、缺失/错误驱动、双路不同父设备、冲突父设备和缺失/错误传感器名称。ASM330LHH 校验 ACC/GYRO 角色名称、选中节点的驱动和共用物理父设备。现场复核见 `docs/M4_HW_DEPLOYMENT.md`。
 - C5 Qualcomm Linux systemd 兼容证据：固定单元 `sensor_hal_daemon.service` 的状态使用有时限的 `is-active`、PID 和 cgroup 交叉验证。模拟覆盖未知状态、停止/恢复失败及异常回滚。真实 HAL 只读复核和采集验收仍待现场，见 `docs/M4_HW_DEPLOYMENT.md`。
+- C5 恢复可靠性证据：双设备故障注入验证 Provider 关闭不确定时的设备隔离、分阶段配置写入、异常 HAL 安全门禁和恢复诊断保留。模拟 SIGTERM 验证正常清理及部分录制，仍待真实设备验收。
 - 状态依据：`REQ-IMU-045` 保持 `APPROVED`；PR 集成和软件测试不等于真实硬件验收。用户提供的 ARM64/Python/glibc 历史环境事实尚未由当前包在 TBOX 实际运行验证。真实设备型号、primary 映射、实际 ODR/采样质量、单位/温度换算、HAL 共存与振动样本均待操作者输出；M5/M6 未启动。

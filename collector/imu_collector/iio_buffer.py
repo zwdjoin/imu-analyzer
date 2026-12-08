@@ -439,6 +439,7 @@ class IioBufferProvider:
         self._sequences = {sensor: 0 for sensor in _SENSORS}
         self._last_timestamp_ns: int | None = None
         self._closed = False
+        self._close_error: str | None = None
         self.invalid_scan_frames = 0
         self.truncated_scan_bytes = 0
         self._terminal_gaps: tuple[IioGap, ...] = ()
@@ -571,6 +572,8 @@ class IioBufferProvider:
         }
 
     def start(self) -> None:
+        if self._close_error is not None:
+            raise IioBufferError(self._close_error)
         if self._closed:
             raise RuntimeError("provider is closed")
         if self._running:
@@ -734,6 +737,8 @@ class IioBufferProvider:
         return IioBatch(first_sequence, complete_count, tuple(samples), tuple(gaps))
 
     def stop(self) -> None:
+        if self._close_error is not None:
+            raise IioBufferError(self._close_error)
         if self._closed:
             return
         self._running = False
@@ -759,7 +764,17 @@ class IioBufferProvider:
             self._terminal_gaps = tuple(terminal_gaps)
             self._remainder.clear()
         if self.owns_stream:
-            self.stream.close()
+            try:
+                self.stream.close()
+            except BaseException as exc:
+                # close may have released the OS descriptor before failing.
+                # Keep the outcome uncertain and never retry an ambiguous close.
+                self._close_error = (
+                    f"{self.source}: stream close failed: {type(exc).__name__}: {exc}"
+                )
+                if not isinstance(exc, Exception):
+                    raise
+                raise IioBufferError(self._close_error) from exc
         self._closed = True
 
     @property

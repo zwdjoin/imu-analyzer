@@ -4,13 +4,17 @@ import csv
 import hashlib
 import io
 import json
+import signal
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
 from unittest import TestCase
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
+from collector.imu_collector import cli
 from collector.imu_collector.discovery import inspect_device
+from collector.imu_collector.errors import CollectorError
 from collector.imu_collector.iio_buffer import IioBatch, IioSample, IioScanLayout
 from collector.imu_collector.iio_capture import (
     _operation_plan,
@@ -167,6 +171,227 @@ def _device(root, selector, prefix, unit_scale):
 
 
 class TestIioCaptureRuntime(TestCase):
+    def capture_fixture(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        root = Path(directory.name)
+        sysfs = root / "iio"
+        sysfs.mkdir()
+        acc = _device(sysfs, "iio:device9", "in_accel", "0.00980665")
+        gyro = _device(sysfs, "iio:device3", "in_anglvel", "0.000076")
+        parent = root / "sensor"
+        driver = root / "test_iio_driver"
+        parent.mkdir()
+        driver.mkdir()
+        (parent / "driver").symlink_to(driver)
+        for device in (acc, gyro):
+            (device / "device").symlink_to(parent)
+        config_path = root / "capture.json"
+        config_path.write_text(
+            json.dumps(
+                {
+                    "schema_version": 1,
+                    "sysfs_root": str(sysfs),
+                    "output": str(root / "capture.csv"),
+                    "duration_s": 1,
+                    "max_samples_per_sensor": 10,
+                    "max_output_bytes": 1_000_000,
+                    "buffer_length": 8,
+                    "watermark": 2,
+                    "devices": {
+                        "acceleration": {"path": str(acc), "expected_sampling_frequency_hz": 104},
+                        "angular_velocity": {
+                            "path": str(gyro),
+                            "expected_sampling_frequency_hz": 104,
+                        },
+                    },
+                }
+            ),
+            encoding="utf-8",
+        )
+        config = load_iio_capture_config(config_path)
+        hal = FakeHal()
+        ops = FakeOps(hal)
+        ops.sysfs_root = str(sysfs)
+        lifecycle = make_lifecycle(config, ops=ops, hal=hal)
+        return config, lifecycle, ops, hal, (acc, gyro)
+
+    def run_with_sigterm(self, when):
+        config, lifecycle, ops, hal, devices = self.capture_fixture()
+        clock = FakeClock()
+        sender = Mock()
+        sender.finish.return_value = {"state": "stopped"}
+
+        def snapshot():
+            if when == "before_cleanup":
+                signal.raise_signal(signal.SIGTERM)
+            return {"state": "running"}
+
+        def finish(*, timeout_s):
+            self.assertGreater(timeout_s, 0)
+            self.assertTrue(all(stream.closed for stream in ops.streams))
+            self.assertEqual(hal.current_state, "inactive")
+            signal.raise_signal(signal.SIGTERM)
+            return {"state": "stopped"}
+
+        sender.snapshot.side_effect = snapshot
+        sender.finish.side_effect = finish
+
+        class SignalPoller(FakePoller):
+            def poll(self, timeout_ms):
+                if when == "during_capture":
+                    if self.did_ready:
+                        signal.raise_signal(signal.SIGTERM)
+                        return [(fd, 1) for fd in self.fds]
+                    return super().poll(timeout_ms)[:1]
+                return super().poll(timeout_ms)
+
+        def capture(config, digest, **kwargs):
+            return execute_capture(
+                config,
+                digest,
+                **kwargs,
+                poller_factory=lambda: SignalPoller(clock),
+                monotonic=clock.monotonic,
+            )
+
+        original = signal.signal(signal.SIGTERM, lambda *_: self.fail("SIGTERM handler missing"))
+        self.addCleanup(signal.signal, signal.SIGTERM, original)
+        handler_before_cli = signal.getsignal(signal.SIGTERM)
+        digest = _operation_plan(config, lifecycle)["plan_sha256"]
+        with (
+            patch("collector.imu_collector.iio_capture.make_lifecycle", return_value=lifecycle),
+            patch("collector.imu_collector.iio_capture.execute_capture", side_effect=capture),
+            patch("collector.imu_collector.iio_capture._tcp_sender", return_value=sender),
+            patch.object(cli, "_json_print") as output,
+        ):
+            code = cli.main(
+                [
+                    "capture-iio-buffer",
+                    "--config",
+                    str(config.config_path),
+                    "--execute",
+                    "--confirm-plan-sha256",
+                    digest,
+                ]
+            )
+        self.assertEqual(code, 128 + signal.SIGTERM)
+        self.assertIs(signal.getsignal(signal.SIGTERM), handler_before_cli)
+        result = output.call_args.args[0]["capture"]
+        self.assertEqual(result["result"], "interrupted")
+        expected_samples = {"acceleration": 1}
+        if when != "during_capture":
+            expected_samples["angular_velocity"] = 1
+        self.assertEqual(result["samples"], expected_samples)
+        recorded = json.loads(Path(result["files"]["sidecar"]).read_text())
+        self.assertEqual(recorded["diagnostics"]["capture_status"], "partial_interrupted")
+        self.assertEqual(recorded["diagnostics"]["stop_reason"], "SIGTERM")
+        self.assertEqual(recorded["diagnostics"]["lifecycle_recovery_errors"], [])
+        sender.finish.assert_called_once()
+        self.assertEqual(hal.current_state, "active")
+        for device in devices:
+            self.assertEqual((device / "buffer" / "enable").read_text().strip(), "0")
+
+    def test_sigterm_during_capture_publishes_partial_recording_and_restores(self):
+        self.run_with_sigterm("during_capture")
+
+    def test_sigterm_at_cleanup_boundary_and_during_cleanup_is_non_interrupting(self):
+        self.run_with_sigterm("before_cleanup")
+
+    def test_capture_can_run_in_worker_thread_without_registering_signal_handler(self):
+        config, lifecycle, _, _, _ = self.capture_fixture()
+        digest = _operation_plan(config, lifecycle)["plan_sha256"]
+        clock = FakeClock()
+
+        def capture(config, digest, **kwargs):
+            return execute_capture(
+                config,
+                digest,
+                **kwargs,
+                poller_factory=lambda: FakePoller(clock),
+                monotonic=clock.monotonic,
+            )
+
+        with (
+            patch("collector.imu_collector.iio_capture.make_lifecycle", return_value=lifecycle),
+            patch("collector.imu_collector.iio_capture.execute_capture", side_effect=capture),
+            patch.object(cli, "_json_print"),
+            ThreadPoolExecutor() as worker,
+        ):
+            result = worker.submit(
+                cli.main,
+                [
+                    "capture-iio-buffer",
+                    "--config",
+                    str(config.config_path),
+                    "--execute",
+                    "--confirm-plan-sha256",
+                    digest,
+                ],
+            )
+            self.assertEqual(result.result(timeout=10), 0)
+
+    def test_hal_restore_failure_is_preserved_in_recording(self):
+        config, lifecycle, ops, hal, _ = self.capture_fixture()
+        clock = FakeClock()
+        with (
+            patch.object(hal, "restore", return_value=["could not restore Sensor HAL: injected"]),
+            self.assertRaisesRegex(CollectorError, "restoration failed"),
+        ):
+            execute_capture(
+                config,
+                _operation_plan(config, lifecycle)["plan_sha256"],
+                lifecycle=lifecycle,
+                poller_factory=lambda: FakePoller(clock),
+                monotonic=clock.monotonic,
+            )
+        self.assertTrue(all(stream.closed for stream in ops.streams))
+        self.assertEqual(hal.current_state, "inactive")
+        metadata = json.loads(config.output.with_suffix(".csv.metadata.json").read_text())
+        self.assertEqual(metadata["diagnostics"]["capture_status"], "partial_failed")
+        self.assertEqual(
+            metadata["diagnostics"]["lifecycle_recovery_errors"],
+            ["could not restore Sensor HAL: injected"],
+        )
+
+    def test_failed_provider_close_is_preserved_in_recording_and_isolates_device(self):
+        config, lifecycle, ops, hal, (acc, gyro) = self.capture_fixture()
+        clock = FakeClock()
+        original_open = ops.open_device
+        failed_close = Mock(side_effect=OSError("fixture close failure"))
+
+        def open_device(devnode):
+            stream = original_open(devnode)
+            if devnode.name == gyro.name:
+                stream.close = failed_close
+            return stream
+
+        with (
+            patch.object(ops, "open_device", side_effect=open_device),
+            self.assertRaisesRegex(CollectorError, "restoration failed"),
+        ):
+            execute_capture(
+                config,
+                _operation_plan(config, lifecycle)["plan_sha256"],
+                lifecycle=lifecycle,
+                poller_factory=lambda: FakePoller(clock),
+                monotonic=clock.monotonic,
+            )
+        failed_close.assert_called_once()
+        self.assertEqual(hal.current_state, "inactive")
+        self.assertEqual((acc / "buffer" / "enable").read_text().strip(), "0")
+        self.assertEqual((gyro / "buffer" / "enable").read_text().strip(), "1")
+        metadata = json.loads(config.output.with_suffix(".csv.metadata.json").read_text())
+        diag = metadata["diagnostics"]
+        self.assertEqual(diag["capture_status"], "partial_failed")
+        self.assertTrue(
+            any(
+                str(gyro) in error and "fixture close failure" in error
+                for error in diag["lifecycle_recovery_errors"]
+            )
+        )
+        io.BytesIO.close(ops.streams[1])
+
     def test_synthetic_iio_capture_records_samples_and_restores_everything(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

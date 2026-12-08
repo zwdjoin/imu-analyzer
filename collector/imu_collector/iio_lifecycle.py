@@ -527,6 +527,12 @@ def select_hal_controller(*, timeout_s: float, proc_root: Path = Path("/proc")) 
     return AndroidInitHalController(timeout_s=timeout_s)
 
 
+def _write_phase(path: Path) -> int:
+    if path.parent.name == "scan_elements":
+        return 0
+    return {"length": 1, "watermark": 2, "enable": 3}[path.name]
+
+
 def _canonical_json(value: object) -> bytes:
     return json.dumps(
         value, ensure_ascii=True, sort_keys=True, separators=(",", ":"), allow_nan=False
@@ -586,12 +592,13 @@ class IioBufferLifecycle:
         self.hal = hal
         self._snapshot: dict[str, Any] | None = None
         self._digest: str | None = None
-        self._opened: list[tuple[Path, Any, IioBufferProvider]] = []
+        self._opened: list[tuple[Path, Any, IioBufferProvider | None]] = []
         self._written: list[tuple[Path, str, str, str]] = []
         self._enabled_paths: set[Path] = set()
         self._hal_was_active: bool | None = None
+        self._hal_quiesced = False
         self._applied = False
-        self._restored = False
+        self._recovery_errors: tuple[str, ...] | None = None
 
     @staticmethod
     def _validate_request(plan: dict[str, Any]) -> dict[str, Any]:
@@ -815,6 +822,7 @@ class IioBufferLifecycle:
                     "buffer/enable",
                 ],
                 "forbidden": ["sampling_frequency", "scale", "offset", "driver", "device_tree"],
+                "configuration_order": ["scan_elements", "length", "watermark"],
                 "buffer_enable_order": "last",
                 "restore_order": "reverse; disable owned buffers before restoring HAL",
             },
@@ -993,7 +1001,10 @@ class IioBufferLifecycle:
             "buffer_request": {"length": request["length"], "watermark": request["watermark"]},
             "write_plan": [
                 {"path": path, **values}
-                for path, values in sorted(write_candidates.items())
+                for path, values in sorted(
+                    write_candidates.items(),
+                    key=lambda entry: (_write_phase(Path(entry[0])), entry[0]),
+                )
                 if values["before"] != values["after"]
             ],
         }
@@ -1080,7 +1091,7 @@ class IioBufferLifecycle:
         This method can write sysfs if called against a physical plan. A separate
         operator authorization is required before invoking it on real hardware.
         """
-        if self._applied or self._restored:
+        if self._applied or self._recovery_errors is not None:
             raise IioLifecycleError("lifecycle may be applied only once")
         plan = self.plan_dict()
         actual_digest = self.plan_sha256
@@ -1108,6 +1119,7 @@ class IioBufferLifecycle:
             )
             if self.hal.state() != "inactive":
                 raise IioOwnershipError("Sensor HAL did not reach inactive state")
+            self._hal_quiesced = True
             self._verify_no_open_devices()
             self._verify_snapshot_controls(plan)
             self._perform_writes(plan, journal_callback)
@@ -1133,8 +1145,7 @@ class IioBufferLifecycle:
                 for path, stream, provider in self._opened
             ]
         except BaseException as exc:
-            recovery_errors = self._rollback(journal_callback)
-            self._restored = True
+            recovery_errors = self.restore(journal_callback)
             if recovery_errors:
                 raise IioLifecycleRecoveryError(exc, recovery_errors) from exc
             if isinstance(exc, (KeyboardInterrupt, SystemExit)):
@@ -1194,29 +1205,35 @@ class IioBufferLifecycle:
             )
 
     def _perform_writes(self, plan: dict[str, Any], journal_callback) -> None:
-        staged: list[tuple[Path, list[dict[str, str]]]] = []
-        for request in self._request["devices"]:
-            device_path = Path(request["path"])
-            attrs = self._read_device_attributes(device_path, request)
-            staged.append((device_path, attrs["write_plan"]))
-
-        # Configure every device while all buffers remain disabled. Only after
-        # all channel selections and lengths verify do we enable any buffer.
-        for device_path, writes in staged:
-            for item in writes:
-                path = Path(item["path"])
-                if path.name == "enable" and path.parent.name == "buffer":
-                    continue
+        writes = [
+            (Path(device["path"]), item)
+            for device in plan["devices"]
+            for item in device["attributes"]["write_plan"]
+        ]
+        # Plan all writes from the confirmed snapshot. Configure all devices
+        # before enabling any buffer, with an explicit order between controls.
+        writes.sort(key=lambda entry: _write_phase(Path(entry[1]["path"])))
+        for device_path, item in writes:
+            if _write_phase(Path(item["path"])) < 3:
                 self._write_one(device_path, item, journal_callback)
-        for device_path, writes in staged:
-            for item in writes:
+
+        for device, request in zip(plan["devices"], self._request["devices"]):
+            device_path = Path(request["path"])
+            observed = self._read_device_attributes(device_path, request)
+            expected = device["attributes"]
+            if (
+                observed["identity"] != expected["identity"]
+                or observed["layout"] != expected["layout"]
+                or observed["buffer_controls"]["enable"] != "0"
+                or any(_write_phase(Path(item["path"])) < 3 for item in observed["write_plan"])
+            ):
+                raise IioLifecycleError(f"configured IIO controls did not verify at {device_path}")
+
+        for device_path, item in writes:
+            if _write_phase(Path(item["path"])) == 3:
                 path = Path(item["path"])
-                if path.name != "enable" or path.parent.name != "buffer":
-                    continue
-                if item["before"] != "0":
-                    raise IioOwnershipError(
-                        f"buffer enable changed before write: {path}={item['before']}"
-                    )
+                if self._read_required(path) != "0":
+                    raise IioOwnershipError(f"buffer enable changed before write: {path}")
                 self._write_one(device_path, item, journal_callback)
 
     def _write_one(self, device_path: Path, item: dict[str, str], journal_callback) -> None:
@@ -1243,29 +1260,30 @@ class IioBufferLifecycle:
         callback({"event": event, "path": str(path), "before": before, "after": after})
 
     def restore(self, journal_callback=lambda _event: None) -> list[str]:
-        """Close active readers, disable owned buffers, restore baseline, then HAL."""
-        if self._restored:
-            return []
-        errors = self._rollback(journal_callback)
-        self._restored = not errors
-        return errors
+        """Attempt recovery once and retain the outcome for subsequent callers."""
+        if self._recovery_errors is None:
+            self._recovery_errors = tuple(self._rollback(journal_callback))
+        return list(self._recovery_errors)
 
     def _rollback(self, journal_callback) -> list[str]:
         errors: list[str] = []
         still_open = []
+        failed_devices: set[Path] = set()
         for device_path, stream, provider in reversed(self._opened):
             try:
                 if provider is None:
                     stream.close()
                 else:
                     provider.stop()
-            except (OSError, RuntimeError, IioLifecycleError) as exc:
+            except Exception as exc:  # noqa: BLE001 - isolate a failed close from other devices
                 errors.append(f"close provider for {device_path}: {exc}")
                 still_open.append((device_path, stream, provider))
+                failed_devices.add(device_path)
         self._opened = list(reversed(still_open))
 
-        failed_devices: set[str] = set()
-        for device_path, path_text, before, after in reversed(self._written):
+        for device_path, path_text, _before, after in reversed(self._written):
+            if device_path in failed_devices:
+                continue
             path = Path(path_text)
             if path.name == "enable" and path.parent.name == "buffer" and after == "1":
                 try:
@@ -1281,10 +1299,19 @@ class IioBufferLifecycle:
                     self._enabled_paths.discard(path)
                 except (OSError, IioLifecycleError) as exc:
                     errors.append(f"disable buffer {path}: {exc}")
-                    failed_devices.add(str(device_path))
+                    failed_devices.add(device_path)
+        touched = {device for device, *_ in self._written}
+        for device_path in sorted(touched - failed_devices):
+            enable = device_path / "buffer" / "enable"
+            try:
+                if self._read_required(enable) != "0":
+                    raise IioLifecycleError("buffer not verified disabled")
+            except (OSError, IioLifecycleError) as exc:
+                errors.append(f"verify disabled {enable}: {exc}")
+                failed_devices.add(device_path)
         for device_path, path_text, before, after in reversed(self._written):
             path = Path(path_text)
-            if str(device_path) in failed_devices:
+            if device_path in failed_devices:
                 continue
             if path.name == "enable" and path.parent.name == "buffer":
                 continue
@@ -1303,14 +1330,43 @@ class IioBufferLifecycle:
                     raise IioLifecycleError(f"restore verification failed for {path}")
             except (OSError, IioLifecycleError) as exc:
                 errors.append(f"restore {path}: {exc}")
-                failed_devices.add(str(device_path))
+                failed_devices.add(device_path)
+
+        # Drivers can change another control as a side effect of a write. Check
+        # the initial configuration and FD ownership before restoring the HAL.
+        if self._hal_quiesced and self._snapshot is not None:
+            for device in self._snapshot["devices"]:
+                path = Path(device["path"])
+                if path in failed_devices:
+                    continue
+                try:
+                    self._require_empty_probe(Path(device["devnode"]))
+                except (OSError, IioLifecycleError) as exc:
+                    errors.append(f"verify released {path}: {exc}")
+                attrs = device["attributes"]
+                baseline = {
+                    path / "buffer" / key: value for key, value in attrs["buffer_controls"].items()
+                }
+                baseline.update(
+                    (path / "scan_elements" / f"{name}_en", element["en"])
+                    for name, element in attrs["scan_elements"].items()
+                )
+                for control, original in baseline.items():
+                    try:
+                        if self._read_required(control) != original:
+                            raise IioLifecycleError(f"expected original value {original!r}")
+                    except (OSError, IioLifecycleError) as exc:
+                        errors.append(f"verify restored {control}: {exc}")
 
         # Never restart HAL while any collector-owned buffer may remain enabled.
         if self._hal_was_active is not None:
-            if self._enabled_paths or errors:
+            if self._opened or self._enabled_paths or errors:
                 errors.append(
                     "did not restart Sensor HAL because IIO resources or settings did not restore"
                 )
             else:
-                errors.extend(self.hal.restore(self._hal_was_active))
+                try:
+                    errors.extend(self.hal.restore(self._hal_was_active))
+                except Exception as exc:  # noqa: BLE001 - preserve HAL recovery diagnostics
+                    errors.append(f"could not restore Sensor HAL: {exc}")
         return errors

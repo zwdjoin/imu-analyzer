@@ -361,27 +361,168 @@ class TestIioBufferLifecycle(TestCase):
         with self.assertRaises(IioLifecycleRecoveryError) as raised:
             lifecycle.apply(lifecycle.plan_sha256, lambda _event: None)
         self.assertTrue(raised.exception.recovery_errors)
+        self.assertEqual(lifecycle.restore(), list(raised.exception.recovery_errors))
         self.assertEqual(self.hal.current_state, "inactive")
 
-    def test_second_device_failure_rolls_back_first_device_session(self):
+    def add_second_device(self):
         second = _make_device(self.sysfs_root, selector="iio:device18", sensor="gyro")
-        second_request = _request(second, sensor="gyro")
+        self.request["devices"].append(_request(second, sensor="gyro"))
         self.ops.identity_by_path[str(second)] = {
             "name": "asm330lhh_gyro",
             "driver": "st_asm330lhh_i2c",
             "parent": "/sys/devices/platform/i2c-7/7-006a",
         }
-        self.request["devices"].append(second_request)
+        return second
+
+    def assert_restored(self, device):
+        self.assertEqual((device / "buffer" / "enable").read_text().strip(), "0")
+        self.assertEqual((device / "buffer" / "length").read_text().strip(), "4")
+        self.assertEqual((device / "buffer" / "watermark").read_text().strip(), "1")
+        self.assertTrue(
+            all(p.read_text().strip() == "0" for p in device.glob("scan_elements/*_en"))
+        )
+
+    def test_second_device_configuration_failure_restores_both_without_any_enable(self):
+        second = self.add_second_device()
         lifecycle = self.lifecycle()
-        lifecycle.plan_dict()
         self.ops.fail_write_path = str(second / "buffer" / "watermark")
         with self.assertRaises(IioLifecycleError):
-            lifecycle.apply(lifecycle.plan_sha256, lambda _event: None)
+            lifecycle.apply(lifecycle.plan_sha256, lambda _: None)
+        self.assertFalse(any(Path(path).name == "enable" for path, *_ in self.ops.writes))
         for device in (self.device, second):
-            self.assertEqual((device / "buffer" / "enable").read_text().strip(), "0")
-            self.assertEqual((device / "buffer" / "length").read_text().strip(), "4")
-            self.assertEqual((device / "buffer" / "watermark").read_text().strip(), "1")
+            self.assert_restored(device)
         self.assertEqual(self.hal.current_state, "active")
+
+    def test_second_enable_partial_failure_disables_both_devices(self):
+        second = self.add_second_device()
+        lifecycle = self.lifecycle()
+        self.ops.partial_failure_path = str(second / "buffer" / "enable")
+        original_write = self.ops.write_text
+
+        def write(path, value):
+            if value == "0" and path.name == "enable":
+                self.ops.partial_failure_path = None
+            original_write(path, value)
+
+        with (
+            patch.object(self.ops, "write_text", side_effect=write),
+            self.assertRaisesRegex(IioLifecycleError, "after sysfs changed"),
+        ):
+            lifecycle.apply(lifecycle.plan_sha256, lambda _: None)
+        for device in (self.device, second):
+            enable = str(device / "buffer" / "enable")
+            self.assertIn((enable, "0", "1"), self.ops.writes)
+            self.assertIn((enable, "1", "0"), self.ops.writes)
+            self.assert_restored(device)
+        self.assertEqual(self.hal.current_state, "active")
+
+    def test_all_devices_configure_in_phases_and_verify_before_first_enable(self):
+        second = self.add_second_device()
+        lifecycle = self.lifecycle()
+        self.ops.writes.clear()
+        original_write = self.ops.write_text
+
+        def write(path, value):
+            if path.name == "enable":
+                for device in (self.device, second):
+                    self.assertEqual((device / "buffer" / "length").read_text().strip(), "256")
+                    self.assertEqual((device / "buffer" / "watermark").read_text().strip(), "16")
+                    self.assertTrue(
+                        all(p.read_text().strip() == "1" for p in device.glob("scan_elements/*_en"))
+                    )
+            original_write(path, value)
+
+        with patch.object(self.ops, "write_text", side_effect=write):
+            lifecycle.apply(lifecycle.plan_sha256, lambda _: None)
+        self.assertEqual(
+            [
+                Path(path).name if Path(path).parent.name == "buffer" else "scan"
+                for path, *_ in self.ops.writes
+            ],
+            ["scan"] * 8 + ["length"] * 2 + ["watermark"] * 2 + ["enable"] * 2,
+        )
+        self.assertEqual(lifecycle.restore(), [])
+
+    def test_implicit_change_to_unplanned_control_blocks_enable_and_hal_restart(self):
+        second = self.add_second_device()
+        (second / "buffer" / "watermark").write_text("16\n")
+        lifecycle = self.lifecycle()
+        original_write = self.ops.write_text
+
+        def write(path, value):
+            original_write(path, value)
+            if path == second / "buffer" / "length" and value == "256":
+                (second / "buffer" / "watermark").write_text("8\n")
+
+        with (
+            patch.object(self.ops, "write_text", side_effect=write),
+            self.assertRaisesRegex(IioLifecycleRecoveryError, "verify restored.*watermark"),
+        ):
+            lifecycle.apply(lifecycle.plan_sha256, lambda _: None)
+        self.assertFalse(any(Path(path).name == "enable" for path, *_ in self.ops.writes))
+        self.assert_restored(self.device)
+        self.assertEqual(self.hal.restore_calls, [])
+
+    def test_late_fd_owner_blocks_hal_restart_even_if_local_readers_closed(self):
+        second = self.add_second_device()
+        lifecycle = self.lifecycle()
+        lifecycle.apply(lifecycle.plan_sha256, lambda _: None)
+        self.ops.external_owners = (IioFdOwner(88, "other", "4", "/dev/fake"),)
+        self.assertTrue(any("verify released" in error for error in lifecycle.restore()))
+        for device in (self.device, second):
+            self.assert_restored(device)
+        self.assertTrue(all(stream.closed for stream in self.ops.streams))
+        self.assertEqual(self.hal.restore_calls, [])
+
+    def test_close_failure_isolates_only_that_device_and_preserves_recovery_result(self):
+        second = self.add_second_device()
+        lifecycle = self.lifecycle()
+        lifecycle.apply(lifecycle.plan_sha256, lambda _: None)
+        failed_stream = self.ops.streams[1]
+        with patch.object(
+            failed_stream, "close", side_effect=OSError("close uncertainty")
+        ) as close:
+            writes_before = len(self.ops.writes)
+            errors = lifecycle.restore()
+            self.assertEqual(lifecycle.restore(), errors)
+            close.assert_called_once()
+        self.assertFalse(failed_stream.closed)
+        self.assertTrue(self.ops.streams[0].closed)
+        self.assertIn(str(second), errors[0])
+        self.assertIn("close uncertainty", errors[0])
+        self.assertTrue(
+            all(
+                Path(path).is_relative_to(self.device)
+                for path, *_ in self.ops.writes[writes_before:]
+            )
+        )
+        self.assert_restored(self.device)
+        self.assertEqual((second / "buffer" / "enable").read_text().strip(), "1")
+        self.assertIn(second / "buffer" / "enable", lifecycle._enabled_paths)
+        self.assertEqual([item[0] for item in lifecycle._opened], [second])
+        self.assertEqual(self.hal.restore_calls, [])
+
+    def test_both_devices_report_independent_configuration_restore_failures(self):
+        second = self.add_second_device()
+        lifecycle = self.lifecycle()
+        lifecycle.apply(lifecycle.plan_sha256, lambda _: None)
+        paths = [str(device / "buffer" / "length") for device in (self.device, second)]
+        self.ops.fail_restore_paths.update(paths)
+        errors = lifecycle.restore()
+        self.assertEqual(len(errors), 3)
+        self.assertTrue(all(any(path in error for error in errors) for path in paths))
+        self.assertTrue(all(stream.closed for stream in self.ops.streams))
+        self.assertEqual(self.hal.restore_calls, [])
+
+    def test_one_device_config_restore_failure_still_restores_other_device(self):
+        second = self.add_second_device()
+        lifecycle = self.lifecycle()
+        lifecycle.apply(lifecycle.plan_sha256, lambda _: None)
+        self.ops.fail_restore_paths.add(str(second / "buffer" / "enable"))
+        self.assertTrue(lifecycle.restore())
+        self.assert_restored(self.device)
+        self.assertEqual((second / "buffer" / "length").read_text().strip(), "256")
+        self.assertEqual(self.hal.restore_calls, [])
 
 
 class TestAndroidInitHalController(TestCase):
