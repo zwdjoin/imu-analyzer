@@ -156,3 +156,10 @@ python3.10 ./imu-collector.pyz capture-iio-buffer --config ./imu-collector.iio-b
 该执行会临时停止原本 active 的 `sensor_hal_daemon`，只写计划列出的 scan `*_en`、`buffer/length`、`buffer/watermark`、`buffer/enable`，采集并发布 CSV/sidecar 后关闭 devnode、禁用自己启用的 buffer、按 journal 逆序恢复配置，并仅恢复原本 active 的 HAL。它不会写 ODR/scale/offset 或操作 mirror。上述命令本轮**不得运行**；必须先把具体计划、预期影响和恢复步骤交由用户审批并获得该次 TBOX 操作的单独授权。即使取得授权，也不得在状态不匹配、FD owner 不明或 HAL 恢复失败时继续使用设备。`/proc` 检查无法消除并发进程竞态；SIGKILL/掉电无法由进程内回滚捕获，遇到中断需由设备操作员先确认 buffer/HAL 状态再恢复。
 
 真实设备 ODR、连续 timestamp 质量、FIFO overflow、实际丢样、网络重连表现及事件检测均仍待现场证据；软件模拟、zipapp smoke 和合并 CI 不代表真实硬件验收。
+
+### Qualcomm BSP 上的 ASM330LHH 身份复核（只读）
+
+1. 使用新版 zipapp 的 Python 3.10 `version` 核对 build commit，并复算交付的 SHA-256。运行 `discover --json`，根据本次发现结果填写 C5 配置的 ACC/GYRO 路径。期望 ACC 名称 `asm330lhh_accel`、GYRO 名称 `asm330lhh_gyro`，编号可能在重启后改变。
+2. 在 C5 JSON 顶层设置 `"identity_profile": "asm330lhh_i2c"`，即使误选了两个不同型号的节点也能阻止生成计划。根据现场读回和驱动声明核对 `expected_sampling_frequency_hz`（本次报告为两路 104 Hz）。首轮省略可选 TEMP。
+3. 以现有批准的权限运行 `python3.10 -S ./imu-collector.pyz plan-iio-buffer --config ./imu-collector.iio-buffer.json`。若输出计划，核对 `writes_performed=false`、两路 `driver=st_asm330lhh_i2c`，以及两路 `parent` 都解析到同一规范 I2C client 路径（报告中的 basename 为 `7-006a`）。解析器支持传统 `device/driver` 链接和由 IIO bus link 直接进入 I2C client 子层级的布局，显式链接与设备祖先冲突会拒绝。
+4. 若身份通过后出现 HAL/FD、scan 元数据、速率或权限 blocker，保留完整只读输出并停止在该阶段。只读计划和身份确认不提供连续采集、真实 ODR 或 HAL 接管验收证据。软件兼容任务中只使用合成 sysfs，没有执行 TBOX 复测。

@@ -113,6 +113,56 @@ class HalController(Protocol):
     def restore(self, was_active: bool) -> list[str]: ...
 
 
+def _sysfs_entry_present(path: Path) -> bool:
+    """Distinguish an absent entry from a broken link or unreadable path."""
+    try:
+        path.lstat()
+    except FileNotFoundError:
+        return False
+    return True
+
+
+def resolve_iio_identity(path: Path) -> dict[str, str]:
+    """Read one physical owner from the explicit device link or sysfs ancestry."""
+    try:
+        canonical = path.resolve(strict=True)
+        name = (canonical / "name").read_text(encoding="ascii").strip()
+        if not name or canonical.name != path.name or "mirror" in str(canonical).casefold():
+            raise IioOwnershipError(f"incomplete or unsafe IIO sensor identity at {path}")
+
+        link = canonical / "device"
+        explicit = link.resolve(strict=True) if _sysfs_entry_present(link) else None
+        # The first device boundary wins. An unbound I2C client must not
+        # inherit the adapter/controller driver from farther up the tree.
+        ancestor = next(
+            (
+                parent
+                for parent in canonical.parents
+                if parent == explicit
+                or _sysfs_entry_present(parent / "driver")
+                or _sysfs_entry_present(parent / "subsystem")
+                or re.fullmatch(r"[0-9]+-[0-9a-fA-F]{4}", parent.name)
+            ),
+            None,
+        )
+        if explicit is not None and ancestor is not None and explicit != ancestor:
+            raise IioOwnershipError(f"ambiguous IIO parent at {path}: {explicit} vs {ancestor}")
+        parent = explicit or ancestor
+        if parent is None or parent == canonical or not parent.is_dir():
+            raise IioOwnershipError(f"no physical IIO parent identified at {path}")
+        driver_link = parent / "driver"
+        driver = driver_link.resolve(strict=True)
+        if not driver_link.is_symlink() or not driver.is_dir() or driver == parent:
+            raise IioOwnershipError(f"invalid IIO parent driver at {path}: {driver}")
+        return {"name": name, "parent": str(parent), "driver": driver.name}
+    except IioOwnershipError:
+        raise
+    except (OSError, RuntimeError, UnicodeError) as exc:
+        raise IioOwnershipError(
+            f"cannot resolve IIO sensor/parent/driver at {path}: {exc}"
+        ) from exc
+
+
 class LocalIioLifecycleOps:
     """Python-standard-library Linux implementation, replaceable in tests."""
 
@@ -128,13 +178,7 @@ class LocalIioLifecycleOps:
         return os.access(path, os.W_OK)
 
     def device_identity(self, path: Path) -> dict[str, str]:
-        path = Path(path)
-        name = self.read_text(path / "name")
-        parent = str((path / "device").resolve(strict=True))
-        driver = (path / "device" / "driver").resolve(strict=True).name
-        if not name or not parent or not driver:
-            raise IioOwnershipError(f"incomplete device identity at {path}")
-        return {"name": name, "parent": parent, "driver": driver}
+        return resolve_iio_identity(path)
 
     def probe_device_fds(self, devnode: Path) -> IioFdProbeResult:
         try:
@@ -531,6 +575,8 @@ class IioBufferLifecycle:
                     f"IIO identity at {device_path} differs from request: {identity!r}"
                 )
             attrs = self._read_device_attributes(device_path, request)
+            if attrs["identity"] != expected:
+                raise IioOwnershipError(f"IIO identity changed while planning at {device_path}")
             if attrs["buffer_controls"]["enable"] != "0":
                 raise IioOwnershipError(
                     f"initial buffer state at {device_path} must be disabled; "
