@@ -452,6 +452,12 @@ class SystemdHalController:
         try:
             result = self._systemctl(action, deadline)
         except (OSError, subprocess.SubprocessError, UnicodeError) as exc:
+            if action == "stop" and isinstance(
+                exc, (FileNotFoundError, PermissionError, TimeoutError)
+            ):
+                # No client was dispatched, unlike subprocess.TimeoutExpired.
+                self._stop_attempted = False
+                self._stop_uncertain = False
             raise IioHalError(f"systemctl {action} {_SYSTEMD_UNIT} failed: {exc}") from exc
         if result.returncode != 0:
             raise IioHalError(
@@ -482,6 +488,14 @@ class SystemdHalController:
     def restore(self, was_active: bool) -> list[str]:
         deadline = time.monotonic() + self.timeout_s
         current = self._state(deadline)
+        # When our stop might still be queued, let a transient deactivating or
+        # inconsistent snapshot settle. No start is issued on unknown state.
+        while was_active and self._stop_uncertain and current == "unknown":
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                break
+            time.sleep(min(0.1, remaining))
+            current = self._state(deadline)
         try:
             if current == "unknown":
                 raise IioHalError(self.state_error)
@@ -1262,6 +1276,8 @@ class IioBufferLifecycle:
                         self._journal(journal_callback, "after_restore", path, current, "0")
                         if self._read_required(path) != "0":
                             raise IioLifecycleError("buffer did not disable")
+                    elif current != "0":
+                        raise IioLifecycleError(f"unexpected buffer enable readback {current!r}")
                     self._enabled_paths.discard(path)
                 except (OSError, IioLifecycleError) as exc:
                     errors.append(f"disable buffer {path}: {exc}")
@@ -1293,7 +1309,7 @@ class IioBufferLifecycle:
         if self._hal_was_active is not None:
             if self._enabled_paths or errors:
                 errors.append(
-                    "left Sensor HAL stopped because one or more IIO buffers/settings did not restore"
+                    "did not restart Sensor HAL because IIO resources or settings did not restore"
                 )
             else:
                 errors.extend(self.hal.restore(self._hal_was_active))

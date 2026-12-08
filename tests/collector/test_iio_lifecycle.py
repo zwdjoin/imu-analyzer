@@ -432,6 +432,8 @@ class FakeSystemd:
         self.calls = []
         self.fail = {}
         self.no_transition = set()
+        self.after_stop_timeout = []
+        self.pending_states = []
 
     def __call__(self, argv, **kwargs):
         self.calls.append((argv, kwargs))
@@ -442,10 +444,19 @@ class FakeSystemd:
         assert unit == "sensor_hal_daemon.service"
         failure = self.fail.get(command)
         if failure == "timeout":
+            if command == "stop":
+                self.pending_states = list(self.after_stop_timeout)
             raise subprocess.TimeoutExpired(argv, kwargs["timeout"])
+        if isinstance(failure, FileNotFoundError):
+            self.current_state, self.pids = "inactive", ""
+            raise failure
         if failure:
             return subprocess.CompletedProcess(argv, failure, "", "command failed")
         if command == "is-active":
+            if self.pending_states:
+                self.current_state = self.pending_states.pop(0)
+                if self.current_state == "inactive":
+                    self.pids = ""
             return subprocess.CompletedProcess(
                 argv, 0 if self.current_state == "active" else 3, self.current_state, ""
             )
@@ -593,6 +604,35 @@ class TestSystemdHalController(TestCase):
             lifecycle.apply(lifecycle.plan_sha256, lambda _: None)
         self.assertEqual(ops.writes, [])
         self.assertEqual(self.manager.mutations, ["stop", "start"])
+
+    def test_timed_out_stop_recovers_after_manager_transition(self):
+        lifecycle, ops, _ = self.lifecycle()
+        self.manager.fail["stop"] = "timeout"
+        self.manager.after_stop_timeout = ["deactivating", "inactive"]
+        with self.assertRaisesRegex(IioHalError, "systemctl stop"):
+            lifecycle.apply(lifecycle.plan_sha256, lambda _: None)
+        self.assertEqual(ops.writes, [])
+        self.assertEqual(self.manager.current_state, "active")
+        self.assertEqual(self.manager.mutations, ["stop", "start"])
+
+    def test_stop_without_dispatch_does_not_claim_external_service_change(self):
+        lifecycle, ops, _ = self.lifecycle()
+        self.manager.fail["stop"] = FileNotFoundError("systemctl absent at launch")
+        with self.assertRaisesRegex(IioLifecycleRecoveryError, "before any stop request"):
+            lifecycle.apply(lifecycle.plan_sha256, lambda _: None)
+        self.assertEqual(ops.writes, [])
+        self.assertEqual(self.manager.mutations, ["stop"])
+
+    def test_unexpected_buffer_enable_blocks_settings_restore_and_hal_restart(self):
+        lifecycle, ops, device = self.lifecycle()
+        lifecycle.apply(lifecycle.plan_sha256, lambda _: None)
+        (device / "buffer" / "enable").write_text("2\n", encoding="ascii")
+        writes_before = list(ops.writes)
+        errors = lifecycle.restore()
+        self.assertTrue(any("unexpected buffer enable" in error for error in errors))
+        self.assertEqual(ops.writes, writes_before)
+        self.assertEqual(self.manager.current_state, "inactive")
+        self.assertEqual(self.manager.mutations, ["stop"])
 
     def test_successful_stop_command_without_transition_fails_confirmation(self):
         self.manager.no_transition.add("stop")
