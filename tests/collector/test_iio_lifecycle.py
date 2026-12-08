@@ -1,9 +1,11 @@
 """Fake-only tests for guarded IIO buffer planning and cleanup."""
 
 import io
+import subprocess
 import tempfile
 from pathlib import Path
 from unittest import TestCase
+from unittest.mock import patch
 
 from collector.imu_collector.iio_lifecycle import (
     AndroidInitHalController,
@@ -16,6 +18,8 @@ from collector.imu_collector.iio_lifecycle import (
     IioOwnershipError,
     IioPlanError,
     IioPlanMismatchError,
+    SystemdHalController,
+    select_hal_controller,
 )
 
 
@@ -285,7 +289,7 @@ class TestIioBufferLifecycle(TestCase):
         self.hal.current_state = "inactive"
         lifecycle = self.lifecycle()
         sessions = lifecycle.apply(lifecycle.plan_sha256, lambda _event: None)
-        self.assertEqual(self.hal.stop_calls, 1)
+        self.assertEqual(self.hal.stop_calls, 0)
         self.assertEqual(lifecycle.restore(), [])
         self.assertEqual(self.hal.current_state, "inactive")
         self.assertEqual(self.hal.restore_calls, [False])
@@ -419,3 +423,241 @@ class TestAndroidInitHalController(TestCase):
         self.assertEqual(controller.restore(False), [])
         self.assertEqual(ops.value, "stopped")
         self.assertFalse(any(call[0] == "setprop" for call in ops.calls))
+
+
+class FakeSystemd:
+    def __init__(self):
+        self.current_state = "active"
+        self.pids = "71"
+        self.calls = []
+        self.fail = {}
+        self.no_transition = set()
+        self.after_stop_timeout = []
+        self.pending_states = []
+
+    def __call__(self, argv, **kwargs):
+        self.calls.append((argv, kwargs))
+        if argv == ["pidof", "sensor_hal_daemon"]:
+            return subprocess.CompletedProcess(argv, 0 if self.pids else 1, self.pids, "")
+        command, unit = argv[-2:]
+        assert argv[:-2] == ["systemctl", "--system", "--no-ask-password"]
+        assert unit == "sensor_hal_daemon.service"
+        failure = self.fail.get(command)
+        if failure == "timeout":
+            if command == "stop":
+                self.pending_states = list(self.after_stop_timeout)
+            raise subprocess.TimeoutExpired(argv, kwargs["timeout"])
+        if isinstance(failure, FileNotFoundError):
+            self.current_state, self.pids = "inactive", ""
+            raise failure
+        if failure:
+            return subprocess.CompletedProcess(argv, failure, "", "command failed")
+        if command == "is-active":
+            if self.pending_states:
+                self.current_state = self.pending_states.pop(0)
+                if self.current_state == "inactive":
+                    self.pids = ""
+            return subprocess.CompletedProcess(
+                argv, 0 if self.current_state == "active" else 3, self.current_state, ""
+            )
+        assert command in {"start", "stop"}, command
+        if command not in self.no_transition:
+            self.current_state = "active" if command == "start" else "inactive"
+            self.pids = "71" if command == "start" else ""
+        return subprocess.CompletedProcess(argv, 0, "", "")
+
+    @property
+    def mutations(self):
+        return [argv[-2] for argv, _ in self.calls if argv[-2] in {"start", "stop"}]
+
+
+class TestSystemdHalController(TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.proc = self.root / "proc"
+        (self.proc / "1").mkdir(parents=True)
+        (self.proc / "1" / "comm").write_text("systemd\n", encoding="ascii")
+        (self.proc / "71").mkdir()
+        self.cgroup = self.proc / "71" / "cgroup"
+        self.cgroup.write_text("0::/system.slice/sensor_hal_daemon.service\n", encoding="ascii")
+        self.manager = FakeSystemd()
+        patcher = patch("subprocess.run", side_effect=self.manager)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.hal = select_hal_controller(timeout_s=2, proc_root=self.proc)
+        self.assertIsInstance(self.hal, SystemdHalController)
+
+    def lifecycle(self):
+        sysfs = self.root / "iio"
+        device = _make_device(sysfs)
+        ops = FakeLifecycleOps(self.manager)
+        ops.identity_by_path[str(device)] = {
+            "name": "asm330lhh_accel",
+            "driver": "st_asm330lhh_i2c",
+            "parent": "/sys/devices/platform/i2c-7/7-006a",
+        }
+        lifecycle = IioBufferLifecycle(
+            {"schema_version": 1, "sysfs_root": str(sysfs), "devices": [_request(device)]},
+            ops=ops,
+            hal=self.hal,
+        )
+        return lifecycle, ops, device
+
+    def test_active_state_and_pid_bound_into_read_only_plan(self):
+        lifecycle, ops, _ = self.lifecycle()
+        self.assertEqual(
+            lifecycle.plan_dict()["hal"],
+            {
+                "backend": "systemd",
+                "service": "sensor_hal_daemon.service",
+                "initial_state": "active",
+                "pids": [71],
+                "timeout_s": 2,
+            },
+        )
+        self.assertEqual(self.manager.mutations, [])
+        self.assertEqual(ops.writes, [])
+        timeouts = [kwargs["timeout"] for _, kwargs in self.manager.calls]
+        self.assertTrue(all(0 < value <= 2 for value in timeouts))
+        self.assertLessEqual(timeouts[1], timeouts[0])
+
+    def test_v1_systemd_cgroup(self):
+        self.cgroup.write_text(
+            "4:name=systemd:/system.slice/sensor_hal_daemon.service\n0::/\n",
+            encoding="ascii",
+        )
+        self.assertEqual(self.hal.state(), "active")
+
+    def test_inactive_state_stays_inactive(self):
+        self.manager.current_state = "inactive"
+        self.manager.pids = ""
+        self.assertEqual(self.hal.state(), "inactive")
+        self.assertFalse(self.hal.stop_if_active())
+        self.assertEqual(self.hal.restore(False), [])
+        self.assertEqual(self.manager.mutations, [])
+
+    def test_active_without_process_is_unknown_and_blocks_plan(self):
+        self.manager.pids = ""
+        self.assertEqual(self.hal.state(), "unknown")
+        lifecycle, ops, _ = self.lifecycle()
+        with self.assertRaisesRegex(IioOwnershipError, "pidof"):
+            lifecycle.plan_dict()
+        self.assertEqual(ops.writes, [])
+        self.assertEqual(self.manager.mutations, [])
+
+    def test_inactive_with_residual_process_is_unknown(self):
+        self.manager.current_state = "inactive"
+        self.assertEqual(self.hal.state(), "unknown")
+        self.assertIn("pidof", self.hal.state_error)
+
+    def test_cgroup_mismatch_or_missing_pid_is_unknown(self):
+        self.cgroup.write_text(
+            "0::/system.slice/sensor_hal_daemon.service.other\n", encoding="ascii"
+        )
+        self.assertEqual(self.hal.state(), "unknown")
+        self.assertIn("outside", self.hal.state_error)
+        self.manager.pids = "91"
+        self.assertEqual(self.hal.state(), "unknown")
+
+    def test_is_active_timeout_and_command_failure(self):
+        for error in ("timeout", 4, 127):
+            with self.subTest(error=error):
+                self.manager.fail["is-active"] = error
+                self.assertEqual(self.hal.state(), "unknown")
+                self.assertEqual(self.manager.mutations, [])
+
+    def test_replaced_pid_is_not_stopped(self):
+        self.assertEqual(self.hal.state(), "active")
+        replacement = self.proc / "72"
+        replacement.mkdir()
+        (replacement / "cgroup").write_bytes(self.cgroup.read_bytes())
+        self.manager.pids = "72"
+        with self.assertRaisesRegex(IioHalError, "PIDs changed"):
+            self.hal.stop_if_active()
+        self.assertEqual(self.manager.mutations, [])
+
+    def test_same_name_fd_owner_must_be_an_attested_pid(self):
+        lifecycle, _, _ = self.lifecycle()
+        replacement = self.proc / "72"
+        replacement.mkdir()
+        (replacement / "cgroup").write_bytes(self.cgroup.read_bytes())
+        self.manager.pids = "72"
+        with self.assertRaisesRegex(IioOwnershipError, "non-HAL process"):
+            lifecycle.plan_dict()
+        self.assertEqual(self.manager.mutations, [])
+
+    def test_stop_command_failure_blocks_iio_and_rolls_back_service(self):
+        lifecycle, ops, _ = self.lifecycle()
+        self.manager.fail["stop"] = 1
+        with self.assertRaisesRegex(IioHalError, "systemctl stop"):
+            lifecycle.apply(lifecycle.plan_sha256, lambda _: None)
+        self.assertEqual(ops.writes, [])
+        self.assertEqual(self.manager.current_state, "active")
+        self.assertEqual(self.manager.mutations, ["stop", "start"])
+
+    def test_stop_timeout_requests_recovery_even_if_service_still_active(self):
+        lifecycle, ops, _ = self.lifecycle()
+        self.manager.fail["stop"] = "timeout"
+        with self.assertRaisesRegex(IioHalError, "systemctl stop"):
+            lifecycle.apply(lifecycle.plan_sha256, lambda _: None)
+        self.assertEqual(ops.writes, [])
+        self.assertEqual(self.manager.mutations, ["stop", "start"])
+
+    def test_timed_out_stop_recovers_after_manager_transition(self):
+        lifecycle, ops, _ = self.lifecycle()
+        self.manager.fail["stop"] = "timeout"
+        self.manager.after_stop_timeout = ["deactivating", "inactive"]
+        with self.assertRaisesRegex(IioHalError, "systemctl stop"):
+            lifecycle.apply(lifecycle.plan_sha256, lambda _: None)
+        self.assertEqual(ops.writes, [])
+        self.assertEqual(self.manager.current_state, "active")
+        self.assertEqual(self.manager.mutations, ["stop", "start"])
+
+    def test_stop_without_dispatch_does_not_claim_external_service_change(self):
+        lifecycle, ops, _ = self.lifecycle()
+        self.manager.fail["stop"] = FileNotFoundError("systemctl absent at launch")
+        with self.assertRaisesRegex(IioLifecycleRecoveryError, "before any stop request"):
+            lifecycle.apply(lifecycle.plan_sha256, lambda _: None)
+        self.assertEqual(ops.writes, [])
+        self.assertEqual(self.manager.mutations, ["stop"])
+
+    def test_unexpected_buffer_enable_blocks_settings_restore_and_hal_restart(self):
+        lifecycle, ops, device = self.lifecycle()
+        lifecycle.apply(lifecycle.plan_sha256, lambda _: None)
+        (device / "buffer" / "enable").write_text("2\n", encoding="ascii")
+        writes_before = list(ops.writes)
+        errors = lifecycle.restore()
+        self.assertTrue(any("unexpected buffer enable" in error for error in errors))
+        self.assertEqual(ops.writes, writes_before)
+        self.assertEqual(self.manager.current_state, "inactive")
+        self.assertEqual(self.manager.mutations, ["stop"])
+
+    def test_successful_stop_command_without_transition_fails_confirmation(self):
+        self.manager.no_transition.add("stop")
+        with self.assertRaisesRegex(IioHalError, "did not confirm inactive"):
+            self.hal.stop_if_active()
+
+    def test_recovery_failure_is_reported(self):
+        self.assertTrue(self.hal.stop_if_active())
+        self.manager.fail["start"] = 1
+        self.assertIn("systemctl start", self.hal.restore(True)[0])
+        self.assertEqual(self.manager.current_state, "inactive")
+
+    def test_abnormal_exit_restores_original_active_service(self):
+        lifecycle, ops, device = self.lifecycle()
+        ops.fail_write_path = str(device / "buffer" / "watermark")
+        with self.assertRaises(IioLifecycleError):
+            lifecycle.apply(lifecycle.plan_sha256, lambda _: None)
+        self.assertEqual((device / "buffer" / "enable").read_text().strip(), "0")
+        self.assertEqual((device / "buffer" / "length").read_text().strip(), "4")
+        self.assertEqual(self.manager.current_state, "active")
+        self.assertEqual(self.manager.mutations, ["stop", "start"])
+
+    def test_android_selection_remains_available(self):
+        (self.proc / "1" / "comm").write_text("init\n", encoding="ascii")
+        controller = select_hal_controller(timeout_s=4, proc_root=self.proc)
+        self.assertIsInstance(controller, AndroidInitHalController)
+        self.assertEqual(controller.timeout_s, 4)
+        self.assertEqual(self.manager.calls, [])

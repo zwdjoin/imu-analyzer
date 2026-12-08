@@ -31,6 +31,7 @@ _ALLOWED_KEYS = {
     "schema_version",
     "sysfs_root",
     "identity_profile",
+    "hal_timeout_s",
     "output",
     "duration_s",
     "max_samples_per_sensor",
@@ -131,6 +132,7 @@ class IioCaptureConfig:
     timestamp_unit: str
     targets: tuple[IioTargetConfig, ...]
     identity_profile: str | None
+    hal_timeout_s: float
     tcp_host: str | None
     tcp_port: int | None
     device_id: str | None
@@ -341,6 +343,7 @@ def load_iio_capture_config(
         timestamp_unit=timestamp_unit,
         targets=tuple(targets),
         identity_profile=identity_profile,
+        hal_timeout_s=_positive_number(raw.get("hal_timeout_s", 8.0), "hal_timeout_s", 60),
         tcp_host=host,
         tcp_port=port,
         device_id=device_id,
@@ -782,12 +785,12 @@ def build_lifecycle_request(config: IioCaptureConfig) -> dict[str, Any]:
 
 def make_lifecycle(config: IioCaptureConfig, *, ops=None, hal=None):
     """Create an injectable lifecycle; real operation stays behind the CLI arm."""
-    from .iio_lifecycle import AndroidInitHalController, IioBufferLifecycle, LocalIioLifecycleOps
+    from .iio_lifecycle import IioBufferLifecycle, LocalIioLifecycleOps, select_hal_controller
 
     return IioBufferLifecycle(
         build_lifecycle_request(config),
         ops=ops or LocalIioLifecycleOps(),
-        hal=hal or AndroidInitHalController(),
+        hal=hal if hal is not None else select_hal_controller(timeout_s=config.hal_timeout_s),
     )
 
 

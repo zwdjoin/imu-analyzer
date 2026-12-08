@@ -356,6 +356,177 @@ class AndroidInitHalController:
             return [f"could not restore {_HAL_NAME}: {exc}"]
 
 
+_SYSTEMD_UNIT = f"{_HAL_NAME}.service"
+_SYSTEMD_CGROUP = f"/system.slice/{_SYSTEMD_UNIT}"
+
+
+class SystemdHalController:
+    """Attest the fixed system service against its Linux process identity."""
+
+    def __init__(self, *, timeout_s: float = 8.0, proc_root: Path = Path("/proc")) -> None:
+        if not math.isfinite(timeout_s) or timeout_s <= 0:
+            raise ValueError("timeout_s must be finite and positive")
+        self.timeout_s = timeout_s
+        self.proc_root = proc_root
+        self.pids: tuple[int, ...] = ()
+        self.state_error: str | None = None
+        self._stop_attempted = False
+        self._stop_uncertain = False
+
+    @staticmethod
+    def _run(argv: list[str], deadline: float) -> subprocess.CompletedProcess[str]:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise TimeoutError("HAL operation deadline exceeded")
+        return subprocess.run(
+            argv,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=remaining,
+            env={**os.environ, "LC_ALL": "C"},
+            check=False,
+        )
+
+    def _systemctl(self, action: str, deadline: float) -> subprocess.CompletedProcess[str]:
+        return self._run(
+            ["systemctl", "--system", "--no-ask-password", action, _SYSTEMD_UNIT], deadline
+        )
+
+    def _read_pids(self, deadline: float) -> tuple[int, ...]:
+        result = self._run(["pidof", _HAL_NAME], deadline)
+        fields = result.stdout.split()
+        if result.returncode == 1 and not fields and not result.stderr.strip():
+            return ()
+        if result.returncode != 0 or not fields or len(fields) > 128:
+            raise IioHalError(
+                f"pidof failed or returned an invalid list (exit {result.returncode})"
+            )
+        if any(not re.fullmatch(r"[1-9][0-9]{0,9}", field) for field in fields):
+            raise IioHalError("pidof returned invalid PID data")
+        pids = tuple(sorted({int(field) for field in fields}))
+        for pid in pids:
+            entries = [
+                line.split(":", 2)
+                for line in (self.proc_root / str(pid) / "cgroup")
+                .read_text(encoding="utf-8")
+                .splitlines()
+            ]
+            legacy = [
+                entry[2] for entry in entries if len(entry) == 3 and entry[1] == "name=systemd"
+            ]
+            paths = legacy or [
+                entry[2] for entry in entries if entry[:2] == ["0", ""] and len(entry) == 3
+            ]
+            if len(paths) != 1 or not (
+                paths[0] == _SYSTEMD_CGROUP or paths[0].startswith(_SYSTEMD_CGROUP + "/")
+            ):
+                raise IioHalError(f"HAL PID {pid} is outside the expected {_SYSTEMD_UNIT} cgroup")
+        return pids
+
+    def _state(self, deadline: float) -> str:
+        self.pids = ()
+        self.state_error = None
+        try:
+            result = self._systemctl("is-active", deadline)
+            state = result.stdout.strip()
+            if (result.returncode, state) not in ((0, "active"), (3, "inactive")):
+                raise IioHalError(
+                    f"systemctl is-active returned {state!r} (exit {result.returncode})"
+                )
+            pids = self._read_pids(deadline)
+            if bool(pids) != (state == "active"):
+                raise IioHalError(f"systemctl reports {state} but pidof returned {pids!r}")
+            if time.monotonic() >= deadline:
+                raise TimeoutError("HAL state verification deadline exceeded")
+            self.pids = pids
+            return state
+        except (IioHalError, OSError, subprocess.SubprocessError, UnicodeError) as exc:
+            self.state_error = str(exc)
+            return "unknown"
+
+    def state(self) -> str:
+        return self._state(time.monotonic() + self.timeout_s)
+
+    def _transition(self, action: str, expected: str, deadline: float) -> None:
+        try:
+            result = self._systemctl(action, deadline)
+        except (OSError, subprocess.SubprocessError, UnicodeError) as exc:
+            if action == "stop" and isinstance(
+                exc, (FileNotFoundError, PermissionError, TimeoutError)
+            ):
+                # No client was dispatched, unlike subprocess.TimeoutExpired.
+                self._stop_attempted = False
+                self._stop_uncertain = False
+            raise IioHalError(f"systemctl {action} {_SYSTEMD_UNIT} failed: {exc}") from exc
+        if result.returncode != 0:
+            raise IioHalError(
+                f"systemctl {action} {_SYSTEMD_UNIT} failed (exit {result.returncode})"
+            )
+        observed = self._state(deadline)
+        if observed != expected:
+            raise IioHalError(
+                f"systemctl {action} did not confirm {expected}: {observed} ({self.state_error})"
+            )
+
+    def stop_if_active(self) -> bool:
+        deadline = time.monotonic() + self.timeout_s
+        previous_pids = self.pids
+        current = self._state(deadline)
+        if current == "inactive":
+            return False
+        if current != "active":
+            raise IioHalError(f"cannot stop {_SYSTEMD_UNIT}: {self.state_error}")
+        if previous_pids and previous_pids != self.pids:
+            raise IioHalError(f"{_SYSTEMD_UNIT} PIDs changed before stop")
+        self._stop_attempted = True
+        self._stop_uncertain = True
+        self._transition("stop", "inactive", deadline)
+        self._stop_uncertain = False
+        return True
+
+    def restore(self, was_active: bool) -> list[str]:
+        deadline = time.monotonic() + self.timeout_s
+        current = self._state(deadline)
+        # When our stop might still be queued, let a transient deactivating or
+        # inconsistent snapshot settle. No start is issued on unknown state.
+        while was_active and self._stop_uncertain and current == "unknown":
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                break
+            time.sleep(min(0.1, remaining))
+            current = self._state(deadline)
+        try:
+            if current == "unknown":
+                raise IioHalError(self.state_error)
+            if not was_active:
+                if current != "inactive":
+                    raise IioHalError("originally inactive service is now active")
+            elif current == "inactive" or self._stop_uncertain:
+                if not self._stop_attempted:
+                    raise IioHalError("service changed state before any stop request")
+                # A timed-out systemctl stop can leave a manager job pending.
+                # A synchronous start can replace it, and must verify its result.
+                self._transition("start", "active", deadline)
+            self._stop_uncertain = False
+            self._stop_attempted = False
+            return []
+        except IioHalError as exc:
+            return [f"could not restore {_SYSTEMD_UNIT}: {exc}"]
+
+
+def select_hal_controller(*, timeout_s: float, proc_root: Path = Path("/proc")) -> HalController:
+    try:
+        init = (proc_root / "1" / "comm").read_text(encoding="ascii").strip()
+    except (OSError, UnicodeError) as exc:
+        raise IioHalError(f"cannot identify PID 1 service manager: {exc}") from exc
+    if not init:
+        raise IioHalError("cannot identify PID 1 service manager: empty comm")
+    if init == "systemd":
+        return SystemdHalController(timeout_s=timeout_s, proc_root=proc_root)
+    return AndroidInitHalController(timeout_s=timeout_s)
+
+
 def _canonical_json(value: object) -> bytes:
     return json.dumps(
         value, ensure_ascii=True, sort_keys=True, separators=(",", ":"), allow_nan=False
@@ -555,7 +726,20 @@ class IioBufferLifecycle:
         except Exception as exc:
             raise IioOwnershipError(f"HAL state is unknown: {exc}") from exc
         if hal_state not in ("active", "inactive"):
-            raise IioOwnershipError(f"HAL state is unsupported: {hal_state!r}")
+            detail = (
+                self.hal.state_error if isinstance(self.hal, SystemdHalController) else hal_state
+            )
+            raise IioOwnershipError(f"HAL state is unknown: {detail}")
+        hal_snapshot = {"service": _HAL_NAME, "initial_state": hal_state}
+        systemd_pids = None
+        if isinstance(self.hal, SystemdHalController):
+            systemd_pids = self.hal.pids
+            hal_snapshot.update(
+                service=_SYSTEMD_UNIT,
+                backend="systemd",
+                pids=systemd_pids,
+                timeout_s=self.hal.timeout_s,
+            )
         planned_devices = []
         for request in self._request["devices"]:
             device_path = Path(request["path"])
@@ -589,7 +773,12 @@ class IioBufferLifecycle:
                     f"IIO fd ownership probe incomplete for {devnode}: "
                     f"{getattr(probe, 'error', None) or 'no complete result'}"
                 )
-            non_hal = [owner for owner in probe.owners if not owner.is_sensor_hal]
+            non_hal = [
+                owner
+                for owner in probe.owners
+                if not owner.is_sensor_hal
+                or (systemd_pids is not None and owner.pid not in systemd_pids)
+            ]
             if non_hal:
                 raise IioOwnershipError(
                     f"non-HAL process already has {devnode} open: "
@@ -616,7 +805,7 @@ class IioBufferLifecycle:
             )
         return {
             "schema_version": 1,
-            "hal": {"service": _HAL_NAME, "initial_state": hal_state},
+            "hal": hal_snapshot,
             "devices": planned_devices,
             "write_policy": {
                 "allowed": [
@@ -907,11 +1096,11 @@ class IioBufferLifecycle:
             journal_callback(
                 {
                     "event": "hal_stop_before",
-                    "service": _HAL_NAME,
+                    "service": plan["hal"]["service"],
                     "was_active": self._hal_was_active,
                 }
             )
-            stopped = self.hal.stop_if_active()
+            stopped = self._hal_was_active and self.hal.stop_if_active()
             if stopped != self._hal_was_active:
                 raise IioPlanMismatchError("HAL state changed between planning and apply")
             journal_callback(
@@ -1063,13 +1252,17 @@ class IioBufferLifecycle:
 
     def _rollback(self, journal_callback) -> list[str]:
         errors: list[str] = []
-        for device_path, _stream, provider in reversed(self._opened):
+        still_open = []
+        for device_path, stream, provider in reversed(self._opened):
             try:
-                if provider is not None:
+                if provider is None:
+                    stream.close()
+                else:
                     provider.stop()
             except (OSError, RuntimeError, IioLifecycleError) as exc:
                 errors.append(f"close provider for {device_path}: {exc}")
-        self._opened.clear()
+                still_open.append((device_path, stream, provider))
+        self._opened = list(reversed(still_open))
 
         failed_devices: set[str] = set()
         for device_path, path_text, before, after in reversed(self._written):
@@ -1083,6 +1276,8 @@ class IioBufferLifecycle:
                         self._journal(journal_callback, "after_restore", path, current, "0")
                         if self._read_required(path) != "0":
                             raise IioLifecycleError("buffer did not disable")
+                    elif current != "0":
+                        raise IioLifecycleError(f"unexpected buffer enable readback {current!r}")
                     self._enabled_paths.discard(path)
                 except (OSError, IioLifecycleError) as exc:
                     errors.append(f"disable buffer {path}: {exc}")
@@ -1112,9 +1307,9 @@ class IioBufferLifecycle:
 
         # Never restart HAL while any collector-owned buffer may remain enabled.
         if self._hal_was_active is not None:
-            if self._enabled_paths or failed_devices:
+            if self._enabled_paths or errors:
                 errors.append(
-                    "left Sensor HAL stopped because one or more IIO buffers/settings did not restore"
+                    "did not restart Sensor HAL because IIO resources or settings did not restore"
                 )
             else:
                 errors.extend(self.hal.restore(self._hal_was_active))

@@ -163,3 +163,11 @@ python3.10 ./imu-collector.pyz capture-iio-buffer --config ./imu-collector.iio-b
 2. 在 C5 JSON 顶层设置 `"identity_profile": "asm330lhh_i2c"`，即使误选了两个不同型号的节点也能阻止生成计划。根据现场读回和驱动声明核对 `expected_sampling_frequency_hz`（本次报告为两路 104 Hz）。首轮省略可选 TEMP。
 3. 以现有批准的权限运行 `python3.10 -S ./imu-collector.pyz plan-iio-buffer --config ./imu-collector.iio-buffer.json`。若输出计划，核对 `writes_performed=false`、两路 `driver=st_asm330lhh_i2c`，以及两路 `parent` 都解析到同一规范 I2C client 路径（报告中的 basename 为 `7-006a`）。解析器支持传统 `device/driver` 链接和由 IIO bus link 直接进入 I2C client 子层级的布局，显式链接与设备祖先冲突会拒绝。
 4. 若身份通过后出现 HAL/FD、scan 元数据、速率或权限 blocker，保留完整只读输出并停止在该阶段。只读计划和身份确认不提供连续采集、真实 ODR 或 HAL 接管验收证据。软件兼容任务中只使用合成 sysfs，没有执行 TBOX 复测。
+
+### Qualcomm Linux systemd 的 HAL 复核（只读）
+
+1. 核对 zipapp 的 `version` 与发布 SHA-256，并读取 `cat /proc/1/comm`。当 PID 1 为 `systemd` 时，C5 使用固定系统单元 `sensor_hal_daemon.service`。Android init 环境继续使用已有属性接口。
+2. 需要人工复核时，可分别在现场现有权限下运行 `timeout 8s systemctl --system --no-ask-password is-active sensor_hal_daemon.service` 和 `timeout 8s pidof sensor_hal_daemon`。对每个返回 PID 检查 `/proc/<PID>/cgroup`，确认其 systemd 层级属于 `/system.slice/sensor_hal_daemon.service`。预期是 active 且有归属匹配的 PID，或 inactive 且无匹配进程。
+3. 使用上一节的 primary ACC/GYRO 配置运行 `python3.10 -S ./imu-collector.pyz plan-iio-buffer --config ./imu-collector.iio-buffer.json`。可在配置顶层设 `"hal_timeout_s": 8`，默认 8 秒，允许大于 0 且不超过 60 秒。systemd 的单次状态、停止或恢复各用一个截止时间，包含命令与该操作内的状态复核。
+4. 成功计划应有 `writes_performed=false`、`plan.lifecycle.hal.backend=systemd`、`service=sensor_hal_daemon.service`、`initial_state` 及 `pids`。若返回 HAL state unknown，记录错误及现场只读证据。命令失败、超时、状态与进程不一致或 cgroup 不匹配均阻止生成计划。设备、FD、scan、ODR 和其他计划门禁继续生效。
+5. 本步骤仅运行只读计划。服务停止、启动、IIO 写入、打开设备或采集须按单次执行另行授权。若以后获批执行而 systemd 命令超时，服务管理器中可能仍有作业，必须依据恢复结果重新核对 HAL 和设备状态。
