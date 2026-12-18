@@ -1,22 +1,22 @@
 # 项目交接与执行授权
 
-## 当前恢复摘要：REQ-IMU-030 桌面标注工作流批次一（2026-12-20）
+## 当前恢复摘要：REQ-IMU-030 桌面工作流批次二（2026-12-20）
 
 - 用户在《IMU Analyzer 人工标注与评估可视化持续研发授权》中批准：修订 REQ-030 GUI 非目标，在现有桌面应用连续交付两个批次（数据集浏览/人工标注；完整性/事件评估展示），批次间不再申请实施授权；允许必要设计、测试、独立评审、产品 PR 与门禁满足后自动合并。明确不建设独立应用、不启动 REQ-031/032/M6、不用未经授权真实数据、不操作真实硬件、不改 UIM/正式 MAEF。
-- 当前独立产品 worktree 分支 `feature/req030-annotation-ui` 从远端 main `4e33213833e065168bc28f00cee10dc3928aac74` 创建；旧 `/workspace/imu-analyzer` work 分支未修改。首批本地实现包括严格读取快照 API、单数据集目录版本链检查、哈希 tip 并发防护、UI 可折叠工作区、人工标注与 ACC 选区/状态/依据/修订、原始数据校验及不可变 ZIP 追加。离屏定向回归 27 passed，Ruff 检查通过，候选 MAEF requirement check `VALID`/exit 0。当前 PR/CI/reviewer/main 集成证据待最终 PR head 创建后补齐；评估页仍待第二批。
-- 当前候选 MAEF 固定为 0.3.29 / `769783e379f06f546958e797255659c69088f005`，隔离环境复用，正式 0.3.16 配置与 revision 100 账本保持未迁移。上一轮独立恢复/历史对象缺失证据继续有效；本轮只记录实际可复现候选问题，不重做 G1–G7。
-- MAEF 2026-12-20 初始 progress INVALID 的已知原因是 main-only 仓库快照缺少历史 PR commit 对象；可见 PR refs 后为 VALID_WITH_HISTORICAL_WARNINGS，原警告保留，不补造历史结果、不降低门禁。native Skill、真实模型身份及不可读遥测继续 UNKNOWN。
+- 批次一独立 worktree `feature/req030-annotation-ui` 基于 `4e33213833e065168bc28f00cee10dc3928aac74`，PR #57 已合并至 main `3c036542f2241ac7ce47b62a5c258f61d25d94f3`。最终 head `813a7572c9028c43d1fbec6e521f4d77df2734a0` 的 CI run `50254239260`（Python 3.11/3.12）均成功，独立技术复评 PASS；PR 无需另记 formal GitHub approval。
+- 批次二使用另一个独立 worktree `feature/req030-evaluation-ui`，从合并后的 main `3c036542f2241ac7ce47b62a5c258f61d25d94f3` 创建。已实现后台完整性复验和确定性评估、逐样本结果/来源分层显示、TP/FP/FN/重复/范围外/未评分行、ACC 事件叠加定位、来源目录切换时丢弃旧报告及无覆盖 JSON 导出。完整项目本地回归 398 passed、43 subtests；Ruff 源码/测试检查通过。批次二 PR、最终评审、CI、merge SHA 待处理；REQ-IMU-030 保持 APPROVED，正式验收 NOT_ASSESSED。
+- MAEF 候选仍为 0.3.29 / `769783e379f06f546958e797255659c69088f005`，正式配置与 revision 100 账本未迁移。已知 progress INVALID 来源是 main-only 仓库快照缺少历史 PR commit；可见 PR refs 后历史检查为 VALID_WITH_HISTORICAL_WARNINGS，原警告保留，不补造历史结果、不降低门禁。候选 native Skill 加载、真实模型身份及不可读遥测继续 UNKNOWN；本轮未复现新框架缺陷。
 - 真实样本验收仍需获得明确授权/脱敏数据来源、ACC/sidecar 完整样本、独立盲标与分歧裁决流程、来源分层和算法/评估配置冻结；本轮只做准备，不采集数据或设定未经批准的真实性能阈值。
 
 ### 前一批次恢复证据：REQ-IMU-030 合成评估 Demo（2026-12-20）
 
 - 本段是前一批次 Demo 授权的历史记录；其当时“GUI 未授权”的限制已被上方新的桌面工作流授权修订。PR #55 的核心成果及模拟证据保持有效。
-- 当前产品基线是远端 `main` `bd1d49253a6850f4beca5acb66407ed3410abbfc`。PR #55 head `3db62e1409566196e518e40918d289f189e019d0` 已合并；Python 3.11/3.12 CI runs `50236890800` 与 `50237116193` 成功。此前交接所写的 main `70a3ed1`、PR 未集成及 M5 未启动均已过时。M5-A/M5-B 已实现、测试并集成；整个 M5 尚未正式验收，其他 M5 需求未获授权。
+- Demo 恢复时的 main 是 `bd1d49253a6850f4beca5acb66407ed3410abbfc`。PR #55 head `3db62e1409566196e518e40918d289f189e019d0` 已合并；Python 3.11/3.12 CI runs `50236890800` 与 `50237116193` 成功。此前交接所写的 main `70a3ed1`、PR 未集成及 M5 未启动均已过时。M5-A/M5-B 已实现、测试并集成；整个 M5 尚未正式验收，其他 M5 需求未获授权。
 - 一条命令 `.venv/bin/python scripts/demo_req_imu_030.py` 在独立新输出目录完成 seeded simulator、数据集创建、连续标注修订、验证和评估，生成机器可读报告及人类摘要。预期/观察 TP/FP/FN 为 2/2/1，重复 FP 1，Precision 0.5、Recall 2/3、F1 4/7、有效审核 18.69s、未审核排除 0.8s、FP/hour 385.232745；该短合成窗口数值不代表产品性能。REQ-IMU-030 仍为 APPROVED；软件实现、集成及模拟测试已有证据，正式产品验收与真实数据性能尚未完成。
-- PR #55 的交付是版本化只读来源数据集、追加标注、离线事件评估及 CLI，合并 SHA 为当前基线。其 GitHub formal Review 记录为空；历史评审记录属于独立技术评审，不应写成 formal approval。本次 Demo 的评审/PR/CI 以当前 PR head 的 GitHub 实时证据为准。
+- PR #55 的交付是版本化只读来源数据集、追加标注、离线事件评估及 CLI，merge SHA 为上述当时 main。其 GitHub formal Review 记录为空；历史评审记录属于独立技术评审，不应写成 formal approval。桌面两批后续 PR/CI 及评审证据分别见上方当前摘要及 `docs/PRODUCT_REQUIREMENTS.md`。
 - 本轮 MAEF 独立恢复固定候选为 0.3.29 / `769783e379f06f546958e797255659c69088f005`，安装和 Skill 文件副本隔离；正式 MAEF 0.3.16 配置、45 项需求及 revision 100 账本未改。初始 `progress check INVALID` 是 main-only 快照缺少历史 PR commit 对象；获取可见 PR refs 后变成 `VALID_WITH_HISTORICAL_WARNINGS`，保留 4 个不可用历史对象警告。候选 `progress recover` 为 `NEEDS_REVALIDATION` 是历史状态，未批量恢复或改写历史。原生宿主 Skill 加载、模型身份、Token/资源计量均 UNKNOWN；没有确认 MAEF 产品缺陷。
 - 独立恢复当时无用户历史资料补充、无真实硬件操作。恢复及试验数据详见 `quality/evidence/m5-maef-v04-trial/independent-session-recovery.md`。实际研发时间/机器资源计量未提供；可见的测试/演示命令时长只按命令记录，不推估总投入。
-- M4 软件切片状态见下文，真实 TBOX/IIO/HAL 部署、连续实流、采样质量、设备性能与人工标注验收仍缺。当前下一步是完成本 PR 集成后，为 REQ-IMU-030 获取获授权真实标注数据并执行正式产品验收；不因此启动其他 M5 需求。
+- M4 软件切片状态见下文；真实 TBOX/IIO/HAL 部署、连续实流、采样质量和设备性能仍缺。此段记录 Demo 阶段的下一步建议，已由后续获批的桌面工作流任务 supersede；真实标注验收条件仍未满足。
 
 ## 当前恢复摘要：M4 软件收尾与真实硬件边界
 

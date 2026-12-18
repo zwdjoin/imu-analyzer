@@ -514,6 +514,7 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.analysis_results)
         self._last_analysis_report: dict[str, object] | None = None
         self._dataset_annotation_mode = False
+        self._dataset_workflow_active = False
         self._dataset_overlay_items: list[tuple[pg.PlotWidget, pg.LinearRegionItem]] = []
         self._capture_thread: _LiveCaptureThread | None = None
         self._diagnostic_thread: _DiagnosticExportThread | None = None
@@ -617,8 +618,9 @@ class MainWindow(QMainWindow):
 
     def _set_dataset_mode(self, mode: str) -> None:
         self._dataset_annotation_mode = mode == "annotation"
-        self.events_table.setVisible(not self._dataset_annotation_mode)
-        self.detect_events_checkbox.setEnabled(not self._dataset_annotation_mode)
+        self._dataset_workflow_active = mode != "inactive"
+        self.events_table.setVisible(mode == "inactive")
+        self.detect_events_checkbox.setEnabled(mode == "inactive")
         if self._dataset_annotation_mode:
             self.detect_events_checkbox.setChecked(False)
             self._invalidate_analysis()
@@ -676,17 +678,18 @@ class MainWindow(QMainWindow):
         for plot, item in self._dataset_overlay_items:
             plot.removeItem(item)
         self._dataset_overlay_items.clear()
-        if not overlay or not self._dataset_annotation_mode:
+        if not overlay or not self._dataset_workflow_active:
             return
-        for start, end in overlay["unreviewed_gaps"]:
-            self._add_dataset_regions(start, end, brush=pg.mkBrush(120, 120, 120, 35), dotted=True)
+        if self._dataset_annotation_mode:
+            for start, end in overlay["unreviewed_gaps"]:
+                self._add_dataset_regions(start, end, brush=pg.mkBrush(120, 120, 120, 35), dotted=True)
         colors = {
             "reviewed": (36, 155, 90, 45),
             "disputed": (221, 150, 30, 55),
             "unjudgeable": (190, 70, 70, 50),
             "unlabeled": (100, 120, 160, 40),
         }
-        for annotation in overlay["annotations"]:
+        for annotation in overlay["annotations"] if self._dataset_annotation_mode or self.dataset_panel.tabs.currentIndex() == 1 else ():
             brush_color = (
                 (107, 90, 170, 55)
                 if annotation["label"] == "unknown"
@@ -698,6 +701,18 @@ class MainWindow(QMainWindow):
                 annotation["start_time_s"],
                 annotation["end_time_s"],
                 brush=pg.mkBrush(*brush_color),
+            )
+        event_colors = {
+            "matched_tp": (40, 190, 100, 75),
+            "duplicate_trigger_fp": (230, 140, 20, 85),
+            "false_positive": (210, 55, 55, 80),
+            "out_of_scored_scope": (105, 105, 105, 65),
+        }
+        for event in overlay.get("evaluation_events", []):
+            self._add_dataset_regions(
+                event["start_time_s"], event["end_time_s"],
+                brush=pg.mkBrush(*event_colors[event["status"]]),
+                dotted=event["status"] == "out_of_scored_scope",
             )
 
     def _add_dataset_regions(self, start: float, end: float, *, brush, dotted: bool = False) -> None:
