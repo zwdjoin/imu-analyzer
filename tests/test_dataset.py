@@ -18,6 +18,7 @@ from imu_analyzer.dataset import (
     create_dataset,
     evaluate_dataset,
     verify_dataset,
+    write_evaluation_report,
 )
 from imu_analyzer.json_io import save_json_recording
 from imu_analyzer.models import ImuRecording, SensorAxis
@@ -181,6 +182,16 @@ def test_new_version_publication_never_overwrites_existing_target(tmp_path: Path
     with pytest.raises(DatasetError, match="already exists"):
         create_dataset(target, "dataset-1")
     assert target.read_bytes() == b"preexisting"
+
+
+def test_evaluation_report_export_never_overwrites_existing_target(tmp_path: Path):
+    target = tmp_path / "evaluation.json"
+    report = {"schema": "imu_analyzer_event_evaluation", "schema_version": 1}
+    write_evaluation_report(target, report)
+    previous = target.read_bytes()
+    with pytest.raises(DatasetError, match="already exists"):
+        write_evaluation_report(target, {**report, "status": "changed"})
+    assert target.read_bytes() == previous
 
 
 def test_unknown_disputed_and_unlabeled_are_not_negative_coverage(tmp_path: Path):

@@ -27,7 +27,14 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .dataset import ANNOTATION_STATUSES, EVENT_LABELS, DatasetError, verify_dataset
+from .dataset import (
+    ANNOTATION_STATUSES,
+    EVENT_LABELS,
+    DatasetError,
+    evaluate_dataset,
+    verify_dataset,
+    write_evaluation_report,
+)
 from .dataset_workspace import (
     append_annotation_to_workspace,
     append_sample_to_workspace,
@@ -94,6 +101,8 @@ class DatasetWorkflowPanel(QWidget):
         self._verified_source_context: tuple[str, str, str, str] | None = None
         self._loaded_sample_context: tuple[str, str, str, str] | None = None
         self._pending_sample_id: str | None = None
+        self._evaluation_report: dict[str, Any] | None = None
+        self._evaluation_context: tuple[str, str] | None = None
 
         root_layout = QVBoxLayout(self)
         self.tabs = QTabWidget()
@@ -211,13 +220,31 @@ class DatasetWorkflowPanel(QWidget):
 
         self.evaluation_tab = QWidget()
         evaluation_layout = QVBoxLayout(self.evaluation_tab)
-        self.evaluation_placeholder = QLabel(
-            "第二批将提供完整性验证、事件评估、结果叠加和 JSON 报告。"
+        self.evaluation_notice = QLabel(
+            "运行前请确认每个样本的初始静止基线已由人工审核并覆盖为 reviewed no_event。"
+            " 来源完整性或基线不满足契约时将拒绝评估。"
         )
-        self.evaluation_placeholder.setWordWrap(True)
-        evaluation_layout.addWidget(self.evaluation_placeholder)
+        self.evaluation_notice.setWordWrap(True)
+        evaluation_layout.addWidget(self.evaluation_notice)
+        evaluation_actions = QHBoxLayout()
+        self.evaluate_button = QPushButton("验证并评估当前版本")
+        self.export_evaluation_button = QPushButton("导出评估 JSON")
+        self.export_evaluation_button.setEnabled(False)
+        evaluation_actions.addWidget(self.evaluate_button)
+        evaluation_actions.addWidget(self.export_evaluation_button)
+        evaluation_layout.addLayout(evaluation_actions)
+        self.evaluation_summary = QLabel("尚无当前版本评估结果")
+        self.evaluation_summary.setWordWrap(True)
+        evaluation_layout.addWidget(self.evaluation_summary)
+        self.evaluation_events = QTableWidget(0, 5)
+        self.evaluation_events.setHorizontalHeaderLabels(
+            ["匹配状态", "时间 (s)", "事件/标注 ID", "标签", "匹配信息"]
+        )
+        self.evaluation_events.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self.evaluation_events.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
+        self.evaluation_events.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        evaluation_layout.addWidget(self.evaluation_events, stretch=1)
         self.tabs.addTab(self.evaluation_tab, "评估结果")
-        self.tabs.setTabEnabled(1, False)
 
         self.create_workspace_button.clicked.connect(self._create_workspace_dialog)
         self.open_workspace_button.clicked.connect(self._open_workspace_dialog)
@@ -227,6 +254,9 @@ class DatasetWorkflowPanel(QWidget):
         self.load_sample_button.clicked.connect(self._load_selected_sample)
         self.add_recording_button.clicked.connect(self._add_recording_dialog)
         self.verify_button.clicked.connect(self.verify_selected_sample)
+        self.evaluate_button.clicked.connect(self._confirm_and_evaluate)
+        self.export_evaluation_button.clicked.connect(self._export_evaluation_report)
+        self.evaluation_events.cellClicked.connect(self._select_evaluation_row)
         self.annotations_table.cellClicked.connect(self._select_annotation_row)
         self.start_input.valueChanged.connect(self._selection_inputs_changed)
         self.end_input.valueChanged.connect(self._selection_inputs_changed)
@@ -340,17 +370,22 @@ class DatasetWorkflowPanel(QWidget):
         else:
             mode = "evaluation"
         self.mode_changed.emit(mode)
+        self._emit_overlay()
 
     def _emit_overlay(self) -> None:
-        if (
-            not self.annotation_mode
-            or self.selected_sample is None
-            or not self._is_acceleration_view
-            or not self._sample_is_loaded()
-        ):
+        if not self._active or self.selected_sample is None or not self._is_acceleration_view:
             self.overlay_changed.emit(None)
             return
         if self.selected_version is None:
+            self.overlay_changed.emit(None)
+            return
+        if self.annotation_mode and not self._sample_is_loaded():
+            self.overlay_changed.emit(None)
+            return
+        if self.tabs.currentIndex() == 1 and not self._sample_is_loaded():
+            self.overlay_changed.emit(None)
+            return
+        if not self.annotation_mode and self.tabs.currentIndex() != 1:
             self.overlay_changed.emit(None)
             return
         sample_id = self.selected_sample["sample_id"]
@@ -383,13 +418,36 @@ class DatasetWorkflowPanel(QWidget):
             cursor = max(cursor, right)
         if cursor < end:
             gaps.append((cursor, end))
+        evaluation_events = []
+        if self.tabs.currentIndex() == 1 and self._current_evaluation() is not None:
+            sample_report = self._current_evaluation()
+            evaluation_events = sample_report["detected_events"]
         self.overlay_changed.emit(
             {
                 "sample_id": sample_id,
                 "analysis_window": {"start_s": start, "end_s": end},
                 "annotations": annotations,
                 "unreviewed_gaps": gaps,
+                "evaluation_events": evaluation_events,
             }
+        )
+
+    def _current_evaluation(self) -> dict[str, Any] | None:
+        if (
+            self._evaluation_report is None
+            or self.selected_version is None
+            or self.selected_sample is None
+            or self._evaluation_context
+            != (self.selected_version["path"], self.selected_version["archive_sha256"])
+        ):
+            return None
+        return next(
+            (
+                item
+                for item in self._evaluation_report["samples"]
+                if item["sample_id"] == self.selected_sample["sample_id"]
+            ),
+            None,
         )
 
     def _sample_is_loaded(self) -> bool:
@@ -546,6 +604,7 @@ class DatasetWorkflowPanel(QWidget):
         window = self.selected_sample["analysis_window"]
         self.set_time_selection(window["start_s"], window["end_s"])
         self._emit_overlay()
+        self._render_evaluation()
         self._update_controls()
 
     def _load_selected_sample(self) -> None:
@@ -795,7 +854,10 @@ class DatasetWorkflowPanel(QWidget):
         self.annotations_table.setRowCount(0)
         self.selected_version = None
         self.selected_sample = None
+        self._evaluation_report = None
+        self._evaluation_context = None
         self.integrity_label.setText("来源尚未验证")
+        self._render_evaluation()
         self._emit_overlay()
         self._update_controls()
 
@@ -833,6 +895,13 @@ class DatasetWorkflowPanel(QWidget):
         self.verify_button.setEnabled(
             self.selected_version is not None and self.source_root is not None
         )
+        self.evaluate_button.setEnabled(
+            self.selected_version is not None
+            and self.selected_sample is not None
+            and self.source_root is not None
+            and not self.has_running_tasks
+        )
+        self.export_evaluation_button.setEnabled(self._current_evaluation() is not None)
         self.save_annotation_button.setEnabled(
             self.annotation_mode
             and valid_tip
@@ -873,6 +942,187 @@ class DatasetWorkflowPanel(QWidget):
         self._update_controls()
         worker.start()
 
+    def _confirm_and_evaluate(self) -> None:
+        answer = QMessageBox.question(
+            self,
+            "运行离线评估",
+            "评估会重新验证版本、来源文件、sidecar 和 fingerprint。\n\n"
+            "请确认每个样本的初始静止基线均已人工审核为 reviewed no_event。"
+            "未满足基线契约时评估会失败。继续运行？",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if answer == QMessageBox.StandardButton.Yes:
+            self.run_evaluation()
+
+    def run_evaluation(self) -> None:
+        if (
+            self.selected_version is None
+            or self.source_root is None
+            or self.selected_sample is None
+        ):
+            return
+        parent = self.selected_version
+        archive_path = parent["path"]
+        source_root = self.source_root
+        self._evaluation_report = None
+        self._evaluation_context = None
+        self._render_evaluation()
+        context = self._write_context(parent)
+        self.evaluation_summary.setText("后台重新验证来源并运行确定性评估…")
+        self._start_task(
+            "evaluate_dataset",
+            context,
+            lambda: evaluate_dataset(archive_path, source_root),
+        )
+
+    def _render_evaluation(self) -> None:
+        sample = self._current_evaluation()
+        self.evaluation_events.setRowCount(0)
+        self.export_evaluation_button.setEnabled(sample is not None)
+        if sample is None or self._evaluation_report is None:
+            self.evaluation_summary.setText("尚无当前版本评估结果")
+            self._emit_overlay()
+            return
+        offsets = sample["start_offset_s"]
+        strata_summary = " | ".join(
+            f"{kind}: {item['sample_count']} samples TP/FP/FN "
+            f"{item['tp']}/{item['fp']}/{item['fn']} P/R/F1 "
+            f"{_fmt_metric(item['precision'])}/{_fmt_metric(item['recall'])}/"
+            f"{_fmt_metric(item['f1'])} FP/h {_fmt_metric(item['false_positives_per_hour'])}"
+            for kind, item in self._evaluation_report["source_strata"].items()
+        )
+        self.evaluation_summary.setText(
+            f"{self._evaluation_report['dataset_id']} v{self._evaluation_report['dataset_version']} · "
+            f"样本 {sample['sample_id']} ({sample['source_kind']}) · "
+            f"版本 SHA-256 {self._evaluation_report['dataset_archive_sha256']}\n"
+            f"录制 SHA-256 {sample['recording_sha256']} · "
+            f"sidecar SHA-256 {sample['sidecar_sha256'] or '无'} · "
+            f"fingerprint SHA-256 {sample['recording_fingerprint']['sha256']}\n"
+            f"验证：{self._evaluation_report['verification']['status']} · "
+            f"检测器 {sample['algorithm_id']} {sample['algorithm_version']} · "
+            f"ACC 配置 {sample['detector_configuration']}\n"
+            f"样本 TP/FP/FN {sample['tp']}/{sample['fp']}/{sample['fn']}，"
+            f"重复触发 {sample['duplicate_trigger_fp']}，Precision/Recall/F1 "
+            f"{_fmt_metric(sample['precision'])}/{_fmt_metric(sample['recall'])}/"
+            f"{_fmt_metric(sample['f1'])}，FP/hour "
+            f"{_fmt_metric(sample['false_positives_per_hour'])}；"
+            f"候选歧义检测 {sample['unmatched_ambiguous_detections']}，"
+            f"评分范围外检测 {sample['out_of_scored_scope_detections']}；"
+            f"有效审核 {sample['effective_reviewed_seconds']:.3f}s，"
+            f"排除时长 {sum(sample['excluded_seconds_by_reason'].values()):.3f}s；"
+            f"起点偏差 median/P95 signed, absolute "
+            f"{_fmt_metric(offsets['signed']['median'])}/{_fmt_metric(offsets['signed']['p95'])}, "
+            f"{_fmt_metric(offsets['absolute']['median'])}/{_fmt_metric(offsets['absolute']['p95'])}s；"
+            f"终点偏差 median/P95 signed, absolute "
+            f"{_fmt_metric(sample['end_offset_s']['signed']['median'])}/"
+            f"{_fmt_metric(sample['end_offset_s']['signed']['p95'])}, "
+            f"{_fmt_metric(sample['end_offset_s']['absolute']['median'])}/"
+            f"{_fmt_metric(sample['end_offset_s']['absolute']['p95'])}s\n"
+            f"来源分层：{strata_summary}\n"
+            "simulated/measured/unspecified 分层独立，不构成真实性能结论。"
+        )
+        matched_annotation_ids = {item["annotation_id"] for item in sample["matches"]}
+        baseline_end = sample["quiet_baseline_window"]["end_s"]
+        false_negative_ids: set[str] = set()
+        if self.selected_version is not None:
+            for annotation in self.selected_version["active_annotations"]:
+                if (
+                    annotation["sample_id"] == sample["sample_id"]
+                    and annotation["status"] == "reviewed"
+                    and annotation["label"] in EVENT_LABELS
+                    and annotation["end_time_s"] > baseline_end
+                    and annotation["annotation_id"] not in matched_annotation_ids
+                ):
+                    false_negative_ids.add(annotation["annotation_id"])
+                    self._add_evaluation_row(
+                        "FN 漏检",
+                        annotation["start_time_s"],
+                        annotation["end_time_s"],
+                        annotation["annotation_id"],
+                        annotation["label"],
+                        "已审核事件无匹配检测",
+                    )
+            for annotation in self.selected_version["active_annotations"]:
+                if (
+                    annotation["sample_id"] == sample["sample_id"]
+                    and annotation["annotation_id"] not in matched_annotation_ids
+                    and annotation["annotation_id"] not in false_negative_ids
+                ):
+                    if annotation["status"] == "reviewed" and annotation["label"] == "no_event":
+                        row_status = "已审核负例覆盖"
+                        detail = "纳入审核覆盖时长；区间内没有标注目标事件"
+                    else:
+                        row_status = f"未评分 · {annotation['status']}"
+                        detail = "不进入 TP/FP/FN；人工审核状态保留"
+                    self._add_evaluation_row(
+                        row_status,
+                        annotation["start_time_s"],
+                        annotation["end_time_s"],
+                        annotation["annotation_id"],
+                        annotation["label"] or "（无标签）",
+                        detail,
+                    )
+        for event in sample["detected_events"]:
+            detail = event["status"]
+            if event["annotation_id"]:
+                detail += f" → {event['annotation_id']}"
+            elif event["candidate_annotation_ids"]:
+                detail += "; 候选 " + ", ".join(event["candidate_annotation_ids"])
+            self._add_evaluation_row(
+                event["status"],
+                event["start_time_s"],
+                event["end_time_s"],
+                event["event_id"],
+                "检测事件",
+                detail,
+            )
+        self._emit_overlay()
+
+    def _add_evaluation_row(
+        self, status: str, start: float, end: float, identifier: str, label: str, detail: str
+    ) -> None:
+        row = self.evaluation_events.rowCount()
+        self.evaluation_events.insertRow(row)
+        values = (status, f"{start:.6f}–{end:.6f}", identifier, label, detail)
+        for column, value in enumerate(values):
+            cell = QTableWidgetItem(value)
+            cell.setData(Qt.ItemDataRole.UserRole, (start, end))
+            self.evaluation_events.setItem(row, column, cell)
+
+    def _select_evaluation_row(self, row: int, _column: int) -> None:
+        if self.selected_sample is None or not self._sample_is_loaded():
+            self.message_label.setText("请先加载此样本的已验证 ACC 波形，再定位评估事件。")
+            return
+        item = self.evaluation_events.item(row, 0)
+        if item is None:
+            return
+        start, end = item.data(Qt.ItemDataRole.UserRole)
+        self.set_time_selection(start, end)
+        self.selection_requested.emit(start, end)
+
+    def _export_evaluation_report(self) -> None:
+        if self._current_evaluation() is None or self._evaluation_report is None:
+            return
+        default_name = (
+            f"{self._evaluation_report['dataset_id']}-v"
+            f"{self._evaluation_report['dataset_version']}-evaluation.json"
+        )
+        path, _ = QFileDialog.getSaveFileName(
+            self,
+            "导出当前版本评估报告",
+            str((self.workspace or Path.cwd()) / default_name),
+            "JSON (*.json)",
+        )
+        if not path:
+            return
+        try:
+            written = write_evaluation_report(path, self._evaluation_report)
+        except DatasetError as exc:
+            QMessageBox.warning(self, "导出失败", str(exc))
+            return
+        self.message_label.setText(f"已导出当前不可变版本的评估报告：{written}")
+
     def _task_succeeded(self, task_id: int, action: str, result: object, context: object) -> None:
         if action == "scan_workspace":
             path, generation = context
@@ -907,6 +1157,8 @@ class DatasetWorkflowPanel(QWidget):
             if self._context_generation != generation:
                 return
             self.selected_version = result
+            self._evaluation_report = None
+            self._evaluation_context = None
             self._populate_samples()
             self._clear_selected_sample()
             if self._pending_sample_id is not None:
@@ -914,6 +1166,27 @@ class DatasetWorkflowPanel(QWidget):
                 self._pending_sample_id = None
                 self._select_sample_by_id(sample_id)
             self.message_label.setText(f"已打开 {Path(path).name}；来源文件尚未验证。")
+            return
+        if action == "evaluate_dataset":
+            generation, workspace, archive, archive_sha, sample_id, source_root = context
+            if not self._context_matches(
+                generation, workspace, archive, archive_sha, sample_id, source_root
+            ):
+                return
+            report = result
+            if (
+                report["dataset_archive_sha256"] != archive_sha
+                or report["verification"]["archive_sha256"] != archive_sha
+                or report["dataset_version"] != self.selected_version["dataset_version"]
+            ):
+                self.evaluation_summary.setText("评估结果归档哈希与当前版本不一致，已丢弃结果。")
+                return
+            self._evaluation_report = report
+            self._evaluation_context = (archive, archive_sha)
+            self._render_evaluation()
+            self.message_label.setText(
+                "完整性验证和确定性事件评估完成；报告绑定当前 ZIP 哈希及各样本检测配置。"
+            )
             return
         if action == "load_sample":
             generation, workspace, archive, archive_sha, sample_id, source_root = context
@@ -978,7 +1251,11 @@ class DatasetWorkflowPanel(QWidget):
             return
 
     def _task_failed(self, _task_id: int, action: str, message: str, context: object) -> None:
-        if action in {"load_sample", "verify_sources"} and not self._context_matches(*context):
+        if action in {
+            "load_sample",
+            "verify_sources",
+            "evaluate_dataset",
+        } and not self._context_matches(*context):
             return
         if action in {"add_sample", "append_annotation"}:
             generation, workspace = context[0], context[1]
@@ -998,6 +1275,13 @@ class DatasetWorkflowPanel(QWidget):
                 return
         if action == "verify_sources" or action == "load_sample":
             self.integrity_label.setText(f"完整性验证失败：{message}")
+            self._evaluation_report = None
+            self._evaluation_context = None
+            self._render_evaluation()
+        if action == "evaluate_dataset":
+            self._evaluation_report = None
+            self._evaluation_context = None
+            self.evaluation_summary.setText(f"验证/评估失败：{message}")
         self.message_label.setText(f"{action} 失败：{message}")
         self._update_controls()
 
@@ -1062,3 +1346,7 @@ def _verify_archive(
     if result["archive_sha256"] != expected_archive_sha256:
         raise DatasetError("selected dataset archive changed; reopen the workspace")
     return result
+
+
+def _fmt_metric(value: float | None) -> str:
+    return "N/A" if value is None else f"{value:.4g}"
