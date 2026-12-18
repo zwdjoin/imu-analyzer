@@ -169,6 +169,8 @@ def test_event_detection_evaluation_uses_manual_label_and_never_classifies_behav
     assert sample["fp"] == 0
     assert sample["fn"] == 0
     assert sample["per_label_detection_recall"]["impact"]["recall"] == 1
+    assert sample["detected_events"][0]["status"] == "matched_tp"
+    assert sample["detected_events"][0]["annotation_id"] == sample["matches"][0]["annotation_id"]
     assert sample["claim_boundary"].startswith("event detection only")
     assert report["performance_claim"].startswith("not a behavior-classification result")
 

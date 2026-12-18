@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
     QComboBox,
+    QDockWidget,
     QDoubleSpinBox,
     QFileDialog,
     QFormLayout,
@@ -38,6 +39,7 @@ from PySide6.QtWidgets import (
 from .analysis import calculate_sensor_time_domain_features, calculate_statistics
 from .calibration import calibrate_sensor, load_calibration_bundle, separate_dynamic_component
 from .csv_io import CsvFormatError
+from .dataset_ui import DatasetWorkflowPanel
 from .events import (
     EventDetectionConfig,
     detect_vibration_events,
@@ -228,6 +230,7 @@ class MainWindow(QMainWindow):
         self.frequency_input.setValue(8)
         self.frequency_input.setSuffix(" Hz tone")
         self.load_button = QPushButton("Load CSV/JSON")
+        self.dataset_workflow_button = QPushButton("Offline dataset / annotation")
         self.simulate_button = QPushButton("Generate sample")
         self.live_capture_button = QPushButton("Start TCP capture")
         self.collector_capture_button = QPushButton("Listen for Collector")
@@ -355,7 +358,7 @@ class MainWindow(QMainWindow):
         self.playhead.setEnabled(False)
         for widget in (self.sensor_selector, self.scenario_selector, self.seed_label, self.seed_selector,
                        self.duration_input,
-                       self.load_button, self.simulate_button, self.live_capture_button,
+                       self.load_button, self.dataset_workflow_button, self.simulate_button, self.live_capture_button,
                        self.collector_capture_button,
                        self.stop_capture_button, self.save_button,
                        self.play_button, self.pause_button):
@@ -510,6 +513,8 @@ class MainWindow(QMainWindow):
         self.analysis_results.setPlaceholderText("Selected-window features and spectrum will appear here.")
         layout.addWidget(self.analysis_results)
         self._last_analysis_report: dict[str, object] | None = None
+        self._dataset_annotation_mode = False
+        self._dataset_overlay_items: list[tuple[pg.PlotWidget, pg.LinearRegionItem]] = []
         self._capture_thread: _LiveCaptureThread | None = None
         self._diagnostic_thread: _DiagnosticExportThread | None = None
         self._live_series = {
@@ -518,7 +523,23 @@ class MainWindow(QMainWindow):
         }
         self.setCentralWidget(central)
 
-        self.sensor_selector.currentIndexChanged.connect(self._refresh_view)
+        self.dataset_panel = DatasetWorkflowPanel(self)
+        self.dataset_dock = QDockWidget("离线数据集与人工标注", self)
+        self.dataset_dock.setObjectName("datasetWorkflowDock")
+        self.dataset_dock.setMinimumWidth(360)
+        self.dataset_dock.setWidget(self.dataset_panel)
+        self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.dataset_dock)
+        self.dataset_dock.hide()
+        self.dataset_panel.mode_changed.connect(self._set_dataset_mode)
+        self.dataset_panel.recording_requested.connect(self._load_dataset_recording)
+        self.dataset_panel.recording_cleared.connect(self._clear_dataset_recording)
+        self.dataset_panel.selection_requested.connect(self._set_dataset_selection)
+        self.dataset_panel.overlay_changed.connect(self._draw_dataset_overlay)
+        self.dataset_panel.close_safe.connect(self.close)
+        self.dataset_dock.visibilityChanged.connect(self.dataset_panel.set_active)
+
+        self.sensor_selector.currentIndexChanged.connect(self._sensor_view_changed)
+        self.dataset_workflow_button.clicked.connect(self._toggle_dataset_workflow)
         self.play_button.clicked.connect(self._start_playback)
         self.pause_button.clicked.connect(self._pause_playback)
         self.playhead.valueChanged.connect(self._seek_playhead)
@@ -590,6 +611,114 @@ class MainWindow(QMainWindow):
             line.setVisible(True)
         self.source_label.setText(f"Source: {recording.source}")
         self._refresh_view()
+
+    def _toggle_dataset_workflow(self) -> None:
+        self.dataset_dock.setVisible(not self.dataset_dock.isVisible())
+
+    def _set_dataset_mode(self, mode: str) -> None:
+        self._dataset_annotation_mode = mode == "annotation"
+        self.events_table.setVisible(not self._dataset_annotation_mode)
+        self.detect_events_checkbox.setEnabled(not self._dataset_annotation_mode)
+        if self._dataset_annotation_mode:
+            self.detect_events_checkbox.setChecked(False)
+            self._invalidate_analysis()
+        self.dataset_panel._update_controls()
+
+    def _load_dataset_recording(self, recording: ImuRecording, path: str, start_s: float, end_s: float) -> None:
+        self.set_recording(recording)
+        self.recording_path = Path(path)
+        self.sensor_selector.setCurrentIndex(self.sensor_selector.findData("acceleration"))
+        self._syncing_selection_regions = True
+        try:
+            for region in self.range_regions:
+                region.setRegion((start_s, end_s))
+        finally:
+            self._syncing_selection_regions = False
+        self.dataset_panel.set_time_selection(start_s, end_s)
+        self._set_playhead_time(start_s)
+        self._update_statistics()
+
+    def _clear_dataset_recording(self) -> None:
+        self.playback_timer.stop()
+        self.recording = None
+        self.recording_path = None
+        self.play_button.setEnabled(False)
+        self.pause_button.setEnabled(False)
+        self.playhead.setRange(0, 0)
+        self.playhead.setEnabled(False)
+        for curve in (*self.curves, *self.filtered_curves):
+            curve.setData([], [])
+        self._syncing_selection_regions = True
+        try:
+            for region in self.range_regions:
+                region.setBounds((0.0, 1.0))
+                region.setRegion((0.0, 1.0))
+        finally:
+            self._syncing_selection_regions = False
+        for label in (self.x_statistic, self.y_statistic, self.z_statistic):
+            label.setText("—")
+        self.source_label.setText("Select and load a verified dataset sample.")
+        self._invalidate_analysis()
+        self._draw_dataset_overlay(None)
+
+    def _set_dataset_selection(self, start_s: float, end_s: float) -> None:
+        if self.recording is None:
+            return
+        self._syncing_selection_regions = True
+        try:
+            for region in self.range_regions:
+                region.setRegion((start_s, end_s))
+        finally:
+            self._syncing_selection_regions = False
+        self._update_statistics()
+
+    def _draw_dataset_overlay(self, overlay: object) -> None:
+        for plot, item in self._dataset_overlay_items:
+            plot.removeItem(item)
+        self._dataset_overlay_items.clear()
+        if not overlay or not self._dataset_annotation_mode:
+            return
+        for start, end in overlay["unreviewed_gaps"]:
+            self._add_dataset_regions(start, end, brush=pg.mkBrush(120, 120, 120, 35), dotted=True)
+        colors = {
+            "reviewed": (36, 155, 90, 45),
+            "disputed": (221, 150, 30, 55),
+            "unjudgeable": (190, 70, 70, 50),
+            "unlabeled": (100, 120, 160, 40),
+        }
+        for annotation in overlay["annotations"]:
+            brush_color = (
+                (107, 90, 170, 55)
+                if annotation["label"] == "unknown"
+                else (58, 140, 170, 45)
+                if annotation["label"] == "no_event"
+                else colors[annotation["status"]]
+            )
+            self._add_dataset_regions(
+                annotation["start_time_s"],
+                annotation["end_time_s"],
+                brush=pg.mkBrush(*brush_color),
+            )
+
+    def _add_dataset_regions(self, start: float, end: float, *, brush, dotted: bool = False) -> None:
+        for plot in self.plots:
+            region = pg.LinearRegionItem(
+                values=(start, end), movable=False, brush=brush,
+                pen=pg.mkPen("#777777", style=Qt.PenStyle.DotLine) if dotted else None,
+            )
+            region.setZValue(3 if dotted else 4)
+            plot.addItem(region)
+            self._dataset_overlay_items.append((plot, region))
+
+    def _sensor_view_changed(self, *_args: object) -> None:
+        self._refresh_view()
+        is_acceleration = self.sensor_selector.currentData() == "acceleration"
+        self.dataset_panel.set_acceleration_view(is_acceleration)
+        if is_acceleration and self.dataset_panel.selected_sample is not None:
+            self._set_dataset_selection(
+                self.dataset_panel.start_input.value(), self.dataset_panel.end_input.value()
+            )
+        self.dataset_panel._emit_overlay()
 
     def _recording_bounds(self) -> tuple[float, float]:
         assert self.recording is not None
@@ -670,6 +799,23 @@ class MainWindow(QMainWindow):
             self._syncing_selection_regions = False
         self._invalidate_analysis()
         self._update_statistics()
+        if (
+            hasattr(self, "dataset_panel")
+            and self.sensor_selector.currentData() == "acceleration"
+        ):
+            start, end = sorted(source_region.getRegion())
+            self.dataset_panel.set_time_selection(start, end)
+            corrected = (
+                self.dataset_panel.start_input.value(),
+                self.dataset_panel.end_input.value(),
+            )
+            if abs(start - corrected[0]) > 1e-9 or abs(end - corrected[1]) > 1e-9:
+                self._syncing_selection_regions = True
+                try:
+                    for region in self.range_regions:
+                        region.setRegion(corrected)
+                finally:
+                    self._syncing_selection_regions = False
 
     def _refresh_view(self) -> None:
         if self.recording is None:
@@ -1576,6 +1722,9 @@ class MainWindow(QMainWindow):
                 event.ignore()
                 self.status_label.setText("Waiting for the current TCP read to finish before closing.")
                 return
+        if not self.dataset_panel.request_close():
+            event.ignore()
+            return
         super().closeEvent(event)
 
 

@@ -3,9 +3,7 @@
 from __future__ import annotations
 
 import json
-import os
 import sys
-from pathlib import Path
 from typing import Any
 
 from .dataset import (
@@ -16,6 +14,7 @@ from .dataset import (
     create_dataset,
     evaluate_dataset,
     verify_dataset,
+    write_evaluation_report,
 )
 
 
@@ -43,20 +42,6 @@ def _render_text(report: dict[str, Any]) -> str:
 
 def _number(value: Any) -> str:
     return "N/A" if value is None else f"{value:.6g}"
-
-
-def _write_new_report(path: Path, report: dict[str, Any]) -> None:
-    try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with path.open("x", encoding="utf-8", newline="") as stream:
-            json.dump(report, stream, ensure_ascii=False, indent=2, allow_nan=False)
-            stream.write("\n")
-            stream.flush()
-            os.fsync(stream.fileno())
-    except FileExistsError as exc:
-        raise DatasetError(f"report output already exists: {path}") from exc
-    except (OSError, TypeError, ValueError) as exc:
-        raise DatasetError(f"cannot write evaluation report: {exc}") from exc
 
 
 def _emit(value: Any) -> None:
@@ -112,7 +97,7 @@ def run_dataset(args: Any) -> int:
         if args.dataset_command == "evaluate":
             report = evaluate_dataset(args.archive, args.source_root)
             if args.report is not None:
-                _write_new_report(args.report, report)
+                write_evaluation_report(args.report, report)
             rendered = (
                 json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
                 if args.format == "json"

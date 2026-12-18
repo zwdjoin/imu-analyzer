@@ -8,6 +8,18 @@
 2. 每个版本是一个仅含 `manifest.json` 和 `annotations.jsonl` 的 ZIP 包。它记录 schema/taxonomy 版本、样本引用、标注行摘要、父版本、父归档 SHA-256 和修订原因。新包先写同目录临时文件并 fsync，再以文件系统原子 no-replace 发布；目标已存在时失败。原版本永不改写。
 3. 原始录制文件及 sidecar 位于用户显式给定的 source root 外部；数据集仅保存 root 内相对路径、字节 SHA-256、sidecar SHA-256（若存在）及现有 `recording_fingerprint`。source root 的绝对路径、原始 source 字符串和 recording metadata 不复制进数据集。
 
+## 桌面工作流（2026-12-20 后续授权）
+
+在现有 PySide6/pyqtgraph `MainWindow` 内增加右侧可折叠数据集工作区，不创建独立应用或重构主窗口。新增 `dataset_workspace` 作为协调层：扫目录并检查单一 dataset_id、连续版本号、父归档 SHA-256 链及不含符号链接的常规 ZIP；追加操作要求所选父版本仍为无歧义最新 tip、归档摘要一致且下一个目标不存在，依旧调用 `dataset.py` 的原子 no-replace API。来源 root 与数据集工作目录由用户分别选择，来源永不复制或写入。
+
+浏览/标注模式只显示人工标注和人工审核空白覆盖；算法检测默认隐藏，点击进入评估页才启用评估显示。ACC 是事件时间基准，GYRO 仅供上下文浏览且不假定时钟同步。已审核、争议、不可判断、未标注与未审核间隙以不同视觉样式表示；间隙是即时计算的覆盖补集，不持久化成 `no_event`。编辑字段仅使用当前数据契约标签/状态，`reviewed` 需要标签，`unlabeled` 不带标签，`unjudgeable` 仅允许 unknown；完整审核的负例只能显式选 `reviewed/no_event`。保存修订时 `supersedes` 指向所选活动记录，变化原因、依据与 pseudonym 依原 API 写入新 ZIP。
+
+耗时验证、录制读取、归档扫描和评估使用 `QThread`；每个任务捕获工作目录、归档路径/hash、样本与选择代号，完成时仅在界面上下文一致时应用结果。写入操作串行，不强制终止运行线程；关闭窗口时等待任务完成。第二批评估结果必须调用同一公开底层 evaluator；若暴露全部检测项，仅新增报告字段，不变更既有匹配算法或评分。报告导出绑定输入版本、样本、算法配置和输入摘要，并以 exclusive create 防止覆盖。
+
+批次一验收：GUI 创建/打开工作目录，正确拒绝损坏、缺祖先、版本分叉/重复及父哈希不符；引用并校验源文件后将录制加载到 ACC 波形；精确修正区间并保存标签/审核/pseudonym/依据/修订原因和 supersedes；原始文件、sidecar、父 ZIP 字节不变；unknown/disputed/unjudgeable/unlabeled 与未审核间隙区分且没有隐式负例；切换 GYRO 时禁止提交标注；线程结果随样本/版本切换被丢弃。
+
+批次二验收：来源文件、sidecar、fingerprint 任一变化都会阻止检测评估；GUI 调用现有检测器和确定性评估器并显示全部事件及匹配状态；GUI/CLI 对同版本核心计数与指标一致；分母为零显示 N/A；点击结果定位 ACC 波形；报告 JSON 与界面使用一致数据并不可覆盖已有文件；模拟来源分层、完整性失败与后台任务状态有自动化覆盖。Qt 离屏测试证明控件/API 流程，不等同真实桌面用户验收。
+
 ## Schema 与隐私
 
 - manifest 顶层字段固定为 schema=`imu_analyzer_annotation_dataset`、schema_version=1、dataset_id、dataset_version、parent、created_at_utc、change_reason、taxonomy、samples、annotations_sha256。taxonomy `imu_behavior_v1` 为每个标签保存 meaning/includes/excludes；未知字段、重复 JSON key、非有限数、重复 ID 和错误版本均拒绝。
