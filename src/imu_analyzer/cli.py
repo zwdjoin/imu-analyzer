@@ -213,6 +213,46 @@ def _parser() -> argparse.ArgumentParser:
     )
     fit_calibration.add_argument("output", type=Path, help="loadable calibration bundle JSON output")
 
+    dataset = commands.add_parser(
+        "dataset", help="manage immutable offline annotation datasets and evaluate event detection"
+    )
+    dataset_commands = dataset.add_subparsers(dest="dataset_command", required=True)
+    dataset_init = dataset_commands.add_parser("init", help="create an empty immutable dataset version")
+    dataset_init.add_argument("output", type=Path, help="new dataset version ZIP; existing targets are never overwritten")
+    dataset_init.add_argument("--dataset-id", required=True)
+    dataset_init.add_argument("--reason", default="Initial dataset version")
+    dataset_import = dataset_commands.add_parser("add-sample", help="add an existing recording reference as a new version")
+    dataset_import.add_argument("parent", type=Path, help="parent dataset ZIP")
+    dataset_import.add_argument("output", type=Path, help="new dataset version ZIP; existing targets are never overwritten")
+    dataset_import.add_argument("--source-root", type=Path, required=True, help="explicit root containing the recording and CSV sidecar")
+    dataset_import.add_argument("--recording", type=Path, required=True, help="recording path, relative to source root or within it")
+    dataset_import.add_argument("--sample-id", required=True)
+    dataset_import.add_argument("--analysis-start", type=float)
+    dataset_import.add_argument("--analysis-end", type=float)
+    dataset_import.add_argument("--quiet-baseline-seconds", type=float, default=0.5)
+    dataset_import.add_argument("--sensor-context", type=Path, help="JSON object with allowlisted sensor/mount context")
+    dataset_import.add_argument("--reason", required=True)
+    dataset_label = dataset_commands.add_parser("annotate", help="append or revise an annotation in a new dataset version")
+    dataset_label.add_argument("parent", type=Path)
+    dataset_label.add_argument("output", type=Path)
+    dataset_label.add_argument("--sample-id", required=True)
+    dataset_label.add_argument("--start", type=float, required=True)
+    dataset_label.add_argument("--end", type=float, required=True)
+    dataset_label.add_argument("--label", choices=("impact", "scrape_or_sustained_contact", "normal_vehicle_operation", "environmental_or_road_vibration", "no_event", "unknown"))
+    dataset_label.add_argument("--status", choices=("unlabeled", "reviewed", "disputed", "unjudgeable"), required=True)
+    dataset_label.add_argument("--annotator-id", help="non-identifying local pseudonym")
+    dataset_label.add_argument("--basis", default="", help="short non-identifying annotation rationale")
+    dataset_label.add_argument("--supersedes", help="annotation ID being corrected in this new version")
+    dataset_label.add_argument("--reason", required=True, help="dataset revision reason")
+    dataset_verify = dataset_commands.add_parser("verify", help="verify archive, input bytes, sidecars and fingerprints")
+    dataset_verify.add_argument("archive", type=Path)
+    dataset_verify.add_argument("--source-root", type=Path, required=True)
+    dataset_evaluate = dataset_commands.add_parser("evaluate", help="evaluate deterministic event detection against reviewed labels")
+    dataset_evaluate.add_argument("archive", type=Path)
+    dataset_evaluate.add_argument("--source-root", type=Path, required=True)
+    dataset_evaluate.add_argument("--report", type=Path, help="new JSON report path; existing files are never overwritten")
+    dataset_evaluate.add_argument("--format", choices=("text", "json"), default="text")
+
     commands.add_parser("gui", help="open the desktop waveform viewer")
 
     analyze = commands.add_parser("analyze", help="analyze selected data and emit raw/derived JSON results")
@@ -269,6 +309,10 @@ def _parser() -> argparse.ArgumentParser:
 def run(arguments: Sequence[str] | None = None) -> int:
     parser = _parser()
     args = parser.parse_args(arguments)
+    if args.command == "dataset":
+        from .dataset_cli import run_dataset
+
+        return run_dataset(args)
     try:
         if args.command == "gui":
             from .ui import main

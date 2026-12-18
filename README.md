@@ -141,6 +141,36 @@ The desktop **Start TCP capture** action asks for host, port, finite duration an
 
 The independent embedded `imu-collector` is tracked as the M4 requirement [REQ-IMU-045](docs/PRODUCT_REQUIREMENTS.md#req-imu-045-独立嵌入式-imu-collector-与-ubuntu-实时接收). C1–C4 are integrated in PRs #38–#41. The Collector provides read-only sysfs polling, bounded reconnect, acknowledgements after host writes, receiver integrity diagnostics, restricted lifecycle commands, and virtual IIO-to-TCP software coverage. It does not open a physical IIO buffer. See [Embedded IMU Collector](docs/EMBEDDED_IMU_COLLECTOR.md), [TCP v1 contract](docs/EMBEDDED_COLLECTOR_TCP_V1.md), and the [M4 TBOX deployment and read-only verification steps](docs/M4_HW_DEPLOYMENT.md). Python zipapp portability avoids native ARM64 compilation, but only target execution can establish TBOX compatibility; no actual TBOX run is claimed.
 
+## M5-A/M5-B offline annotation datasets and event evaluation
+
+REQ-IMU-030 provides immutable offline ZIP dataset versions containing a strict JSON manifest and append-only JSONL annotation history. The dataset references source recordings beneath an explicit source root; it does not copy or modify recording files. Every import and evaluation checks source bytes, CSV sidecar bytes where present, and the existing canonical recording fingerprint. A version is published atomically with no-replace semantics; a revision creates a new ZIP and keeps its parent unchanged.
+
+For a simulated CLI walkthrough, create a known still recording, import it, explicitly mark the reviewed interval as `no_event`, and evaluate the detector:
+
+```bash
+mkdir -p work/req030-demo/source
+.venv/bin/imu-analyzer simulate work/req030-demo/source/still.json \
+  --scenario still --duration 3 --seed 123
+.venv/bin/imu-analyzer dataset init work/req030-demo/dataset-v1.zip \
+  --dataset-id simulated-still-demo
+.venv/bin/imu-analyzer dataset add-sample \
+  work/req030-demo/dataset-v1.zip work/req030-demo/dataset-v2.zip \
+  --source-root work/req030-demo/source --recording still.json --sample-id SIM-001 \
+  --quiet-baseline-seconds 0.5 \
+  --reason "Import a seeded simulated still recording"
+.venv/bin/imu-analyzer dataset annotate \
+  work/req030-demo/dataset-v2.zip work/req030-demo/dataset-v3.zip \
+  --sample-id SIM-001 --start 0 --end 2.99 --label no_event --status reviewed \
+  --annotator-id demo-reviewer --basis "Known still fixture; reviewed for this CLI example" \
+  --reason "Add explicit reviewed coverage"
+.venv/bin/imu-analyzer dataset verify work/req030-demo/dataset-v3.zip \
+  --source-root work/req030-demo/source
+.venv/bin/imu-analyzer dataset evaluate work/req030-demo/dataset-v3.zip \
+  --source-root work/req030-demo/source --report work/req030-demo/evaluation.json
+```
+
+The example is simulated software evidence only. `unknown`, `disputed`, `unlabeled`, and `unjudgeable` intervals are excluded from scored coverage and never become negative examples. Only explicit reviewed `no_event` intervals provide confirmed negative coverage. Evaluation reports event detection metrics, not behavior classification; `simulated`, `measured`, and `unspecified` sources remain separate. A recorded `measured` declaration is not an independent audit. Matching uses the frozen `event_window_match_v1` rule in [the REQ-IMU-030 design contract](docs/architecture/REQ_IMU_030_DATASET_EVALUATION.md).
+
 ## R&D references
 - [Architecture](docs/ARCHITECTURE.md)
 - [Signal analysis](docs/SIGNAL_ANALYSIS.md)

@@ -1,0 +1,54 @@
+{
+  "status": "VALID_WITH_HISTORICAL_WARNINGS",
+  "exit_code": 0,
+  "schema_version": 1,
+  "revision": 100,
+  "issues": [],
+  "historical_evidence_warnings": [
+    {
+      "record": "TEST-M4-COLLECTOR-C2-PY310-C11CC4B",
+      "kind": "COMMIT_OBJECT_UNAVAILABLE",
+      "message": "TEST-M4-COLLECTOR-C2-PY310-C11CC4B: commit object unavailable"
+    },
+    {
+      "record": "TEST-M4-COLLECTOR-C2-FULL-PY311-C11CC4B",
+      "kind": "COMMIT_OBJECT_UNAVAILABLE",
+      "message": "TEST-M4-COLLECTOR-C2-FULL-PY311-C11CC4B: commit object unavailable"
+    },
+    {
+      "record": "TEST-M4-COLLECTOR-C2-RUFF-C11CC4B",
+      "kind": "COMMIT_OBJECT_UNAVAILABLE",
+      "message": "TEST-M4-COLLECTOR-C2-RUFF-C11CC4B: commit object unavailable"
+    },
+    {
+      "record": "TEST-M4-COLLECTOR-C2-FORMAT-C11CC4B",
+      "kind": "COMMIT_OBJECT_UNAVAILABLE",
+      "message": "TEST-M4-COLLECTOR-C2-FORMAT-C11CC4B: commit object unavailable"
+    }
+  ],
+  "counts": {
+    "changes": 7,
+    "tasks": 35,
+    "tests": 245
+  },
+  "task_revisions": {},
+  "execution": {
+    "status": "INCOMPLETE",
+    "incomplete_tasks": [
+      "M1-PLATFORM-ACCEPTANCE",
+      "M4-STREAM-RECORDER",
+      "M4-HW01-SYSFS-POLLING",
+      "M4-EMBEDDED-COLLECTOR-C4",
+      "M4-EMBEDDED-COLLECTOR-C5",
+      "M4-LOCAL-VALIDATION-EDITION",
+      "M4-LOCAL-VALIDATION-MAINLINE-INTEGRATION",
+      "M4-C5-PLAN-DIGEST-ISSUE52",
+      "M4-C5-PLAN-DIGEST-SYMLINK-ISSUE52"
+    ]
+  },
+  "acceptance": {
+    "status": "NOT_ASSESSED",
+    "reason": "进度检查只验证记录一致性，不代表产品验收"
+  },
+  "notice": "Coordination records only; no authenticated approval, test execution, task lease or formal acceptance."
+}

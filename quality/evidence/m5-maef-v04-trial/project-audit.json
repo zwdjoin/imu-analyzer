@@ -1,0 +1,18 @@
+{
+  "root": "/workspace/maef-v04-imu-fixture",
+  "branch": "feature/req-imu-030-dataset-evaluation",
+  "commit": "70a3ed1c682b6a8e01e02f65efbf3d8781915a34",
+  "dirty": false,
+  "remote": "/workspace/imu-analyzer-req030",
+  "files": {
+    "AGENTS.md": true,
+    "CONTEXT.md": false,
+    "HANDOVER.md": true,
+    "PROJECT_STATUS.md": false,
+    ".maef/project.json": true,
+    ".maef/integration.json": false,
+    ".maef/framework.lock.json": false,
+    ".maef/adapter.json": false
+  },
+  "note": "仅盘点通用项目入口文件和 Git 状态，不代表规范完整、框架兼容或产品验收通过"
+}
