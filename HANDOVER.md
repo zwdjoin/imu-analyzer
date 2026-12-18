@@ -2,12 +2,12 @@
 
 ## 当前恢复摘要：M4 软件收尾与真实硬件边界
 
-- 当前 main：`1df8e59ed7e55d2998eb52968ca1231e7bd534e9`。Collector C1–C4、现场部署工具及 OverlayFS 发布修复已合入 PR #38–#42/#45；C5 及后续 Qualcomm IIO 身份、systemd HAL 生命周期和故障恢复修复已合入 PR #46/#48/#49/#51。PR #37 的 Local Validation Edition 仍在原 PR 分支推进并合入最新 main；其当前 head/CI/评审/集成状态以 GitHub PR 为权威。
-- PR #37 提供可离线运行的 Ubuntu 本地验证流程：确定性模拟、严格版本化 JSON/CSV 导入、统一诊断 CLI/GUI 和可复制报告。原实现 `ea1a420` 的 195 项测试、独立评审和 CI 是旧 head 证据；合并最新 main 后需用最新 PR head 的测试、审阅和 CI 复核。REQ-IMU-044 保持 IMPLEMENTED，正式验收未确认；M5/M6 不在范围。
+- 当前 main：`1df8e59ed7e55d2998eb52968ca1231e7bd534e9`。Collector C1–C4、现场部署工具及 OverlayFS 发布修复已合入 PR #38–#42/#45；C5 及后续 Qualcomm IIO 身份、systemd HAL 生命周期和故障恢复修复已合入 PR #46/#48/#49/#51。PR #37 实时仍 OPEN，旧 head `109a4e14…` 曾为 CONFLICTING；本地分支已在 `bc6089fad708b24118805fa8a4887cc32fdeef47` 合并最新 main 并解决三处文档冲突，尚待推送及最新 head 门禁。
+- PR #37 提供可离线运行的 Ubuntu 本地验证流程：确定性模拟、严格版本化 JSON/CSV 导入、统一诊断 CLI/GUI 和可复制报告。原实现 `ea1a420` 的 195 项测试、独立评审和 CI 是旧 head 证据；本次集成 head 的 Python 3.11 全量为 364 passed/39 subtests，Ruff、目标文件格式检查及 MAEF requirement check 通过。MAEF revision 94 已记录精确 SHA 的功能测试与主线集成测试；progress check VALID，但两个任务仍 INCOMPLETE。新 head CI 和独立复评待完成。REQ-IMU-044 保持 IMPLEMENTED，正式验收未确认；M5/M6 不在范围。
 - M4 需求边界：REQ-IMU-024–027 为 IMPLEMENTED；REQ-IMU-028 与 REQ-IMU-045 保持 APPROVED；任何软件测试或 CI 均不等于真实硬件验收。M4 软件授权见本文件下方的 2026-12-05 决定和用户 C5 授权；不得由此扩大为本地硬件写入授权。
 - Issue #50 记录 TBOX `current_timestamp_clock` 的原始换行/NUL 表现，必须等待获准真实 Buffer 样本和时间戳证据；保持 Deferred，本轮不改 clock 语义。Issue #52 记录动态 `free_bytes` 被纳入 C5 批准计划摘要，造成计划等待期间摘要变化；这是软件复现问题，可在 M4 软件收尾中最小修复，但必须保留执行前空间复核和所有其他硬件安全字段，需专项回归及独立评审。
 - 真实硬件尚缺：本轮没有 TBOX/IIO 访问、真实 Buffer 连续采集、长时间稳定性、真实采样率/丢样、真实振动或碰撞标注样本。未经单独授权，不得写 sysfs/ODR/scale/FIFO、启停/打开真实 Buffer、打开 `/dev/iio:*`、停止或修改 Sensor HAL、访问 mirror raw 或实车测试。
-- 使用 MAEF 稳定版 `0.3.16`（`/tmp/maef-0316-venv/bin/maef`）；不试用 V0.4、不改 MAEF 源码。主线 progress revision 93 `progress check` 为 VALID；`progress recover --summary` 为 NEEDS_REVALIDATION，原因为检查点仍指向 PR #46 的历史 head/关系不明，历史记录保留。当前需求校验须在 REQ-IMU-044 集成后重跑。
+- 使用 MAEF 稳定版 `0.3.16`（`/tmp/maef-0316-venv/bin/maef`）；不试用 V0.4、不改 MAEF 源码。PR #37 merge 前 main revision 93 的 `progress recover --summary` 为 NEEDS_REVALIDATION，原因为检查点仍指向 PR #46 的历史 head/关系不明，历史记录保留。revision 95 `progress check` 为 VALID；需求校验 45 项 VALID/exit 0。PR #37 历史账本含跨实现 SHA 的测试，MAEF 0.3.16 要求新执行证据的 commit 与 task implementation_commit 完全匹配；只把能精确绑定 SHA 的测试写入当前 ledger，跨 SHA 历史继续由 PR 分支历史保留，没有改写 SHA 或冒充复测。
 - 本地初始未跟踪 `docs/reports/` 为既有工作，必须保留，不纳入本 PR。
 
 ## 当前验收决定及实施授权（2026-12-05，M4 软件研发）
