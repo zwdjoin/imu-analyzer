@@ -31,10 +31,15 @@ def test_industrial_shell_navigates_existing_workflows_and_adapts(qtbot):
     window.resize(1100, 720)
     qtbot.wait(20)
     assert not window.inspector_panel.isVisible()
+    assert not window.navigation_heading.isVisible()
     assert all(button.text() == icon for button, icon, _label in window._navigation_buttons.values())
+    window.resize(1279, 720)
+    qtbot.wait(20)
+    assert not window.inspector_panel.isVisible()
     window.resize(1366, 768)
     qtbot.wait(20)
     assert window.inspector_panel.isVisible()
+    assert window.navigation_heading.isVisible()
     assert all(label in button.text() for button, _icon, label in window._navigation_buttons.values())
 
 
@@ -67,4 +72,6 @@ def test_dual_sensor_workspace_preserves_independent_timestamps(qtbot):
     assert window.sensor_value_labels["angular_velocity"][0].text() == "X: 4 deg/s"
     assert window.sensor_display_regions["acceleration"].movable
     assert not window.sensor_display_regions["angular_velocity"].isVisible()
+    assert window.sensor_display_plots["acceleration"].getAxis("left").labelText == "Acceleration"
+    assert window.sensor_display_plots["angular_velocity"].getAxis("left").labelText == "Angular velocity"
 

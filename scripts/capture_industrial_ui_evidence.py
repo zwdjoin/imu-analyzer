@@ -96,6 +96,7 @@ def main() -> int:
     results.append(("dataset-annotation", dimensions))
 
     # Exercise the other requested client sizes with the same live MainWindow.
+    window._select_workspace("realtime")
     for width, height in ((1280, 720), (1920, 1080)):
         window.resize(width, height)
         app.processEvents()

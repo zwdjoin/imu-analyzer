@@ -482,7 +482,11 @@ class MainWindow(QMainWindow):
             section_layout.addLayout(heading)
             plot = pg.PlotWidget()
             style_plot(plot)
-            plot.setLabel("left", "Acceleration", units="g" if sensor_key == "acceleration" else "°/s")
+            plot.setLabel(
+                "left",
+                "Acceleration" if sensor_key == "acceleration" else "Angular velocity",
+                units="g" if sensor_key == "acceleration" else "°/s",
+            )
             plot.setLabel("bottom", "Sensor time", units="s")
             plot.showGrid(x=True, y=True, alpha=0.22)
             plot.setDownsampling(auto=True, mode="peak")
@@ -555,6 +559,11 @@ class MainWindow(QMainWindow):
         self.x_statistic = QLabel("—")
         self.y_statistic = QLabel("—")
         self.z_statistic = QLabel("—")
+        for value_label in (self.x_statistic, self.y_statistic, self.z_statistic):
+            value_label.setWordWrap(True)
+            value_label.setMinimumWidth(0)
+        statistics.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
+        statistics.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
         statistics.addRow("X · Peak / RMS", self.x_statistic)
         statistics.addRow("Y · Peak / RMS", self.y_statistic)
         statistics.addRow("Z · Peak / RMS", self.z_statistic)
@@ -675,9 +684,9 @@ class MainWindow(QMainWindow):
         navigation = QVBoxLayout(self.navigation_panel)
         navigation.setContentsMargins(8, 12, 8, 10)
         navigation.setSpacing(6)
-        nav_heading = QLabel("WORKSPACE")
-        nav_heading.setObjectName("mutedLabel")
-        navigation.addWidget(nav_heading)
+        self.navigation_heading = QLabel("WORKSPACE")
+        self.navigation_heading.setObjectName("mutedLabel")
+        navigation.addWidget(self.navigation_heading)
         self._navigation_buttons: dict[str, tuple[QPushButton, str, str]] = {}
         self._navigation_group = QButtonGroup(self)
         self._navigation_group.setExclusive(True)
@@ -920,7 +929,8 @@ class MainWindow(QMainWindow):
         if not hasattr(self, "main_splitter"):
             return
         width = self.width()
-        compact = width < 1120
+        compact = width < 1280
+        self.navigation_heading.setVisible(not compact)
         self.inspector_panel.setVisible(not compact)
         self.navigation_panel.setMinimumWidth(58 if compact else 154)
         self.navigation_panel.setMaximumWidth(70 if compact else 210)
