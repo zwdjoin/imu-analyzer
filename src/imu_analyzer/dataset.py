@@ -1017,9 +1017,7 @@ def _maximum_cardinality_quality_match(
         range(n_labels),
         key=lambda index: (labels[index].get("sample_id", ""), labels[index]["annotation_id"]),
     )
-    detection_order = sorted(
-        range(n_detections), key=lambda index: detections[index]["event_id"]
-    )
+    detection_order = sorted(range(n_detections), key=lambda index: detections[index]["event_id"])
     ordered_labels = [labels[index] for index in label_order]
     ordered_detections = [detections[index] for index in detection_order]
     edges: list[list[float | None]] = [[None] * n_detections for _ in ordered_labels]

@@ -486,9 +486,11 @@ def test_equal_quality_matching_uses_stable_id_order():
 
     matches, _ = _maximum_cardinality_quality_match(labels, detections, [(0.0, 1.0)])
 
-    assert {
-        (labels[i]["annotation_id"], detections[j]["event_id"]) for i, j, _ in matches
-    } == {("A", "X"), ("B", "Y"), ("C", "Z")}
+    assert {(labels[i]["annotation_id"], detections[j]["event_id"]) for i, j, _ in matches} == {
+        ("A", "X"),
+        ("B", "Y"),
+        ("C", "Z"),
+    }
 
     reordered_labels = [labels[0], labels[2], labels[1]]
     reordered_detections = [detections[1], detections[2], detections[0]]
