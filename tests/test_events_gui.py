@@ -128,3 +128,40 @@ def test_live_capture_gui_forwards_optional_bounded_event_window(
     plain_worker.run()
     assert captured["event_recorder"] is None
     assert plain_finished == [(str(destination), None)]
+
+
+def test_gui_collector_listener_reuses_live_capture_pipeline(qtbot, monkeypatch, tmp_path):
+    from imu_analyzer import providers, streaming
+    from imu_analyzer.ui import MainWindow, _LiveCaptureThread
+
+    created = {}
+
+    class FakeCollectorProvider:
+        def __init__(self, host, port, *, stop_event):
+            created["provider_arguments"] = (host, port, stop_event)
+
+    captured = {}
+    monkeypatch.setattr(providers, "CollectorFramedProvider", FakeCollectorProvider)
+
+    def capture_stream(provider, destination, **kwargs):
+        captured.update({"provider": provider, "destination": destination, **kwargs})
+        return SimpleNamespace(output=destination)
+
+    monkeypatch.setattr(streaming, "capture_stream", capture_stream)
+    window = MainWindow()
+    qtbot.addWidget(window)
+    assert window.collector_capture_button.text() == "Listen for Collector"
+    worker = _LiveCaptureThread(
+        "0.0.0.0", 9101, tmp_path / "collector.csv", 2.0, collector_listener=True
+    )
+    finished = []
+    worker.capture_finished.connect(lambda path, event_paths: finished.append((path, event_paths)))
+
+    worker.run()
+
+    assert created["provider_arguments"][:2] == ("0.0.0.0", 9101)
+    assert created["provider_arguments"][2] is worker.stop_event
+    assert isinstance(captured["provider"], FakeCollectorProvider)
+    assert captured["on_batch"] is not None
+    assert captured["stop_event"] is worker.stop_event
+    assert finished == [(str(tmp_path / "collector.csv"), None)]

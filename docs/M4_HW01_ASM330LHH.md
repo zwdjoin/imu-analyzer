@@ -1,5 +1,7 @@
 # M4-HW01 ASM330LHH 接入与轻微碰撞验证记录
 
+> 状态更新（2026-12-07）：本文记录了此前不可访问 TBOX 时的核查结果。当前 main `760cfb466acc1f37f2d95adad39efbd9d5edf6be` 已集成 Collector C1–C4；部署包、操作者 primary-only 检查步骤、10秒/30秒 capture、Ubuntu TCP/分析流程及 HAL 待核实问题见 [`M4_HW_DEPLOYMENT.md`](M4_HW_DEPLOYMENT.md)。这次执行环境仍无 TBOX 连接，不能据包构建或模拟结果声称真实硬件验收通过。REQ-IMU-045 保持 APPROVED。
+
 日期：2026-12-06（Asia/Shanghai）  
 范围：REQ-IMU-025 与 REQ-IMU-028 的 M4 硬件验证准备及 sysfs 只读采集软件切片。  
 结论级别：本记录是本轮可复核的执行状态，不是项目验收主体的正式需求验收。

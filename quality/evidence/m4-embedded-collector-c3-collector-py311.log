@@ -1,0 +1,50 @@
+test_credential_like_nested_metadata_is_rejected_before_connect (test_collector_client_stdlib.CollectorClientStdlibTests.test_credential_like_nested_metadata_is_rejected_before_connect) ... ok
+test_outbound_handshake_sample_frame_and_end (test_collector_client_stdlib.CollectorClientStdlibTests.test_outbound_handshake_sample_frame_and_end) ... ok
+test_stream_cli_sends_simulated_sysfs_samples_with_host_observation_clock (test_collector_client_stdlib.CollectorClientStdlibTests.test_stream_cli_sends_simulated_sysfs_samples_with_host_observation_clock) ... 2026-12-07 05:29:46,055 INFO stream started: provider=sysfs_polling destination=127.0.0.1:46409 source=simulated
+2026-12-07 05:29:46,056 INFO connected to Analyzer 127.0.0.1:46409; device=virtual-sysfs
+2026-12-07 05:29:46,058 INFO stream completed: batches=3 samples={'acceleration': 3, 'angular_velocity': 3} gaps={'acceleration': 0, 'angular_velocity': 0}
+ok
+test_capture_stream_reuses_csv_sidecar_and_capture_log_with_raw_trace (test_collector_tcp.CollectorTcpIntegrationTests.test_capture_stream_reuses_csv_sidecar_and_capture_log_with_raw_trace) ... 2026-12-07 05:29:46,068 INFO connected to Analyzer 127.0.0.1:34997; device=virtual-asm330
+ok
+test_client_and_server_preserve_clocks_raw_values_config_and_gaps (test_collector_tcp.CollectorTcpIntegrationTests.test_client_and_server_preserve_clocks_raw_values_config_and_gaps) ... 2026-12-07 05:29:46,100 INFO connected to Analyzer 127.0.0.1:39733; device=virtual-asm330
+ok
+test_hello_rejects_measured_claim_without_verification_basis (test_collector_tcp.CollectorTcpIntegrationTests.test_hello_rejects_measured_claim_without_verification_basis) ... ok
+test_server_detects_missing_frame_and_rejects_duplicate_sequence (test_collector_tcp.CollectorTcpIntegrationTests.test_server_detects_missing_frame_and_rejects_duplicate_sequence) ... 2026-12-07 05:29:46,110 INFO connected to Analyzer 127.0.0.1:50943; device=virtual-asm330
+ok
+test_server_enforces_negotiated_per_stream_sample_limit (test_collector_tcp.CollectorTcpIntegrationTests.test_server_enforces_negotiated_per_stream_sample_limit) ... 2026-12-07 05:29:46,161 INFO connected to Analyzer 127.0.0.1:39187; device=virtual-asm330
+ok
+test_unexpected_disconnect_is_reported_as_protocol_error (test_collector_tcp.CollectorTcpIntegrationTests.test_unexpected_disconnect_is_reported_as_protocol_error) ... 2026-12-07 05:29:46,169 INFO connected to Analyzer 127.0.0.1:33969; device=virtual-asm330
+ok
+test_batch_limit_bounds_returned_scan_frames (test_iio_buffer.TestIioBuffer.test_batch_limit_bounds_returned_scan_frames) ... ok
+test_buffer_reader_handles_fragmented_frames_preserves_clock_and_source (test_iio_buffer.TestIioBuffer.test_buffer_reader_handles_fragmented_frames_preserves_clock_and_source) ... ok
+test_duplicate_timestamp_creates_sensor_gaps_without_samples (test_iio_buffer.TestIioBuffer.test_duplicate_timestamp_creates_sensor_gaps_without_samples) ... ok
+test_invalid_timestamp_is_counted_as_a_gap_without_a_sample (test_iio_buffer.TestIioBuffer.test_invalid_timestamp_is_counted_as_a_gap_without_a_sample) ... ok
+test_mirror_path_or_name_refuses_read_even_with_safe_report (test_iio_buffer.TestIioBuffer.test_mirror_path_or_name_refuses_read_even_with_safe_report) ... ok
+test_nonblocking_fileio_pipe_keeps_partial_scan_until_complete (test_iio_buffer.TestIioBuffer.test_nonblocking_fileio_pipe_keeps_partial_scan_until_complete) ... ok
+test_none_from_nonblocking_fileio_is_temporary_no_data (test_iio_buffer.TestIioBuffer.test_none_from_nonblocking_fileio_is_temporary_no_data) ... ok
+test_partial_nonblocking_frame_is_retained_then_completed (test_iio_buffer.TestIioBuffer.test_partial_nonblocking_frame_is_retained_then_completed) ... ok
+test_provider_stops_and_closes_only_owned_stream (test_iio_buffer.TestIioBuffer.test_provider_stops_and_closes_only_owned_stream) ... ok
+test_readonly_device_open_uses_only_nonblocking_read_flag (test_iio_buffer.TestIioBuffer.test_readonly_device_open_uses_only_nonblocking_read_flag) ... ok
+test_scan_layout_parses_byte_order_shift_sign_alignment_and_padding (test_iio_buffer.TestIioBuffer.test_scan_layout_parses_byte_order_shift_sign_alignment_and_padding) ... ok
+test_scan_layout_rejects_missing_clock_timestamp_and_duplicate_indices (test_iio_buffer.TestIioBuffer.test_scan_layout_rejects_missing_clock_timestamp_and_duplicate_indices) ... ok
+test_scan_layout_rejects_partial_sensor_axes_and_invalid_enabled_flag (test_iio_buffer.TestIioBuffer.test_scan_layout_rejects_partial_sensor_axes_and_invalid_enabled_flag) ... ok
+test_scan_type_rejects_unsupported_or_impossible_storage (test_iio_buffer.TestIioBuffer.test_scan_type_rejects_unsupported_or_impossible_storage) ... ok
+test_separate_sensor_streams_keep_distinct_timestamps_and_clock_ids (test_iio_buffer.TestIioBuffer.test_separate_sensor_streams_keep_distinct_timestamps_and_clock_ids) ... ok
+test_sysfs_buffer_inspection_is_read_only_and_owner_remains_unknown (test_iio_buffer.TestIioBuffer.test_sysfs_buffer_inspection_is_read_only_and_owner_remains_unknown) ... ok
+test_timestamp_seconds_are_explicitly_converted_to_nanoseconds (test_iio_buffer.TestIioBuffer.test_timestamp_seconds_are_explicitly_converted_to_nanoseconds) ... ok
+test_truncated_eof_and_oversized_stream_reads_fail_without_samples (test_iio_buffer.TestIioBuffer.test_truncated_eof_and_oversized_stream_reads_fail_without_samples) ... ok
+test_unknown_disabled_or_conflicting_buffer_refuses_open (test_iio_buffer.TestIioBuffer.test_unknown_disabled_or_conflicting_buffer_refuses_open) ... ok
+test_unsigned_and_big_endian_types_decode_without_sign_extension (test_iio_buffer.TestIioBuffer.test_unsigned_and_big_endian_types_decode_without_sign_extension) ... ok
+test_binary_samples_keep_separate_stream_clocks_raw_and_validity (test_wire_protocol.WireProtocolTests.test_binary_samples_keep_separate_stream_clocks_raw_and_validity) ... ok
+test_binary_samples_support_gap_only_batch_and_unsigned_raw (test_wire_protocol.WireProtocolTests.test_binary_samples_support_gap_only_batch_and_unsigned_raw) ... ok
+test_clean_eof_differs_from_partial_frame_eof (test_wire_protocol.WireProtocolTests.test_clean_eof_differs_from_partial_frame_eof) ... ok
+test_control_json_rejects_duplicates_nonfinite_and_oversize (test_wire_protocol.WireProtocolTests.test_control_json_rejects_duplicates_nonfinite_and_oversize) ... ok
+test_frame_rejects_incompatible_version_crc_and_trailing_bytes (test_wire_protocol.WireProtocolTests.test_frame_rejects_incompatible_version_crc_and_trailing_bytes) ... ok
+test_frame_round_trip_and_socket_fragmentation (test_wire_protocol.WireProtocolTests.test_frame_round_trip_and_socket_fragmentation) ... ok
+test_sample_payload_rejects_bad_sequences_masks_and_raw_ranges (test_wire_protocol.WireProtocolTests.test_sample_payload_rejects_bad_sequences_masks_and_raw_ranges) ... ok
+test_stream_spec_rejects_invalid_temperature_unit (test_wire_protocol.WireProtocolTests.test_stream_spec_rejects_invalid_temperature_unit) ... ok
+
+----------------------------------------------------------------------
+Ran 37 tests in 0.183s
+
+OK

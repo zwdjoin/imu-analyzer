@@ -1,0 +1,46 @@
+
+== OS and architecture ==
+Linux 16a17ab4b6ad 6.18.64 #1 SMP Fri Nov 20 00:21:14 UTC 2026 x86_64 GNU/Linux
+word_bits: 64
+libc_conf: glibc 2.41
+os_release:
+PRETTY_NAME="Debian GNU/Linux 13 (trixie)"
+NAME="Debian GNU/Linux"
+VERSION_ID="13"
+VERSION="13 (trixie)"
+VERSION_CODENAME=trixie
+DEBIAN_VERSION_FULL=13.7
+ID=debian
+HOME_URL="https://www.debian.org/"
+SUPPORT_URL="https://www.debian.org/support"
+BUG_REPORT_URL="https://bugs.debian.org/"
+
+== Python runtime ==
+version: 3.12.14 (main, Aug 25 2026, 14:00:49) [Clang 22.1.3 ]
+machine: x86_64
+libc: ('glibc', '2.41')
+SOABI: cpython-312-x86_64-linux-gnu
+platform: linux-x86_64
+
+== Native and ARM64 compiler commands ==
+cc: /usr/bin/cc
+cc (Debian 14.2.0-19) 14.2.0
+gcc: /usr/bin/gcc
+gcc (Debian 14.2.0-19) 14.2.0
+clang: not found
+c++: /usr/bin/c++
+c++ (Debian 14.2.0-19) 14.2.0
+g++: /usr/bin/g++
+g++ (Debian 14.2.0-19) 14.2.0
+clang++: not found
+aarch64-linux-gnu-gcc: not found
+aarch64-linux-gnu-g++: not found
+aarch64-linux-android-clang: not found
+
+== Dynamic linker and libc utilities ==
+ldd: /usr/bin/ldd
+ldd (Debian GLIBC 2.41-12+deb13u4) 2.41
+readelf: /usr/bin/readelf
+      [Requesting program interpreter: /lib64/ld-linux-x86-64.so.2]
+
+Probe complete. This reports userspace/toolchain facts only; it does not prove IIO device compatibility or buffer ownership.

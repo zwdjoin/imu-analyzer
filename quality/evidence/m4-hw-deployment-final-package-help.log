@@ -1,0 +1,21 @@
+usage: imu-collector [-h]
+                     {version,discover,inspect,capture,stream,status,diagnostics}
+                     ...
+
+Read-only standalone IIO sysfs collector (C1)
+
+positional arguments:
+  {version,discover,inspect,capture,stream,status,diagnostics}
+    version             show collector version and Python compatibility
+    discover            enumerate IIO devices and read-only capabilities
+    inspect             inspect one discovered device by current selector or
+                        name
+    capture             perform bounded read-only sysfs polling and save a
+                        local recording
+    stream              send bounded read-only sysfs polling batches to an
+                        Analyzer Collector v1 listener
+    status              read the latest bounded stream status snapshot
+    diagnostics         summarize a capture sidecar
+
+options:
+  -h, --help            show this help message and exit

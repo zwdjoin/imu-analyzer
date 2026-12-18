@@ -14,7 +14,7 @@ from imu_analyzer.event_capture import (
     PeakThresholdTrigger,
 )
 from imu_analyzer.models import SensorAxis
-from imu_analyzer.providers import FakeProvider, ProviderBatch, ProviderGap
+from imu_analyzer.providers import FakeProvider, ProviderBatch, ProviderGap, ProviderRawSample
 from imu_analyzer.streaming import capture_stream
 
 
@@ -113,6 +113,19 @@ def test_rejected_oversized_batch_does_not_advance_buffer_order():
     larger_limit = EventCaptureBuffer(pre_seconds=0.0, post_seconds=0.0, max_samples=100)
     capture = larger_limit.append(_batch(0, 0.1), received_monotonic_s=2)
     assert capture is None
+
+
+def test_event_buffer_counts_and_budgets_raw_collector_samples():
+    batch = ProviderBatch(
+        0,
+        raw_samples=(
+            ProviderRawSample("acceleration", 0, 1, "acc-clock", (("x", 1), ("y", 2), ("z", 3))),
+            ProviderRawSample("acceleration", 1, 2, "acc-clock", (("x", 4), ("y", 5), ("z", 6))),
+        ),
+    )
+    buffer = EventCaptureBuffer(pre_seconds=0.0, post_seconds=0.0, max_samples=1)
+    with pytest.raises(ValueError, match="exceeds the event buffer"):
+        buffer.append(batch, received_monotonic_s=0.0)
 
 
 def test_event_finalization_failure_does_not_mask_stream_failure(tmp_path, monkeypatch):

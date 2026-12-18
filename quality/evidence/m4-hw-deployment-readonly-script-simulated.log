@@ -1,0 +1,38 @@
+=== TBOX runtime ===
+Linux 16a17ab4b6ad 6.18.64 #1 SMP Fri Nov 20 00:21:14 UTC 2026 x86_64 GNU/Linux
+python_version: 3.10.15 (main, Oct 16 2024, 04:37:23) [Clang 18.1.8 ]
+machine: x86_64
+libc: ('glibc', '2.41')
+collector_path: /tmp/imu-collector-hw-check.pyz
+collector_sha256: f4706ebe7816dcd92f603c8cd6510c6e05a2afa2f49e41cf460dbe06203e41a1
+
+=== Collector build ===
+imu-collector 0.1.0 build_commit=0123456789abcdef0123456789abcdef01234567 runtime_python=3.10.15 (Python >=3.10, standard library only)
+
+=== Read-only IIO discovery (metadata and access checks only) ===
+{
+  "devices": [
+    {
+      "selector": "iio:device17",
+      "path": "/tmp/imu-collector-hw-fixture/iio:device17",
+      "name": "virtual-primary-accel",
+      "channels": {
+        "acceleration": {},
+        "angular_velocity": {}
+      },
+      "temperature": null,
+      "sampling_frequency": {
+        "acceleration": "250",
+        "angular_velocity": null,
+        "temperature": null
+      },
+      "scan_elements": {},
+      "attributes": {
+        "in_accel_scale": "0.001"
+      },
+      "errors": []
+    }
+  ]
+}
+
+=== End of report; no raw samples or buffer controls were read ===

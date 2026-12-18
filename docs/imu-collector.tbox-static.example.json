@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "sysfs_root": "/sys/bus/iio/devices",
+  "output": "./asm330-static-noise.json",
+  "format": "json",
+  "poll_interval_s": 0.01,
+  "duration_s": 10.0,
+  "max_samples_per_sensor": 1200,
+  "primary_device_paths": {
+    "acceleration": "/sys/bus/iio/devices/iio:deviceN",
+    "angular_velocity": "/sys/bus/iio/devices/iio:deviceM",
+    "temperature": "/sys/bus/iio/devices/iio:deviceK"
+  },
+  "require_temperature": true,
+  "log_level": "INFO",
+  "capture_context": {
+    "experiment_label": "static-noise",
+    "installation_orientation": "REPLACE_WITH_ACTUAL_SENSOR_ORIENTATION"
+  }
+}

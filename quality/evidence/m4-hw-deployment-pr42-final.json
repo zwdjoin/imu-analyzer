@@ -1,0 +1,45 @@
+{
+  "pull_request": 42,
+  "state": "MERGED",
+  "url": "https://github.com/zwdjoin/imu-analyzer/pull/42",
+  "reviewed_head": "91b8a2798d70c199ddb8e8a3e60c3cdf2367278d",
+  "independent_review": {
+    "result": "PASS",
+    "findings": [
+      {
+        "initial_head": "78b44c92c76693fd9bf5d4952de6a3522b55895f",
+        "severity": "medium",
+        "summary": "Build could report a clean HEAD for a dirty tree.",
+        "resolution": "Append -dirty based on complete porcelain status; fail closed when Git cannot establish clean status; add clean/dirty/untracked tests."
+      },
+      {
+        "initial_head": "78b44c92c76693fd9bf5d4952de6a3522b55895f",
+        "severity": "low",
+        "summary": "JSON primitive sidecars/records could cause an uncaught attribute error.",
+        "resolution": "Validate JSON object shapes and return a concise CLI error; add malformed root and JSONL tests."
+      }
+    ],
+    "final_head": "91b8a2798d70c199ddb8e8a3e60c3cdf2367278d",
+    "remaining_blockers": []
+  },
+  "ci": {
+    "workflow": "CI",
+    "run_id": "47774993412",
+    "head": "91b8a2798d70c199ddb8e8a3e60c3cdf2367278d",
+    "checks": {
+      "Python 3.11": "SUCCESS",
+      "Python 3.12": "SUCCESS"
+    }
+  },
+  "merge": {
+    "method": "squash",
+    "commit": "6d6d2b99e82ae48d742a9141701a963b52105ceb",
+    "main_after_merge": "6d6d2b99e82ae48d742a9141701a963b52105ceb"
+  },
+  "scope": {
+    "REQ-IMU-045": "APPROVED; hardware acceptance not assessed",
+    "tbox_accessed": false,
+    "arm64_hardware_tested": false,
+    "m5_m6_started": false
+  }
+}

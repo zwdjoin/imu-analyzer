@@ -1,0 +1,44 @@
+{
+  "status": "NEEDS_REVALIDATION",
+  "exit_code": 1,
+  "revision": 88,
+  "schema_version": 1,
+  "current_head": "1532d2054223717a3537f072ab22f2e899983b6f",
+  "current_branch": "feature/c5-iio-buffer-continuous-capture",
+  "repository_root": "/workspace/imu-analyzer",
+  "checkpoint": {
+    "coordinator": "codex-cloud",
+    "run_id": "imu-analyzer-c5-2026-12-08-r1",
+    "head_commit": "1532d2054223717a3537f072ab22f2e899983b6f",
+    "current_task": "M4-EMBEDDED-COLLECTOR-C5",
+    "next_action": "C5 实现与本地 Python 3.10/3.11/3.12 测试已提交至 feature 分支；下一步启动独立 Reviewer、推送并创建普通功能 PR，核对 PR head CI/保护规则后依授权集成。硬件执行路径保持未执行。 C4 的已集成 TCP/ACK 功能复用自 PR #41；C4 总任务仍 IN_PROGRESS，不把本依赖映射成 C4 完成。",
+    "blockers": [
+      "PR/独立 Reviewer/最新 CI 尚未完成。",
+      "本轮未获真实 TBOX IIO buffer 写入、/dev/iio:* 访问、HAL 停止或实体采集授权；物理硬件性能和 FIFO 所有权仍未验证。",
+      "SIGKILL/掉电下无自动进程内回滚，/proc fd 检查存在并发打开竞态，需保留为风险。",
+      "原 revision 87 NEEDS_REVALIDATION 历史记录保留，不删除或绕过。",
+      "M5/M6 未授权且未启动。"
+    ]
+  },
+  "checkpoint_consistency": [
+    {
+      "kind": "CHECKPOINT_FRESHNESS_UNKNOWN",
+      "status": "UNKNOWN",
+      "revision": 88,
+      "checkpoint_head_commit": "1532d2054223717a3537f072ab22f2e899983b6f",
+      "current_task": "M4-EMBEDDED-COLLECTOR-C5",
+      "current_mainline_sha": "d60f58441316dab4c8ae92d19339d4cbee5893e3",
+      "candidates": [
+        41
+      ],
+      "pr_number": null,
+      "final_pr_head": null,
+      "merge_commit": null,
+      "live_pr_state": null,
+      "git_relationship": "UNKNOWN",
+      "reason": "REMOTE_PR_STATE_UNAVAILABLE"
+    }
+  ],
+  "notice": "Coordination records only; no authenticated approval, test execution, task lease or formal acceptance.",
+  "observed_process_exit_code": 1
+}

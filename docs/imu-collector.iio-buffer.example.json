@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "sysfs_root": "/sys/bus/iio/devices",
+  "output": "./imu-iio-capture.csv",
+  "duration_s": 30,
+  "max_samples_per_sensor": 20000,
+  "max_output_bytes": 268435456,
+  "batch_frames": 32,
+  "buffer_length": 512,
+  "watermark": 64,
+  "timestamp_unit": "ns",
+  "devices": {
+    "acceleration": {
+      "path": "/sys/bus/iio/devices/REPLACE_WITH_PRIMARY_ACCEL_PATH",
+      "expected_sampling_frequency_hz": 104
+    },
+    "angular_velocity": {
+      "path": "/sys/bus/iio/devices/REPLACE_WITH_PRIMARY_GYRO_PATH",
+      "expected_sampling_frequency_hz": 104
+    }
+  },
+  "tcp_host": null,
+  "tcp_port": null,
+  "device_id": null,
+  "queue_max_batches": 128,
+  "queue_max_bytes": 4194304,
+  "reconnect_attempts": 0,
+  "reconnect_initial_s": 0.25,
+  "reconnect_max_s": 5.0,
+  "socket_timeout_s": 3.0,
+  "log_level": "INFO"
+}

@@ -1,0 +1,23 @@
+test_batch_limit_bounds_returned_scan_frames (test_iio_buffer.TestIioBuffer) ... ok
+test_buffer_reader_handles_fragmented_frames_preserves_clock_and_source (test_iio_buffer.TestIioBuffer) ... ok
+test_duplicate_timestamp_creates_sensor_gaps_without_samples (test_iio_buffer.TestIioBuffer) ... ok
+test_invalid_timestamp_is_counted_as_a_gap_without_a_sample (test_iio_buffer.TestIioBuffer) ... ok
+test_mirror_path_or_name_refuses_read_even_with_safe_report (test_iio_buffer.TestIioBuffer) ... ok
+test_partial_nonblocking_frame_is_retained_then_completed (test_iio_buffer.TestIioBuffer) ... ok
+test_provider_stops_and_closes_only_owned_stream (test_iio_buffer.TestIioBuffer) ... ok
+test_readonly_device_open_uses_only_nonblocking_read_flag (test_iio_buffer.TestIioBuffer) ... ok
+test_scan_layout_parses_byte_order_shift_sign_alignment_and_padding (test_iio_buffer.TestIioBuffer) ... ok
+test_scan_layout_rejects_missing_clock_timestamp_and_duplicate_indices (test_iio_buffer.TestIioBuffer) ... ok
+test_scan_layout_rejects_partial_sensor_axes_and_invalid_enabled_flag (test_iio_buffer.TestIioBuffer) ... ok
+test_scan_type_rejects_unsupported_or_impossible_storage (test_iio_buffer.TestIioBuffer) ... ok
+test_separate_sensor_streams_keep_distinct_timestamps_and_clock_ids (test_iio_buffer.TestIioBuffer) ... ok
+test_sysfs_buffer_inspection_is_read_only_and_owner_remains_unknown (test_iio_buffer.TestIioBuffer) ... ok
+test_timestamp_seconds_are_explicitly_converted_to_nanoseconds (test_iio_buffer.TestIioBuffer) ... ok
+test_truncated_eof_and_oversized_stream_reads_fail_without_samples (test_iio_buffer.TestIioBuffer) ... ok
+test_unknown_disabled_or_conflicting_buffer_refuses_open (test_iio_buffer.TestIioBuffer) ... ok
+test_unsigned_and_big_endian_types_decode_without_sign_extension (test_iio_buffer.TestIioBuffer) ... ok
+
+----------------------------------------------------------------------
+Ran 18 tests in 0.041s
+
+OK

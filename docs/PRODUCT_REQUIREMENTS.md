@@ -387,8 +387,7 @@
 - 集成证据：provider 核心由 PR #30（merge `d85e50d92d8e7ede5734658bb16cf32e7e41cd00`）集成；TCP/连续录制切片由 PR #31 集成；只读 IIO provider、虚拟 IIO 与事件采集由 PR #33（head `f0813b7d669ebf3e706b6a8e6631b4795f05bdec`，merge `ed0e866ea72056fbcb35b587430e0953c32f1351`）集成；来源声明、核验依据及构建追溯由 PR #34（head `edb43407ba64e89b117062e4a7ae243f648879f4`，merge `f90d52572b8e5e436b43eccae615a144921b1730`）集成。
 - 测试证据：`tests/test_providers.py` 覆盖独立时钟、IIO binary scan 物理缩放、配置 unknown、gap、批次元数据、CSV 往返及错误拒绝；OS pipe 回归核验只读非阻塞 flags、EAGAIN 后部分 scan 保留及超限帧拒绝。新增 `tests/test_sysfs_provider.py` 验证显式 sysfs 映射、原始/换算样本、只读配置读回与 requested/effective 并存、读取耗时/主机时间、失败轴 gap、来源保持 unspecified 及 CLI CSV/sidecar/capture-log 输出，并拒绝 NaN/±Inf 观测配置。`tests/test_event_capture.py` 覆盖虚拟 IIO CLI、来源分类、layout sidecar JSON/hash 及本批 source/build provenance。PR #34 最终 head 的既有全量回归为 177 项通过；本批仅运行 sysfs、provider、streaming 相关 32 项，没有重复全量回归。上述均属软件验证，不构成设备或网络部署验收。
 - 验收证据：本次独立需求核对建议仅确认已有软件交付范围，不构成正式验收或真实设备验收；见 `docs/M4_SOFTWARE_ACCEPTANCE.md`。PR #34 精确 head CI run `47531440034` 的 Python 3.11/3.12 均 SUCCESS，独立评审无阻断；本地 177 项回归复用既有记录。
-- 集成证据（M4-HW01）：显式只读 sysfs polling provider 已随 PR #36 合入 main，PR head `93123c25a3239412febadd3973dd484608dc7083`，merge `12d473bea9c6ac7598e4fae0e3ec3e4900304522`。Python 3.11/3.12 CI run `47543842636` 均 SUCCESS，独立评审在精确 head 无阻断；实测缺口见 `docs/M4_HW01_ASM330LHH.md`。
-- 状态依据：维持 IMPLEMENTED：既有 IIO/TCP 与 sysfs polling 软件能力均已通过 PR 集成。状态不表示 ASM330 或任一真实设备已验收。目标硬件访问缺失，未读取/验证真实驱动 sysfs layout、实际 ODR/采样质量或来源；设备发现、scan layout 自动校验及来源独立审计仍为明确缺口，原真实设备验收标准不变。硬件实验进展见 `docs/M4_HW01_ASM330LHH.md`。
+- 状态依据：维持 IMPLEMENTED：既有 IIO/TCP 实现已集成；本分支 sysfs 轮询切片只有在通过 PR 门禁并集成后才计入正式集成证据。状态不表示 ASM330 或任一真实设备已验收。目标硬件访问缺失，未读取/验证真实驱动 sysfs layout、实际 ODR/采样质量或来源；设备发现、scan layout 自动校验及来源独立审计仍为明确缺口，原真实设备验收标准不变。硬件实验进展见 `docs/M4_HW01_ASM330LHH.md`。
 
 
 ## REQ-IMU-026 连续流、断连恢复和实时录制
@@ -433,8 +432,7 @@
 - 集成证据：requested/effective provider 合同随 PR #30 集成；IIO `--request-config` sidecar 保留 requested 值而 effective 为 unknown，随 PR #33（head `f0813b7d669ebf3e706b6a8e6631b4795f05bdec`，merge `ed0e866ea72056fbcb35b587430e0953c32f1351`）集成。目标型号 ODR、scale、带宽、FIFO 和频响仍未实测。
 - 测试证据：软件测试核验 requested 值记录、effective unknown、未写入设备配置和单位/layout traceability；没有实际设备配置或频响测试。
 - 验收证据：无。
-- 集成证据（M4-HW01）：PR #36 合入的 `SysfsPollingProvider` 支持显式 profile 中 scale/offset/配置属性的只读观察，并保留 requested/effective；未配置的设备属性仍 unknown。不自动发现属性或推导未读取的量程/带宽/FIFO。
-- 状态依据：维持 APPROVED；sysfs 属性观察软件路径已集成，但原验收要求实际配置与输出频响/时钟核验，不能由夹具或 CI 替代。目标设备及实测证据缺失；原硬件/真实流验收标准不变。试验状态见 `docs/M4_HW01_ASM330LHH.md`。
+- 状态依据：维持 APPROVED；本分支的软件只读属性观察实现尚待 PR 集成和代码评审。原验收还要求实际配置与输出频响/时钟核验，不能由夹具或 CI 替代。目标设备及实测证据缺失；原硬件/真实流验收标准不变。试验状态见 `docs/M4_HW01_ASM330LHH.md`。
 
 
 ## REQ-IMU-029 低功耗、休眠唤醒和中断保留
@@ -672,12 +670,34 @@
 
 - 需求状态：IMPLEMENTED
 - 来源：用户 2026-12-06 提交的“IMU Analyzer Local Validation Edition 0.1 自主持续研发与本地可验证版本交付任务”。
-- 目标与范围：复用现有 M1–M3 与 M4 软件能力，交付无需真实 IMU/TBOX 的 Ubuntu 本地验证流程，供用户以确定性模拟场景及自己的 CSV/版本化 JSON 记录运行数据质量检查、分析和可复制诊断。只复用已有需求能力并补齐串接缺口；不建立第二套分析/数据/需求系统。
+- 目标与范围：复用现有 M1–M4 软件能力，交付无需真实 IMU/TBOX 的 Ubuntu 本地验证流程，供用户以确定性模拟场景及自己的 CSV/版本化 JSON 记录运行数据质量检查、分析和可复制诊断。只复用已有需求能力并补齐串接缺口；不建立第二套分析/数据/需求系统。
 - 验收标准：Python 3.11+ Ubuntu 源码安装步骤可执行；八类明确标记 `simulated` 的六轴场景由 seed 与参数确定且可复现；CSV/JSON 导入保留原始独立时钟、单位、来源和配置并明确拒绝坏数据，不静默修正或补样；CLI 可执行模拟、分析、数据质量诊断及全场景验证；现有 GUI 可配置生成模拟数据、导入记录、查看六轴/采样质量/事件并导出原始、分析及诊断报告；诊断 JSON/Markdown/短文本含软件/构建/OS/Python、source、输入 SHA-256、设备/配置元数据（可用时）、算法版本/参数、样本/质量/间隔、事件摘要、错误/警告与耗时；source kind 只信显式来源元数据，不将模拟数据标为 measured；事件行为推断未知时输出 unknown。模拟/CSV 软件测试不声明真实硬件性能、识别准确率或正式实测验收。
 - 批准依据：用户 2026-12-06 明确要求交付 Local Validation Edition 0.1，并逐项给出 A–F 功能和自动化验证标准。
 - 实施授权：上述离线验证版范围获用户独立实施授权，可自主完善模拟场景、CSV/JSON 导入诊断、已有分析复用、CLI/GUI、诊断报告、Ubuntu 安装/启动、测试、评审、修复及普通 PR 通过门禁后合并。不得据此连接/操作 TBOX、修改配置/驱动/HAL、实施真实或实车碰撞实验，不得启动 M5/M6 或修改 MAEF 源码。
-- 实现证据：最终代码提交 `ea1a4205627c869739b82b96652053fe1d28f7f3`（初始切片 `7a2c9ff9e4e40cf7303e48510dbf061e5e90cd83`，并含评审修复提交）。已交付版本化严格 JSON 与 CSV/JSON dispatch、确定性模拟场景、统一诊断/CLI、GUI 控制及后台导出、Ubuntu 启动说明。
-- 集成证据：代码/测试/初次独立评审 head 为 `ea1a4205627c869739b82b96652053fe1d28f7f3`，CI run `47620138058` 的 Python 3.11/3.12 检查通过；本地评审报告见 `quality/evidence/m4-local-validation-edition-0.1-review.md`。PR #37 的交接证据 head `aadfab03fd116b318c7d3fe2ad7705c9d5e648b6` 另有 CI run `47621022555`，Python 3.11/3.12 均通过；该 head 的文档增量独立复核记录在本次交接会话。检查时 PR 为 OPEN，GitHub formal review 列表为空，main 集成仍待门禁满足；具体实时 head 以 PR 页面为准。
-- 测试证据：最终实现 SHA `ea1a4205627c869739b82b96652053fe1d28f7f3`：`.venv/bin/pytest -q` 195 passed/exit 0；`.venv/bin/ruff check src tests` exit 0；新增诊断/JSON/dispatch/测试文件 `ruff format --check` exit 0；`bash -n scripts/run_local_validation.sh` 与 `git diff --check` exit 0。全仓 `ruff format --check src tests` exit 1（36 个文件需重排，其中包含既有 M1–M4 文件；未批量改写无关代码）。MAEF requirement check `VALID`/exit 0；progress revision 69 `VALID`/exit 0；recover 仍 `NEEDS_REVALIDATION`/exit 1。输出见 `quality/evidence/m4-local-validation-edition-0.1-final-tests.txt`、`quality/evidence/m4-local-validation-edition-0.1-review.md`、`quality/evidence/m4-local-validation-edition-0.1-maef-final.md`。
+- 实现证据：最终功能代码提交 `ea1a4205627c869739b82b96652053fe1d28f7f3`（初始切片 `7a2c9ff9e4e40cf7303e48510dbf061e5e90cd83`，并含评审修复提交）。已交付版本化严格 JSON 与 CSV/JSON dispatch、确定性模拟场景、统一诊断/CLI、GUI 控制及后台导出、Ubuntu 启动说明。
+- 集成证据：实现经 PR #37 持续集成；当前 PR head、最新 CI/评审及最终 merge 状态以 GitHub PR #37 为准。旧提交 `ea1a420` 的评审与 CI 是历史证据，不自动代表与当前 M4 主线合并后的新 head 已复核。
+- 测试证据：原实现 SHA `ea1a4205627c869739b82b96652053fe1d28f7f3` 有 195 项 pytest、Ruff、增量格式检查和 shell 语法通过的历史结果；具体日志见 `quality/evidence/m4-local-validation-edition-0.1-final-tests.txt`。本次与最新 main 集成后的新 head 需通过 PR #37 最新 CI；以对应 head 的 Actions 为准。模拟与 CSV 软件测试不构成硬件验证。
 - 验收证据：无；用户要求交付不等同于本项正式验收。
-- 状态依据：仅作为新批准的离线工作流验收基线；既有 REQ-IMU-034 的 M5 识别/事件报告范围和 REQ-IMU-036 的 M6 产品化范围保持原边界与 PROPOSED 状态，M5/M6 不在本授权内。
+- 状态依据：保持 IMPLEMENTED；离线软件能力已实现，产品验收 `NOT_ASSESSED`，不推导为 VERIFIED。既有 REQ-IMU-034 的 M5 识别/事件报告范围和 REQ-IMU-036 的 M6 产品化范围保持 PROPOSED，M5/M6 不在本授权内。
+
+
+## REQ-IMU-045 独立嵌入式 IMU Collector 与 Ubuntu 实时接收
+
+- 需求状态：APPROVED
+- 来源：用户 2026-12-07 提交的“IMU Analyzer — Embedded IMU Collector 开发任务”。编号 044 已由仍开放的 PR #37 使用；为避免并行 PR 重号，本项使用 045。
+- 目标与范围：在嵌入式 Linux 上提供无 GUI、轻依赖的独立 `imu-collector`，完成 IIO 设备发现/只读诊断、受保护的 sysfs 与 IIO buffer 采集、独立传感器时钟/序号/gap 维护、有限缓存及版本化网络发送；Ubuntu IMU Analyzer 复用既有记录、分析、实时显示及 GUI 流程接收。交付 C1 设备发现/sysfs、C2 IIO buffer 基础、C3 TCP client 与 Ubuntu 接收、C4 诊断/缓存/恢复集成、C5 受控 IIO Buffer 连续采集五批。
+- 验收标准：设备按能力/通道和名称发现，不依赖固定 IIO 编号；读取 scale/offset/ODR/scan layout/权限诊断且绝不把请求值冒充有效值。scan layout 正确处理索引、字节序、存储位宽、对齐、timestamp 和坏帧。ACC/GYRO/TEMP 使用独立时间轴与序号，显示对齐状态、gap、重复/非法帧统计；不插值、不伪同步、不用 Ubuntu 接收时间替代设备时间。Buffer 启动前检查启用状态/占用风险，无法证明安全时失败关闭；不得抢占 Sensor HAL、关闭 mirror、停止服务或改驱动。TCP 有版本化握手/协商、JSON 控制消息、带长度/版本/序号/校验的二进制数据帧、有限缓存、断连恢复及清晰状态日志。CLI 提供 discover/inspect/capture/stream/status/version/help，配置使用 JSON 且日志不泄漏凭据。ARM64 安装/构建/卸载步骤和本机模拟 IIO/TCP 自动测试覆盖所列失效模式；模拟源固定标记 `simulated`。Ubuntu 端继续复用 Analyzer 现有 ProviderBatch、RecordingAssembler、CSV/sidecar、Stream/GUI/分析核心，并保持 JSON-lines `capture-tcp` 兼容。用户已依据其提供的目标环境事实（aarch64、Python 3.10.15、glibc 2.35、无编译器）决定第一版使用独立 Python 3.10 标准库与纯 Python zipapp；该事实未由 Codex 在 TBOX 独立验证。真实设备及真实信号结果另列验收，不可由模拟替代。
+- C5 验收补充：首个 `plan-iio-buffer` 必须只读呈现 HAL 原始状态、device/driver/parent 身份、缓冲区及 scan 状态、ODR 当前值与可用值、FD owner、输出容量、exact sysfs before/after、恢复顺序及完整操作 SHA。执行要求再次确认 SHA，配置所有目标 channel/length/watermark 后才启用 buffer；正常及异常路径均需关闭 FD、禁用本次启用的 buffer、按原值恢复、仅恢复原本 active 的 `sensor_hal_daemon`。禁止写 ODR/scale/offset、访问 mirror、停止其他进程或修改驱动。模拟验证须覆盖多设备独立 timestamp、104/208/416 Hz 合成输入、scan padding/endian/shift、短读/gap、TCP v1 重用、bounded CSV/sidecar/hash及生命周期失败恢复；软件模拟结果不能证明目标硬件性能、所有权、FIFO丢样率或正式碰撞识别能力。SIGKILL/掉电的自动恢复和并发打开竞态若未有持久恢复机制/内核独占保障，须明确作为限制，不能声称已通过。
+- 批准依据：用户 2026-12-07 明确要求交付 Collector、Ubuntu 接收端、模拟测试及部署文档，并划定 M4 软件范围。
+- 追加授权依据：用户 2026-12-07「M4-HW 真实硬件部署与验收」消息，明确由用户本地操作员在 TBOX 执行 primary-only 只读发现/检查、限时 sysfs 采样与可信 LAN stream，并将完整终端输出带回复核；Codex 不直接连接 TBOX。此项不授权 sysfs 写入、Buffer 启停/打开、mirror raw、HAL/驱动修改、实车操作或公开私有原始波形。
+- 实施授权：允许在 IMU Analyzer 仓库内自主细化设计、实现 C1–C4 软件、建立模拟 IIO/TCP fixtures、运行自动化测试、评审修复并按普通 PR 门禁集成。用户 2026-12-08 最新“C5 IIO Buffer Continuous Capture”消息追加授权 C5 软件和模拟实现，并允许代码实现一个精确 digest 确认后的隔离执行入口，该入口限于 `sensor_hal_daemon` 的停止/恢复、所选 primary IIO 的 scan enable、buffer length/watermark/enable；ODR/scale/offset、mirror、其他服务、驱动、设备树和实车操作明确排除。当前批次仅开发、模拟测试、文档和准备可审核计划；不得在真实 TBOX 执行 buffer 写入、打开 `/dev/iio:*`、停止 HAL 或连续采集，须对每次真实执行另行确认计划及授权。不得启动 M5/M6，不修改 MAEF 源码。
+- 实现证据：C1 Python 3.10 标准库只读发现/采样/本地记录已集成于 PR #38；C2 scan parser/虚拟 reader 与 unknown ownership fail-closed guard 已集成于 PR #39；C3 版本化 TCP v1、独立 Collector client、Ubuntu `ProviderBatch`/录制/GUI listener 已集成于 PR #40；C4 有界批次/字节发送队列、丢弃与未发送数据计数、封顶指数退避及重连状态、服务端重启后重接、协商的逐批写盘 ACK、远程 start/stop/status/device_info 白名单、接收端完整性计数、sidecar 诊断和虚拟 IIO→TCP→CSV 集成已集成于 PR #41。旧 `capture-tcp` JSON-lines 路径保持独立。C1–C4 的 `imu-collector stream` 仍执行 sysfs polling；C5 将另加受控 IIO Buffer→TCP 入口。真实设备 ownership 与 FIFO 连续采样仍待独立核验。OverlayFS no-hardlink 发布修复使用 Linux `renameat2(RENAME_NOREPLACE)` 原子发布数据与 sidecar，保留 SHA-256、fsync、失败清理及数据先发布/sidecar 最后完成标记；已集成于 PR #45/main `dd8483d0f2926d8de47dcf49c8ce3395a8c74648`，真实 TBOX OverlayFS 操作员复测仍待完成。详见 `docs/EMBEDDED_IMU_COLLECTOR.md`、`docs/EMBEDDED_COLLECTOR_TCP_V1.md` 与 `docs/M4_HW_DEPLOYMENT.md`。
+- 集成证据：C1 PR #38、C2 PR #39、C3 PR #40、C4 PR #41 均已合并。PR #41 head `46b5708e882a2b5950419e73bb2535b89eac6593` 合并提交/main 为 `760cfb466acc1f37f2d95adad39efbd9d5edf6be`；最新 head CI run `47768948555` Python 3.11/3.12 通过，独立技术评审结论绑定同一 head。PR / Actions 为远端状态权威。 PR #42 将现场部署诊断及 Python 3.10 zipapp provenance 集成至 main：最终 head `91b8a2798d70c199ddb8e8a3e60c3cdf2367278d`，CI run `47774993412` 的 Python 3.11/3.12 成功，独立复评无遗留项，squash/main commit `6d6d2b99e82ae48d742a9141701a963b52105ceb`。
+- 测试证据：C4 验证覆盖重连/服务重启与进程重启 epoch、队列条数与字节上限及溢出、未送达计数、2000 批负载的内存/文件描述符边界、协议分片/超时/重复与丢序、磁盘写入失败时不 ACK、ACK 写盘确认、远程控制白名单、虚拟 IIO 到 Analyzer CSV/sidecar。合并前 Python 3.11 全量 pytest 256 passed/9 subtests，最新版 Collector unittest 52 项、TCP 专项14项、Ruff通过；Python 3.10.15 标准库 Collector 38 项及 C1 17 项通过；zipapp Python 3.10 `-S` version/help smoke 通过。逐条输出和 hash 见 `quality/evidence/m4-embedded-collector-c4-validation.md` 与同目录日志。所有 TCP/IIO 信号均为模拟数据。
+- 部署工具增量：构建脚本把 source Git SHA 嵌入 zipapp 的 `version`、本地 capture sidecar 与 TCP `device_metadata`；TBOX 一次性检查脚本输出 CPU/kernel/Python/libc、包 SHA、版本和 IIO 元数据；capture 配置可带有界实验标签/安装方向，diagnostics 输出设备、有效属性读回、host 观察频率/时间范围、读取异常原因、gap、来源和文件哈希；Ubuntu 附带只读 capture-summary 脚本，流式扫描 capture JSONL 并汇总 source、commit、receiver 计数与文件哈希。现场 config 示例为占位 selector，须以本次检查识别出的 primary 路径替换。当前工作分支/PR 状态以 GitHub 实时查询为准。
+- 部署软件测试证据：初始 Python 3.11.18 全量 pytest **258 passed、11 subtests**；独立评审发现构建 SHA 未区分 dirty worktree 和摘要器对非对象 JSON 缺少结构校验，修复后的 Python 3.11.18 全量为 **263 passed、11 subtests**，Python 3.10.15 build/summary/Collector 专项 **44 passed**；Ruff lint、shell syntax、MAEF requirement check 与 progress check 均通过。Python 3.10 `-S` zipapp 和只读检查脚本在模拟 sysfs 树上通过；该模拟平台为 x86_64/glibc 2.41，不构成目标 ARM64/TBOX 验证。本次 no-hardlink 发布修复的 Python 3.10 Collector/标准库组件测试、Python 3.11/3.12 全量回归、Ruff 与 MAEF 校验结果及原始日志见 `quality/evidence/m4-embedded-collector-overlayfs-validation.md`。这些软件/模拟结果不构成目标 ARM64/TBOX 验证。历史日志仍见 `quality/evidence/m4-hw-deployment-*`。
+- 验收证据：无真实 TBOX/ASM330LHH 采集及验收证据。用户 2026-12-07 最新消息授权其本机操作者按 `docs/M4_HW_DEPLOYMENT.md` 执行限定的 primary-only 只读发现、inspect、sysfs capture 与隔离 LAN stream 检查；Codex 仍无 TBOX、SSH/ADB、IIO/HAL 访问。本授权不允许写 sysfs、启停/打开 buffer、访问 mirror raw、停止 Sensor HAL、实车试验或公开原始私有波形。
+- C5 Qualcomm BSP 兼容证据：规划和生命周期复核共用只读 sysfs 身份解析；合成测试覆盖显式设备链接、IIO 直接隶属 I2C client、缺失/错误驱动、双路不同父设备、冲突父设备和缺失/错误传感器名称。ASM330LHH 校验 ACC/GYRO 角色名称、选中节点的驱动和共用物理父设备。现场复核见 `docs/M4_HW_DEPLOYMENT.md`。
+- C5 Qualcomm Linux systemd 兼容证据：固定单元 `sensor_hal_daemon.service` 的状态使用有时限的 `is-active`、PID 和 cgroup 交叉验证。模拟覆盖未知状态、停止/恢复失败及异常回滚。真实 HAL 只读复核和采集验收仍待现场，见 `docs/M4_HW_DEPLOYMENT.md`。
+- C5 恢复可靠性证据：双设备故障注入验证 Provider 关闭不确定时的设备隔离、分阶段配置写入、异常 HAL 安全门禁和恢复诊断保留。模拟 SIGTERM 验证正常清理及部分录制，仍待真实设备验收。
+- 状态依据：`REQ-IMU-045` 保持 `APPROVED`；PR 集成和软件测试不等于真实硬件验收。用户提供的 ARM64/Python/glibc 历史环境事实尚未由当前包在 TBOX 实际运行验证。真实设备型号、primary 映射、实际 ODR/采样质量、单位/温度换算、HAL 共存与振动样本均待操作者输出；M5/M6 未启动。

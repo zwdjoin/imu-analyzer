@@ -1,0 +1,10 @@
+....Analyzer connection lost: OSError
+Analyzer connection lost: ConnectionRefusedError
+....Analyzer connection lost: OSError
+......
+----------------------------------------------------------------------
+Ran 14 tests in 0.413s
+
+OK
+elapsed=0.671
+exit_code=0

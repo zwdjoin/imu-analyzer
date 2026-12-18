@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "sysfs_root": "/sys/bus/iio/devices",
+  "output": "./capture.json",
+  "format": "json",
+  "poll_interval_s": 0.1,
+  "duration_s": 30.0,
+  "max_samples_per_sensor": 300,
+  "primary_device_paths": {
+    "acceleration": "/sys/bus/iio/devices/iio:deviceN",
+    "angular_velocity": "/sys/bus/iio/devices/iio:deviceM",
+    "temperature": "/sys/bus/iio/devices/iio:deviceK"
+  },
+  "require_temperature": false,
+  "log_level": "INFO"
+}

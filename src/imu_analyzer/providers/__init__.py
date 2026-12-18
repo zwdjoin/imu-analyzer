@@ -1,11 +1,13 @@
 """Software and hardware acquisition providers for independent sensor streams."""
 
+from .collector_tcp import CollectorFramedProvider
 from .core import (
     CaptureConfiguration,
     ConfigurationSetting,
     Provider,
     ProviderBatch,
     ProviderGap,
+    ProviderRawSample,
     RecordingAssembler,
     TemperatureBatch,
 )
@@ -31,6 +33,7 @@ from .tcp import TcpJsonProvider
 
 __all__ = [
     "CaptureConfiguration",
+    "CollectorFramedProvider",
     "ConfigurationSetting",
     "FakeProvider",
     "IioBufferProvider",
@@ -40,6 +43,7 @@ __all__ = [
     "Provider",
     "ProviderBatch",
     "ProviderGap",
+    "ProviderRawSample",
     "RecordingAssembler",
     "SysfsObservedSetting",
     "SysfsPollingLayout",

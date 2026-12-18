@@ -1,0 +1,44 @@
+{
+  "status": "NEEDS_REVALIDATION",
+  "exit_code": 1,
+  "revision": 92,
+  "schema_version": 1,
+  "current_head": "3b623872e544e4d2d5ea43b37818eb876bac9f00",
+  "current_branch": "feature/c5-iio-buffer-continuous-capture",
+  "repository_root": "/workspace/imu-analyzer",
+  "checkpoint": {
+    "coordinator": "codex-cloud",
+    "run_id": "imu-analyzer-c5-2026-12-08-r1",
+    "head_commit": "3b623872e544e4d2d5ea43b37818eb876bac9f00",
+    "current_task": "M4-EMBEDDED-COLLECTOR-C5",
+    "next_action": "PR #46 已创建；已知 head 3b623872e544e4d2d5ea43b37818eb876bac9f00，Python 3.11/3.12 CI 进行中，独立 Reviewer 复评进行中。推送 HANDOVER 状态补记后需重新读取 PR 实时 head，并绑定最终 CI/Review 结论；通过仓库保护后再按授权合并。",
+    "blockers": [
+      "PR #46 最新 head 的 CI 与独立评审尚未完成。",
+      "PR #46 branch protection/必需检查必须遵循，不绕过；branch protection API 当前 403，需以 PR merge/check 状态确认。",
+      "本轮无真实 TBOX buffer/sysfs 写入、/dev/iio:*、HAL 停止或物理采集授权。",
+      "历史 NEEDS_REVALIDATION 保留，SIGKILL/掉电和 FD 检查竞态仍为限制。",
+      "M5/M6 未授权。"
+    ]
+  },
+  "checkpoint_consistency": [
+    {
+      "kind": "CHECKPOINT_FRESHNESS_UNKNOWN",
+      "status": "UNKNOWN",
+      "revision": 92,
+      "checkpoint_head_commit": "3b623872e544e4d2d5ea43b37818eb876bac9f00",
+      "current_task": "M4-EMBEDDED-COLLECTOR-C5",
+      "current_mainline_sha": "d60f58441316dab4c8ae92d19339d4cbee5893e3",
+      "candidates": [
+        46
+      ],
+      "pr_number": null,
+      "final_pr_head": null,
+      "merge_commit": null,
+      "live_pr_state": null,
+      "git_relationship": "UNKNOWN",
+      "reason": "REMOTE_PR_STATE_UNAVAILABLE"
+    }
+  ],
+  "notice": "Coordination records only; no authenticated approval, test execution, task lease or formal acceptance.",
+  "observed_process_exit_code": 1
+}

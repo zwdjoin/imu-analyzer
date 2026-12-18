@@ -1,0 +1,42 @@
+{
+  "status": "NEEDS_REVALIDATION",
+  "exit_code": 1,
+  "revision": 90,
+  "schema_version": 1,
+  "current_head": "6dbe407af54cc90104dbf811e0187317e54f4694",
+  "current_branch": "feature/c5-iio-buffer-continuous-capture",
+  "repository_root": "/workspace/imu-analyzer",
+  "checkpoint": {
+    "coordinator": "codex-cloud",
+    "run_id": "imu-analyzer-c5-2026-12-08-r1",
+    "head_commit": "6dbe407af54cc90104dbf811e0187317e54f4694",
+    "current_task": "M4-EMBEDDED-COLLECTOR-C5",
+    "next_action": "Independent review FAIL at 1532d20 identified missing sensor-specific ODR metadata; fixed and regression-tested at 6dbe407. Next: obtain independent review for exact commit, push and create PR, verify latest CI and branch protection. C5 hardware execution remains unperformed.",
+    "blockers": [
+      "Independent re-review for 6dbe407 and PR CI are pending.",
+      "No real TBOX IIO writes, /dev/iio:* access, HAL stop, or physical capture is authorized in this batch.",
+      "SIGKILL/power loss bypasses in-process restoration and /proc FD probing has an open race.",
+      "Historical NEEDS_REVALIDATION remains; do not delete or bypass it.",
+      "M5/M6 remain unauthorized."
+    ]
+  },
+  "checkpoint_consistency": [
+    {
+      "kind": "CHECKPOINT_FRESHNESS_UNKNOWN",
+      "status": "UNKNOWN",
+      "revision": 90,
+      "checkpoint_head_commit": "6dbe407af54cc90104dbf811e0187317e54f4694",
+      "current_task": "M4-EMBEDDED-COLLECTOR-C5",
+      "current_mainline_sha": "d60f58441316dab4c8ae92d19339d4cbee5893e3",
+      "candidates": [],
+      "pr_number": null,
+      "final_pr_head": null,
+      "merge_commit": null,
+      "live_pr_state": null,
+      "git_relationship": "UNKNOWN",
+      "reason": "REMOTE_PR_STATE_UNAVAILABLE"
+    }
+  ],
+  "notice": "Coordination records only; no authenticated approval, test execution, task lease or formal acceptance.",
+  "observed_process_exit_code": 1
+}
