@@ -1,0 +1,9 @@
+Targeted verification on the REQ-IMU-030 feature branch
+Command: /workspace/imu-analyzer-req030-venv/bin/python -m pytest -q tests/test_dataset.py
+Result: 15 passed, 1 warning
+Warning: anyio pytest plugin uses deprecated pytest CallSpec2 alias (environment dependency warning)
+The M4 full regression suite was not rerun, per scope.
+Seeded simulated CLI evaluation: passed; one simulated sample, TP/FP/FN 0/0/0, 2.49 reviewed seconds, precision/recall/F1 N/A, FP/hour 0. No real-world accuracy claim.
+MAEF candidate requirement check: VALID, 45 requirements, exit 0.
+Local Ruff 0.17.8 check: PASS for src/imu_analyzer/dataset.py, src/imu_analyzer/dataset_cli.py, src/imu_analyzer/cli.py, and tests/test_dataset.py. New implementation and test modules also pass ruff format --check. (The project CI itself runs the repository lint check on the final PR head.)
+Observed wall-clock work window: approximately 43 minutes from first recorded candidate audit through final review, including CI and inspection waits; active time, CPU/memory/I/O, and cloud token use are UNKNOWN. Two independent review findings led to bounded matching and stable-ID tie handling. No additional user interventions occurred after the written authorization; one independent reviewer was used for required technical review.

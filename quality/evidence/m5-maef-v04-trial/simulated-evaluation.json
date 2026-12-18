@@ -1,0 +1,268 @@
+{
+  "schema": "imu_analyzer_event_evaluation",
+  "schema_version": 1,
+  "evaluation_program_version": "0.1",
+  "dataset_id": "simulated-still-demo",
+  "dataset_version": 3,
+  "dataset_archive_sha256": "8ae5ba4285f093cb920ec7b2d06a61ff0b1f40a988f633f329b59cb43aad8634",
+  "manifest_sha256": "a2eec0acaa95d61c07046d69e41a9a31c6a6b386b56d485eed36743dfdb141b0",
+  "annotations_sha256": "bd8dbbd1c20253548ae7db51299b52232373170c7f748c252ed4fd1511e18475",
+  "taxonomy": {
+    "id": "imu_behavior_v1",
+    "version": 1,
+    "definitions": {
+      "impact": {
+        "meaning": "人工观察到的瞬态冲击或撞击。",
+        "includes": [
+          "由独立观察或记录确认的接触/敲击及其 IMU 时间窗口"
+        ],
+        "excludes": [
+          "仅凭波形推断的车辆碰撞",
+          "没有独立事件依据的传感器脉冲"
+        ]
+      },
+      "scrape_or_sustained_contact": {
+        "meaning": "由独立人工依据确认的剐蹭或持续物理接触。",
+        "includes": [
+          "可观察到的持续接触、摩擦及其时间窗口"
+        ],
+        "excludes": [
+          "没有接触证据的持续振动",
+          "仅由算法波形类型推断的剐蹭"
+        ]
+      },
+      "normal_vehicle_operation": {
+        "meaning": "由独立人工依据确认的正常车辆操作。",
+        "includes": [
+          "有观察依据的车门/后备箱开关、人员上下车或其他正常操作"
+        ],
+        "excludes": [
+          "仅凭传感器波形推断的操作",
+          "来源不明的机械或环境振动"
+        ]
+      },
+      "environmental_or_road_vibration": {
+        "meaning": "由独立人工依据确认的环境或路面振动。",
+        "includes": [
+          "可观察到的道路、天气、施工或邻近环境振动及其时间窗口"
+        ],
+        "excludes": [
+          "无法定位来源的振动",
+          "有明确车辆操作或物理接触依据的事件"
+        ]
+      },
+      "no_event": {
+        "meaning": "人工完整审核该闭区间且没有上述目标事件。",
+        "includes": [
+          "标注者明确完成检查的正常背景时间"
+        ],
+        "excludes": [
+          "未检查的空白区间",
+          "unknown、disputed、unlabeled 或不可判断区间"
+        ]
+      },
+      "unknown": {
+        "meaning": "无法可靠确定事件类别、来源或时间。",
+        "includes": [
+          "可观测到信号但缺少独立事件依据的区间"
+        ],
+        "excludes": [
+          "把它转换为正常、no_event 或算法分类结果"
+        ]
+      }
+    }
+  },
+  "matching_rule": {
+    "id": "event_window_match_v1",
+    "version": 1,
+    "tolerance_seconds_each_side": 0.05,
+    "minimum_tolerant_iou": 0.25,
+    "objective": [
+      "maximum_cardinality",
+      "maximum_total_iou",
+      "stable_lexical_tiebreak"
+    ],
+    "duplicate_rule": "unmatched detection with a candidate edge to an already matched annotation is duplicate-trigger FP, included once in total FP"
+  },
+  "sources_are_reported_separately": true,
+  "source_strata": {
+    "simulated": {
+      "sample_count": 1,
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "precision": null,
+      "recall": null,
+      "f1": null,
+      "duplicate_trigger_fp": 0,
+      "effective_reviewed_seconds": 2.49,
+      "false_positives_per_hour": 0.0
+    },
+    "measured": {
+      "sample_count": 0,
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "precision": null,
+      "recall": null,
+      "f1": null,
+      "duplicate_trigger_fp": 0,
+      "effective_reviewed_seconds": 0,
+      "false_positives_per_hour": null
+    },
+    "unspecified": {
+      "sample_count": 0,
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "precision": null,
+      "recall": null,
+      "f1": null,
+      "duplicate_trigger_fp": 0,
+      "effective_reviewed_seconds": 0,
+      "false_positives_per_hour": null
+    }
+  },
+  "samples": [
+    {
+      "sample_id": "SIM-001",
+      "source_kind": "simulated",
+      "source_basis": {
+        "classification": "explicit_recording_metadata",
+        "declaration_present": false,
+        "verification_basis_present": false
+      },
+      "recording_sha256": "a2d42e4f38953baf8293e87085d7a1ea8fe683d6d829d0e4ed148dbbef89fa6e",
+      "sidecar_sha256": null,
+      "recording_fingerprint": {
+        "method": "sha256_canonical_recording_v2",
+        "sha256": "009d9f209fabc14a4e80cf528479d2f9dc1ef67ebe078390b0fec3291b5e4272"
+      },
+      "algorithm_id": "robust_noise_gate",
+      "algorithm_version": "robust_noise_gate_v1",
+      "detector_sensor": "acceleration",
+      "detector_configuration": {
+        "baseline_duration_s": 0.5,
+        "threshold_sigma": 6.0,
+        "minimum_trigger_threshold": 0.01,
+        "release_ratio": 0.5,
+        "release_duration_s": 0.04,
+        "minimum_event_duration_s": 0.0,
+        "baseline_update_rate": 0.01,
+        "rms_window_s": 0.03
+      },
+      "analysis_window": {
+        "start_s": 0.0,
+        "end_s": 2.99
+      },
+      "detector_search_start_s": 0.51,
+      "quiet_baseline_window": {
+        "start_s": 0.0,
+        "end_s": 0.5
+      },
+      "effective_reviewed_intervals": [
+        {
+          "start_s": 0.5,
+          "end_s": 2.99
+        }
+      ],
+      "effective_reviewed_seconds": 2.49,
+      "excluded_intervals": {
+        "detector_quiet_baseline": [
+          {
+            "start_s": 0.0,
+            "end_s": 0.5
+          }
+        ]
+      },
+      "excluded_seconds_by_reason": {
+        "detector_quiet_baseline": 0.5
+      },
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "precision": null,
+      "recall": null,
+      "f1": null,
+      "duplicate_trigger_fp": 0,
+      "false_positives_per_hour": 0.0,
+      "false_positive_rate_status": "available",
+      "unmatched_ambiguous_detections": 0,
+      "out_of_scored_scope_detections": 0,
+      "per_label_detection_recall": {
+        "impact": {
+          "ground_truth_events": 0,
+          "detected_events": 0,
+          "missed_events": 0,
+          "recall": null
+        },
+        "scrape_or_sustained_contact": {
+          "ground_truth_events": 0,
+          "detected_events": 0,
+          "missed_events": 0,
+          "recall": null
+        },
+        "normal_vehicle_operation": {
+          "ground_truth_events": 0,
+          "detected_events": 0,
+          "missed_events": 0,
+          "recall": null
+        },
+        "environmental_or_road_vibration": {
+          "ground_truth_events": 0,
+          "detected_events": 0,
+          "missed_events": 0,
+          "recall": null
+        }
+      },
+      "matched_event_count": 0,
+      "start_offset_s": {
+        "signed": {
+          "median": null,
+          "p95": null
+        },
+        "absolute": {
+          "median": null,
+          "p95": null
+        }
+      },
+      "end_offset_s": {
+        "signed": {
+          "median": null,
+          "p95": null
+        },
+        "absolute": {
+          "median": null,
+          "p95": null
+        }
+      },
+      "matches": [],
+      "claim_boundary": "event detection only; no behavior classification or real-world accuracy claim"
+    }
+  ],
+  "generated_at_utc": "2026-12-18T05:47:34.956885Z",
+  "verification": {
+    "status": "valid",
+    "dataset_id": "simulated-still-demo",
+    "dataset_version": 3,
+    "archive_sha256": "8ae5ba4285f093cb920ec7b2d06a61ff0b1f40a988f633f329b59cb43aad8634",
+    "manifest_sha256": "a2eec0acaa95d61c07046d69e41a9a31c6a6b386b56d485eed36743dfdb141b0",
+    "annotations_sha256": "bd8dbbd1c20253548ae7db51299b52232373170c7f748c252ed4fd1511e18475",
+    "active_annotation_count": 1,
+    "samples": [
+      {
+        "sample_id": "SIM-001",
+        "recording_sha256": "a2d42e4f38953baf8293e87085d7a1ea8fe683d6d829d0e4ed148dbbef89fa6e",
+        "sidecar_sha256": null,
+        "recording_fingerprint": {
+          "method": "sha256_canonical_recording_v2",
+          "sha256": "009d9f209fabc14a4e80cf528479d2f9dc1ef67ebe078390b0fec3291b5e4272"
+        },
+        "source_kind": "simulated",
+        "quiet_baseline_covered_by_reviewed_no_event": true
+      }
+    ]
+  },
+  "performance_claim": "not a behavior-classification result; simulated/measured/unspecified are never combined as real-world accuracy",
+  "status": "evaluated"
+}

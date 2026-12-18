@@ -1,0 +1,54 @@
+{
+  "candidate": {
+    "repository": "zwdjoin/maef",
+    "branch": "develop/v0.4-optimization",
+    "implementation_pr": 120,
+    "commit": "a61fb6a9deb3e02cc7537672c6409fff9fa6ccf4",
+    "version": "0.3.29",
+    "wheel_sha256": "37751caadfe1608b1e0d9070a27c85788a2ba5ca82d3b1e6bade4e21f972ba1f"
+  },
+  "stable_project_baseline": {
+    "repository": "zwdjoin/imu-analyzer",
+    "main_commit": "70a3ed1c682b6a8e01e02f65efbf3d8781915a34",
+    "stable_maef_version": "0.3.16",
+    "requirements": 45,
+    "progress_revision": 100
+  },
+  "isolated_skill": {
+    "sha256": "1ea183eaff3222d44b9a0d90b4b5abc41f4e6a391d341ec6faebbe947c91995a",
+    "manifest_sha256": "71514ad0469537a046b369aadbcb8dbb01e396b43db929934a5fff0b8daea411",
+    "installed_copy": "FILE_VERIFIED",
+    "explicit_read": "FILE_VERIFIED",
+    "host_discovered": "UNKNOWN",
+    "host_loaded": "UNKNOWN"
+  },
+  "trial": {
+    "project_audit": "PASS",
+    "requirement_check": "PASS (45 requirements)",
+    "progress_check": "VALID_WITH_HISTORICAL_WARNINGS (revision 100; 35 tasks; 245 tests; 4 unavailable historical commit objects)",
+    "remote_recovery": "NEEDS_REVALIDATION; read-only; checkpoint ancestry reconciled; no formal file mutation",
+    "formal_files_unchanged": true,
+    "first_progress_failure": "Missing historical git objects before fetching PR head refs; preserved as external evidence; not classified as MAEF defect"
+  },
+  "product_implementation": {
+    "status": "implemented_in_isolated_feature_branch",
+    "branch": "feature/req-imu-030-dataset-evaluation",
+    "base": "70a3ed1c682b6a8e01e02f65efbf3d8781915a34",
+    "targeted_tests": "15 passed",
+    "full_M4_regression": "not rerun by instruction"
+  },
+  "resource_and_iteration": {
+    "observed_wall_clock_window": "approximately 43 minutes from first recorded candidate audit (2026-12-18 13:19 CST) through the final review window (about 14:02 CST); this includes CI and inspection waits",
+    "active_work_time": "UNKNOWN",
+    "user_interventions_after_authorization": 0,
+    "agents": 2,
+    "review_findings_fixed": 2,
+    "local_ruff_check": "PASS (ruff 0.17.8; new implementation modules/tests and CLI linted)",
+    "native_token_metrics": "UNKNOWN",
+    "cpu_memory_io_metrics": "UNKNOWN"
+  },
+  "usage": {
+    "native_token_metrics": "UNKNOWN",
+    "reason": "Cloud token counters are unavailable; no inferred values used."
+  }
+}
