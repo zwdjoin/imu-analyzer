@@ -267,8 +267,13 @@ class TestIioCaptureRuntime(TestCase):
         apply.assert_not_called()
 
     def test_capture_rejects_output_created_after_plan_confirmation(self):
-        for sidecar in (False, True):
-            with self.subTest(sidecar=sidecar):
+        for sidecar, dangling_symlink in (
+            (False, False),
+            (True, False),
+            (False, True),
+            (True, True),
+        ):
+            with self.subTest(sidecar=sidecar, dangling_symlink=dangling_symlink):
                 config, lifecycle, _, _, _ = self.capture_fixture()
                 displayed_plan = _operation_plan(config, lifecycle)
                 destination = (
@@ -276,7 +281,10 @@ class TestIioCaptureRuntime(TestCase):
                     if sidecar
                     else config.output
                 )
-                destination.write_text("operator data\n", encoding="utf-8")
+                if dangling_symlink:
+                    destination.symlink_to(destination.with_name(destination.name + ".missing"))
+                else:
+                    destination.write_text("operator data\n", encoding="utf-8")
 
                 with (
                     patch.object(lifecycle, "apply") as apply,

@@ -809,8 +809,10 @@ def _operation_plan(config: IioCaptureConfig, lifecycle) -> dict[str, Any]:
         free_bytes = None
         directory_writable = False
         output_error = str(exc)
-    output_exists = config.output.exists()
-    sidecar_exists = config.output.with_suffix(config.output.suffix + ".metadata.json").exists()
+    output_exists = os.path.lexists(config.output)
+    sidecar_exists = os.path.lexists(
+        config.output.with_suffix(config.output.suffix + ".metadata.json")
+    )
     output_blockers = []
     if output_exists or sidecar_exists:
         output_blockers.append("output or metadata already exists; refusing overwrite")
