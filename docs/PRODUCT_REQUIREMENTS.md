@@ -666,6 +666,21 @@
 - 状态依据：发布边界获批准；实际内容仍须逐次检查。
 
 
+## REQ-IMU-044 Ubuntu 本地验证版与可复制诊断闭环
+
+- 需求状态：IMPLEMENTED
+- 来源：用户 2026-12-06 提交的“IMU Analyzer Local Validation Edition 0.1 自主持续研发与本地可验证版本交付任务”。
+- 目标与范围：复用现有 M1–M4 软件能力，交付无需真实 IMU/TBOX 的 Ubuntu 本地验证流程，供用户以确定性模拟场景及自己的 CSV/版本化 JSON 记录运行数据质量检查、分析和可复制诊断。只复用已有需求能力并补齐串接缺口；不建立第二套分析/数据/需求系统。
+- 验收标准：Python 3.11+ Ubuntu 源码安装步骤可执行；八类明确标记 `simulated` 的六轴场景由 seed 与参数确定且可复现；CSV/JSON 导入保留原始独立时钟、单位、来源和配置并明确拒绝坏数据，不静默修正或补样；CLI 可执行模拟、分析、数据质量诊断及全场景验证；现有 GUI 可配置生成模拟数据、导入记录、查看六轴/采样质量/事件并导出原始、分析及诊断报告；诊断 JSON/Markdown/短文本含软件/构建/OS/Python、source、输入 SHA-256、设备/配置元数据（可用时）、算法版本/参数、样本/质量/间隔、事件摘要、错误/警告与耗时；source kind 只信显式来源元数据，不将模拟数据标为 measured；事件行为推断未知时输出 unknown。模拟/CSV 软件测试不声明真实硬件性能、识别准确率或正式实测验收。
+- 批准依据：用户 2026-12-06 明确要求交付 Local Validation Edition 0.1，并逐项给出 A–F 功能和自动化验证标准。
+- 实施授权：上述离线验证版范围获用户独立实施授权，可自主完善模拟场景、CSV/JSON 导入诊断、已有分析复用、CLI/GUI、诊断报告、Ubuntu 安装/启动、测试、评审、修复及普通 PR 通过门禁后合并。不得据此连接/操作 TBOX、修改配置/驱动/HAL、实施真实或实车碰撞实验，不得启动 M5/M6 或修改 MAEF 源码。
+- 实现证据：最终功能代码提交 `ea1a4205627c869739b82b96652053fe1d28f7f3`（初始切片 `7a2c9ff9e4e40cf7303e48510dbf061e5e90cd83`，并含评审修复提交）。已交付版本化严格 JSON 与 CSV/JSON dispatch、确定性模拟场景、统一诊断/CLI、GUI 控制及后台导出、Ubuntu 启动说明。
+- 集成证据：实现经 PR #37 持续集成；当前 PR head、最新 CI/评审及最终 merge 状态以 GitHub PR #37 为准。旧提交 `ea1a420` 的评审与 CI 是历史证据，不自动代表与当前 M4 主线合并后的新 head 已复核。
+- 测试证据：原实现 SHA `ea1a4205627c869739b82b96652053fe1d28f7f3` 有 195 项 pytest、Ruff、增量格式检查和 shell 语法通过的历史结果；具体日志见 `quality/evidence/m4-local-validation-edition-0.1-final-tests.txt`。本次与最新 main 集成后的新 head 需通过 PR #37 最新 CI；以对应 head 的 Actions 为准。模拟与 CSV 软件测试不构成硬件验证。
+- 验收证据：无；用户要求交付不等同于本项正式验收。
+- 状态依据：保持 IMPLEMENTED；离线软件能力已实现，产品验收 `NOT_ASSESSED`，不推导为 VERIFIED。既有 REQ-IMU-034 的 M5 识别/事件报告范围和 REQ-IMU-036 的 M6 产品化范围保持 PROPOSED，M5/M6 不在本授权内。
+
+
 ## REQ-IMU-045 独立嵌入式 IMU Collector 与 Ubuntu 实时接收
 
 - 需求状态：APPROVED

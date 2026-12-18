@@ -2,6 +2,36 @@
 
 Cross-platform six-axis inertial sensor recording and analysis software, including support for generic devices such as ST ASM330 series sensors.
 
+## Ubuntu Local Validation Edition 0.1
+
+This local workflow uses the existing M1–M4 software and does not need an IMU device, TBOX, or Android container. It does not infer gravity direction or collision behavior. Simulated scenarios are software fixtures and cannot establish real-world detection accuracy.
+
+Ubuntu 24.04 or newer provides a suitable Python 3.11+ runtime with `python3-venv` and pip. On Ubuntu 22.04, first provide Python 3.11+ and its matching `venv` module, then run the same script. Install and launch the GUI on Ubuntu 24.04+ with:
+
+```bash
+sudo apt update
+sudo apt install python3 python3-venv python3-pip
+./scripts/run_local_validation.sh
+```
+
+The script creates `.venv`, installs the repository, and starts the GUI. To launch it later, run `.venv/bin/imu-analyzer-gui`; CLI commands use `.venv/bin/imu-analyzer`. For a shell environment, install with `python3 -m venv .venv && .venv/bin/python -m pip install -e '.[test]'`.
+
+Generate repeatable six-axis data in versioned JSON or CSV. The supported task scenarios are `still`, `gentle-tap`, `spaced-taps`, `periodic-vibration`, `irregular-vibration`, `slow-motion-rotation`, `mixed-vibration`, and `transient-impact-{low,medium,high}`. The legacy `background`, `light_vibration`, `impact`, `periodic`, `random_vibration`, and `low_frequency` names remain available.
+
+```bash
+.venv/bin/imu-analyzer simulate still.json --scenario still --duration 30 --seed 123
+.venv/bin/imu-analyzer simulate tap.csv --scenario gentle-tap --duration 10 --seed 123 \
+  --acc-rate 100 --gyro-rate 80 --acc-noise 0.003 --gyro-noise 0.2 --event-amplitude 0.35
+.venv/bin/imu-analyzer analyze tap.csv --features --spectrum --events --report analysis.json
+.venv/bin/imu-analyzer diagnose tap.csv --format text
+.venv/bin/imu-analyzer diagnose tap.csv --format markdown --output diagnostic.md
+.venv/bin/imu-analyzer validate --scenario all --seed 123 --output-dir first-run
+```
+
+`validate` writes one simulated JSON recording per scenario and confirms seeded reproducibility. Its event counts are exploratory software outputs; it does not calculate accuracy without independent labels. Use `diagnose` on your own CSV/JSON recording to check timestamps, independent ACC/GYRO clocks, rates, jitter, temperature coverage, file SHA-256, provenance, warnings and event summaries. Unknown or missing source declarations stay `unspecified`; measured inputs require an explicit source declaration and verification basis. Invalid rows, non-finite values, duplicate timestamps and unsupported schemas are rejected without sample repair or synthesis. A short text report can be copied directly into a ChatGPT conversation; remove identifying information before sharing if needed.
+
+In the GUI, select a scenario and seed, set duration, sample rates, noise, event amplitude/count and tone frequency, then generate. The same window loads CSV/JSON, displays the ACC/GYRO traces and sampling quality, supports selection/playback/event navigation, and exports raw data, analysis JSON and diagnostic text/Markdown/JSON. Imported real CSV data remains only a user-supplied measurement; importing it does not verify its physical source or indicate successful hardware acceptance.
+
 ## Current M1 workflow
 
 Python 3.11 or newer is required. Install the project and its test tools with:

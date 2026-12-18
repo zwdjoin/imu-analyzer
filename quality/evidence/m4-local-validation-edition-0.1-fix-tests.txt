@@ -1,0 +1,27 @@
+Final source/test SHA: e85e245343119e1c327435efdb0be3d2bb2a8c9c
+Timestamp UTC: 2026-12-06T06:51:42Z
+
+$ .venv/bin/pytest -q
+........................................................................ [ 36%]
+........................................................................ [ 73%]
+...................................................                      [100%]
+195 passed in 6.68s
+pytest exit: 0
+
+$ .venv/bin/ruff check src tests
+All checks passed!
+ruff check exit: 0
+
+$ .venv/bin/ruff format --check diagnostics/json/tests
+4 files already formatted
+targeted format exit: 0
+
+$ .venv/bin/ruff format --check src tests
+36 files would be reformatted, 9 files already formatted
+repository-wide format exit: 1
+
+$ bash -n scripts/run_local_validation.sh
+shell syntax exit: 0
+
+$ git diff --check
+diff check exit: 0
