@@ -2,6 +2,7 @@
   "candidate": {
     "repository": "zwdjoin/maef",
     "branch": "develop/v0.4-optimization",
+    "implementation_pr": 120,
     "commit": "a61fb6a9deb3e02cc7537672c6409fff9fa6ccf4",
     "version": "0.3.29",
     "wheel_sha256": "37751caadfe1608b1e0d9070a27c85788a2ba5ca82d3b1e6bade4e21f972ba1f"
@@ -35,6 +36,16 @@
     "base": "70a3ed1c682b6a8e01e02f65efbf3d8781915a34",
     "targeted_tests": "15 passed",
     "full_M4_regression": "not rerun by instruction"
+  },
+  "resource_and_iteration": {
+    "observed_wall_clock_window": "approximately 43 minutes from first recorded candidate audit (2026-12-18 13:19 CST) through the final review window (about 14:02 CST); this includes CI and inspection waits",
+    "active_work_time": "UNKNOWN",
+    "user_interventions_after_authorization": 0,
+    "agents": 2,
+    "review_findings_fixed": 2,
+    "local_ruff_check": "PASS (ruff 0.17.8; new implementation modules/tests and CLI linted)",
+    "native_token_metrics": "UNKNOWN",
+    "cpu_memory_io_metrics": "UNKNOWN"
   },
   "usage": {
     "native_token_metrics": "UNKNOWN",
