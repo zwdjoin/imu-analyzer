@@ -1,0 +1,38 @@
+test_config_rejects_cjk_and_unbounded_or_inconsistent_resource_values (test_iio_capture.TestIioCaptureConfigAndPlan) ... ok
+test_hal_timeout_configuration (test_iio_capture.TestIioCaptureConfigAndPlan) ... ok
+test_lifecycle_mapping_preserves_raw_units_and_read_only_rate_paths (test_iio_capture.TestIioCaptureConfigAndPlan) ... ok
+test_mirror_selection_odr_mismatch_and_missing_rate_range_block_plan (test_iio_capture.TestIioCaptureConfigAndPlan) ... ok
+test_multi_role_device_with_distinct_rate_attribute_pairs_fails_closed (test_iio_capture.TestIioCaptureConfigAndPlan) ... ok
+test_operation_digest_covers_output_and_capture_limits (test_iio_capture.TestIioCaptureConfigAndPlan) ... ok
+test_operation_digest_excludes_live_output_preflight_but_keeps_it_visible (test_iio_capture.TestIioCaptureConfigAndPlan) ... ok
+test_plan_reads_dynamic_devices_and_desired_scan_layout_without_writes (test_iio_capture.TestIioCaptureConfigAndPlan) ... ok
+test_sensor_specific_effective_sampling_frequency_paths_are_preserved (test_iio_capture.TestIioCaptureConfigAndPlan) ... ok
+test_unreadable_scale_attribute_is_a_plan_blocker (test_iio_capture.TestIioCaptureConfigAndPlan) ... ok
+test_broken_explicit_link_does_not_fall_back_to_ancestry (test_iio_capture.TestIioIdentity) ... ok
+test_conflicting_explicit_and_ancestry_parents_are_rejected (test_iio_capture.TestIioIdentity) ... ok
+test_explicit_profile_rejects_entirely_different_hardware (test_iio_capture.TestIioIdentity) ... ok
+test_incorrect_driver (test_iio_capture.TestIioIdentity) ... ok
+test_missing_driver_does_not_inherit_controller_driver (test_iio_capture.TestIioIdentity) ... ok
+test_missing_sensor_identity (test_iio_capture.TestIioIdentity) ... ok
+test_qualcomm_bus_links_with_direct_physical_parent (test_iio_capture.TestIioIdentity) ... ok
+test_same_driver_on_different_physical_parents_is_rejected (test_iio_capture.TestIioIdentity) ... ok
+test_same_sensor_names_on_non_bsp_driver_keep_standard_support (test_iio_capture.TestIioIdentity) ... ok
+test_standard_explicit_device_links (test_iio_capture.TestIioIdentity) ... ok
+test_wrong_role_name_is_rejected (test_iio_capture.TestIioIdentity) ... ok
+test_capture_can_run_in_worker_thread_without_registering_signal_handler (test_iio_capture_runtime.TestIioCaptureRuntime) ... ok
+test_capture_rejects_output_created_after_plan_confirmation (test_iio_capture_runtime.TestIioCaptureRuntime) ... ok
+test_capture_rejects_space_below_limit_after_plan_confirmation (test_iio_capture_runtime.TestIioCaptureRuntime) ... ok
+test_failed_provider_close_is_preserved_in_recording_and_isolates_device (test_iio_capture_runtime.TestIioCaptureRuntime) ... ok
+test_hal_restore_failure_is_preserved_in_recording (test_iio_capture_runtime.TestIioCaptureRuntime) ... ok
+test_safe_disk_space_change_reuses_approval_digest_and_rechecks_space (test_iio_capture_runtime.TestIioCaptureRuntime) ... ok
+test_sample_cap_is_exact_in_csv_and_tcp_batches (test_iio_capture_runtime.TestIioCaptureRuntime) ... ok
+test_sigint_during_close_keeps_other_device_cleanup_and_propagates_interrupt (test_iio_capture_runtime.TestIioCaptureRuntime) ... ok
+test_sigterm_at_cleanup_boundary_and_during_cleanup_is_non_interrupting (test_iio_capture_runtime.TestIioCaptureRuntime) ... ok
+test_sigterm_during_capture_publishes_partial_recording_and_restores (test_iio_capture_runtime.TestIioCaptureRuntime) ... ok
+test_sigterm_during_hal_stop_rolls_back_without_configuring_or_opening_devices (test_iio_capture_runtime.TestIioCaptureRuntime) ... ok
+test_synthetic_iio_capture_records_samples_and_restores_everything (test_iio_capture_runtime.TestIioCaptureRuntime) ... ok
+
+----------------------------------------------------------------------
+Ran 33 tests in 0.600s
+
+OK

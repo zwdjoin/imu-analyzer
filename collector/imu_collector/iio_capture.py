@@ -809,8 +809,10 @@ def _operation_plan(config: IioCaptureConfig, lifecycle) -> dict[str, Any]:
         free_bytes = None
         directory_writable = False
         output_error = str(exc)
-    output_exists = config.output.exists()
-    sidecar_exists = config.output.with_suffix(config.output.suffix + ".metadata.json").exists()
+    output_exists = os.path.lexists(config.output)
+    sidecar_exists = os.path.lexists(
+        config.output.with_suffix(config.output.suffix + ".metadata.json")
+    )
     output_blockers = []
     if output_exists or sidecar_exists:
         output_blockers.append("output or metadata already exists; refusing overwrite")
@@ -848,8 +850,21 @@ def _operation_plan(config: IioCaptureConfig, lifecycle) -> dict[str, Any]:
             },
         },
     }
+    # The displayed plan keeps the live output preflight for auditability, but
+    # transient filesystem observations (free space, writability and existing
+    # output files) are rechecked immediately before any capture side effect.
+    # They are not operator-approved operation settings and must not make a
+    # confirmed digest change while the operator is reviewing the plan.
+    approval = {
+        "schema_version": complete["schema_version"],
+        "operation": complete["operation"],
+        "lifecycle": complete["lifecycle"],
+        "capture": {
+            key: value for key, value in complete["capture"].items() if key != "output_preflight"
+        },
+    }
     canonical = json.dumps(
-        complete, ensure_ascii=True, sort_keys=True, separators=(",", ":"), allow_nan=False
+        approval, ensure_ascii=True, sort_keys=True, separators=(",", ":"), allow_nan=False
     ).encode("ascii")
     complete["plan_sha256"] = hashlib.sha256(canonical).hexdigest()
     return complete

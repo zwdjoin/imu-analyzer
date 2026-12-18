@@ -1,0 +1,186 @@
+test_credential_like_nested_metadata_is_rejected_before_connect (test_collector_client_stdlib.CollectorClientStdlibTests) ... ok
+test_outbound_handshake_sample_frame_and_end (test_collector_client_stdlib.CollectorClientStdlibTests) ... ok
+test_stream_cli_sends_simulated_sysfs_samples_with_host_observation_clock (test_collector_client_stdlib.CollectorClientStdlibTests) ... 2026-12-18 03:00:41,818 INFO stream started: provider=sysfs_polling destination=127.0.0.1:58791 source=simulated
+2026-12-18 03:00:41,819 INFO connecting to Analyzer
+2026-12-18 03:00:41,820 INFO connected to Analyzer 127.0.0.1:58791; device=virtual-sysfs
+2026-12-18 03:00:41,820 INFO connected to Analyzer
+2026-12-18 03:00:41,826 INFO stream completed: batches=3 samples={'acceleration': 3, 'angular_velocity': 3} gaps={'acceleration': 0, 'angular_velocity': 0}
+ok
+test_collector_tcp (unittest.loader._FailedTest) ... ERROR
+test_batch_limit_bounds_returned_scan_frames (test_iio_buffer.TestIioBuffer) ... ok
+test_buffer_reader_handles_fragmented_frames_preserves_clock_and_source (test_iio_buffer.TestIioBuffer) ... ok
+test_duplicate_timestamp_creates_sensor_gaps_without_samples (test_iio_buffer.TestIioBuffer) ... ok
+test_failed_close_is_reported_on_every_stop_without_retry (test_iio_buffer.TestIioBuffer) ... ok
+test_invalid_timestamp_is_counted_as_a_gap_without_a_sample (test_iio_buffer.TestIioBuffer) ... ok
+test_mirror_path_or_name_refuses_read_even_with_safe_report (test_iio_buffer.TestIioBuffer) ... ok
+test_nonblocking_fileio_pipe_keeps_partial_scan_until_complete (test_iio_buffer.TestIioBuffer) ... ok
+test_none_from_nonblocking_fileio_is_temporary_no_data (test_iio_buffer.TestIioBuffer) ... ok
+test_partial_nonblocking_frame_is_retained_then_completed (test_iio_buffer.TestIioBuffer) ... ok
+test_provider_stops_and_closes_only_owned_stream (test_iio_buffer.TestIioBuffer) ... ok
+test_readonly_device_open_uses_only_nonblocking_read_flag (test_iio_buffer.TestIioBuffer) ... ok
+test_requested_layout_can_enable_selected_channels_without_mutating_metadata (test_iio_buffer.TestIioBuffer) ... ok
+test_scan_layout_parses_byte_order_shift_sign_alignment_and_padding (test_iio_buffer.TestIioBuffer) ... ok
+test_scan_layout_rejects_missing_clock_timestamp_and_duplicate_indices (test_iio_buffer.TestIioBuffer) ... ok
+test_scan_layout_rejects_partial_sensor_axes_and_invalid_enabled_flag (test_iio_buffer.TestIioBuffer) ... ok
+test_scan_type_rejects_unsupported_or_impossible_storage (test_iio_buffer.TestIioBuffer) ... ok
+test_separate_sensor_streams_keep_distinct_timestamps_and_clock_ids (test_iio_buffer.TestIioBuffer) ... ok
+test_stop_reports_partial_scan_as_terminal_gap_instead_of_silently_dropping (test_iio_buffer.TestIioBuffer) ... ok
+test_sysfs_buffer_inspection_is_read_only_and_owner_remains_unknown (test_iio_buffer.TestIioBuffer) ... ok
+test_timestamp_interval_statistics_are_bounded_and_samples_keep_host_read_times (test_iio_buffer.TestIioBuffer) ... ok
+test_timestamp_seconds_are_explicitly_converted_to_nanoseconds (test_iio_buffer.TestIioBuffer) ... ok
+test_truncated_eof_and_oversized_stream_reads_fail_without_samples (test_iio_buffer.TestIioBuffer) ... ok
+test_unknown_disabled_or_conflicting_buffer_refuses_open (test_iio_buffer.TestIioBuffer) ... ok
+test_unsigned_and_big_endian_types_decode_without_sign_extension (test_iio_buffer.TestIioBuffer) ... ok
+test_104_208_416_hz_decode_throughput_and_bounded_working_set (test_iio_buffer_performance.TestIioBufferSyntheticPerformance) ... ok
+test_config_rejects_cjk_and_unbounded_or_inconsistent_resource_values (test_iio_capture.TestIioCaptureConfigAndPlan) ... ok
+test_hal_timeout_configuration (test_iio_capture.TestIioCaptureConfigAndPlan) ... ok
+test_lifecycle_mapping_preserves_raw_units_and_read_only_rate_paths (test_iio_capture.TestIioCaptureConfigAndPlan) ... ok
+test_mirror_selection_odr_mismatch_and_missing_rate_range_block_plan (test_iio_capture.TestIioCaptureConfigAndPlan) ... ok
+test_multi_role_device_with_distinct_rate_attribute_pairs_fails_closed (test_iio_capture.TestIioCaptureConfigAndPlan) ... ok
+test_operation_digest_covers_output_and_capture_limits (test_iio_capture.TestIioCaptureConfigAndPlan) ... ok
+test_operation_digest_excludes_live_output_preflight_but_keeps_it_visible (test_iio_capture.TestIioCaptureConfigAndPlan) ... ok
+test_plan_reads_dynamic_devices_and_desired_scan_layout_without_writes (test_iio_capture.TestIioCaptureConfigAndPlan) ... ok
+test_sensor_specific_effective_sampling_frequency_paths_are_preserved (test_iio_capture.TestIioCaptureConfigAndPlan) ... ok
+test_unreadable_scale_attribute_is_a_plan_blocker (test_iio_capture.TestIioCaptureConfigAndPlan) ... ok
+test_broken_explicit_link_does_not_fall_back_to_ancestry (test_iio_capture.TestIioIdentity) ... ok
+test_conflicting_explicit_and_ancestry_parents_are_rejected (test_iio_capture.TestIioIdentity) ... ok
+test_explicit_profile_rejects_entirely_different_hardware (test_iio_capture.TestIioIdentity) ... ok
+test_incorrect_driver (test_iio_capture.TestIioIdentity) ... ok
+test_missing_driver_does_not_inherit_controller_driver (test_iio_capture.TestIioIdentity) ... ok
+test_missing_sensor_identity (test_iio_capture.TestIioIdentity) ... ok
+test_qualcomm_bus_links_with_direct_physical_parent (test_iio_capture.TestIioIdentity) ... ok
+test_same_driver_on_different_physical_parents_is_rejected (test_iio_capture.TestIioIdentity) ... ok
+test_same_sensor_names_on_non_bsp_driver_keep_standard_support (test_iio_capture.TestIioIdentity) ... ok
+test_standard_explicit_device_links (test_iio_capture.TestIioIdentity) ... ok
+test_wrong_role_name_is_rejected (test_iio_capture.TestIioIdentity) ... ok
+test_capture_can_run_in_worker_thread_without_registering_signal_handler (test_iio_capture_runtime.TestIioCaptureRuntime) ... ok
+test_capture_rejects_output_created_after_plan_confirmation (test_iio_capture_runtime.TestIioCaptureRuntime) ... ok
+test_capture_rejects_space_below_limit_after_plan_confirmation (test_iio_capture_runtime.TestIioCaptureRuntime) ... ok
+test_failed_provider_close_is_preserved_in_recording_and_isolates_device (test_iio_capture_runtime.TestIioCaptureRuntime) ... ok
+test_hal_restore_failure_is_preserved_in_recording (test_iio_capture_runtime.TestIioCaptureRuntime) ... ok
+test_safe_disk_space_change_reuses_approval_digest_and_rechecks_space (test_iio_capture_runtime.TestIioCaptureRuntime) ... ok
+test_sample_cap_is_exact_in_csv_and_tcp_batches (test_iio_capture_runtime.TestIioCaptureRuntime) ... ok
+test_sigint_during_close_keeps_other_device_cleanup_and_propagates_interrupt (test_iio_capture_runtime.TestIioCaptureRuntime) ... ok
+test_sigterm_at_cleanup_boundary_and_during_cleanup_is_non_interrupting (test_iio_capture_runtime.TestIioCaptureRuntime) ... ok
+test_sigterm_during_capture_publishes_partial_recording_and_restores (test_iio_capture_runtime.TestIioCaptureRuntime) ... ok
+test_sigterm_during_hal_stop_rolls_back_without_configuring_or_opening_devices (test_iio_capture_runtime.TestIioCaptureRuntime) ... ok
+test_synthetic_iio_capture_records_samples_and_restores_everything (test_iio_capture_runtime.TestIioCaptureRuntime) ... ok
+test_only_fixed_sensor_hal_is_stopped_and_original_active_state_restored (test_iio_lifecycle.TestAndroidInitHalController) ... ok
+test_originally_stopped_service_is_not_started (test_iio_lifecycle.TestAndroidInitHalController) ... ok
+test_unknown_hal_state_fails_closed (test_iio_lifecycle.TestAndroidInitHalController) ... ok
+test_all_devices_configure_in_phases_and_verify_before_first_enable (test_iio_lifecycle.TestIioBufferLifecycle) ... ok
+test_apply_writes_only_allowlisted_attributes_and_restore_restarts_original_hal (test_iio_lifecycle.TestIioBufferLifecycle) ... ok
+test_both_devices_report_independent_configuration_restore_failures (test_iio_lifecycle.TestIioBufferLifecycle) ... ok
+test_close_failure_isolates_only_that_device_and_preserves_recovery_result (test_iio_lifecycle.TestIioBufferLifecycle) ... ok
+test_control_drift_is_not_overwritten_with_stale_confirmed_before (test_iio_lifecycle.TestIioBufferLifecycle) ... ok
+test_enabled_buffer_mirror_bad_identity_and_incomplete_proc_fail_closed (test_iio_lifecycle.TestIioBufferLifecycle) ... ok
+test_fd_owner_before_recovery_isolates_device (test_iio_lifecycle.TestIioBufferLifecycle) ... ok
+test_implicit_change_to_unplanned_control_blocks_enable_and_hal_restart (test_iio_lifecycle.TestIioBufferLifecycle) ... ok
+test_late_fd_owner_blocks_hal_restart_even_if_local_readers_closed (test_iio_lifecycle.TestIioBufferLifecycle) ... ok
+test_non_hal_fd_owner_refuses_plan_without_hal_side_effect (test_iio_lifecycle.TestIioBufferLifecycle) ... ok
+test_one_device_config_restore_failure_still_restores_other_device (test_iio_lifecycle.TestIioBufferLifecycle) ... ok
+test_originally_inactive_hal_is_never_started_during_recovery (test_iio_lifecycle.TestIioBufferLifecycle) ... ok
+test_plan_is_read_only_and_digest_covers_controls_and_rate_readback (test_iio_lifecycle.TestIioBufferLifecycle) ... ok
+test_rate_mismatch_is_reported_in_plan_but_cannot_be_applied (test_iio_lifecycle.TestIioBufferLifecycle) ... ok
+test_rebound_device_is_isolated_before_any_recovery_write (test_iio_lifecycle.TestIioBufferLifecycle) ... ok
+test_restore_failure_is_distinct_and_keeps_hal_stopped (test_iio_lifecycle.TestIioBufferLifecycle) ... ok
+test_second_device_configuration_failure_restores_both_without_any_enable (test_iio_lifecycle.TestIioBufferLifecycle) ... ok
+test_second_enable_partial_failure_disables_both_devices (test_iio_lifecycle.TestIioBufferLifecycle) ... ok
+test_unavailable_or_changed_timestamp_clock_fails_closed (test_iio_lifecycle.TestIioBufferLifecycle) ... ok
+test_write_failure_rolls_back_attributes_and_restores_hal (test_iio_lifecycle.TestIioBufferLifecycle) ... ok
+test_wrong_digest_does_not_stop_hal_or_write_sysfs (test_iio_lifecycle.TestIioBufferLifecycle) ... ok
+test_abnormal_exit_restores_original_active_service (test_iio_lifecycle.TestSystemdHalController) ... ok
+test_active_state_and_pid_bound_into_read_only_plan (test_iio_lifecycle.TestSystemdHalController) ... ok
+test_active_without_process_is_unknown_and_blocks_plan (test_iio_lifecycle.TestSystemdHalController) ... ok
+test_android_selection_remains_available (test_iio_lifecycle.TestSystemdHalController) ... ok
+test_cgroup_mismatch_or_missing_pid_is_unknown (test_iio_lifecycle.TestSystemdHalController) ... ok
+test_inactive_state_stays_inactive (test_iio_lifecycle.TestSystemdHalController) ... ok
+test_inactive_with_residual_process_is_unknown (test_iio_lifecycle.TestSystemdHalController) ... ok
+test_is_active_timeout_and_command_failure (test_iio_lifecycle.TestSystemdHalController) ... ok
+test_recovery_failure_is_reported (test_iio_lifecycle.TestSystemdHalController) ... ok
+test_replaced_pid_is_not_stopped (test_iio_lifecycle.TestSystemdHalController) ... ok
+test_same_name_fd_owner_must_be_an_attested_pid (test_iio_lifecycle.TestSystemdHalController) ... ok
+test_stop_command_failure_blocks_iio_and_rolls_back_service (test_iio_lifecycle.TestSystemdHalController) ... ok
+test_stop_timeout_requests_recovery_even_if_service_still_active (test_iio_lifecycle.TestSystemdHalController) ... ok
+test_stop_without_dispatch_does_not_claim_external_service_change (test_iio_lifecycle.TestSystemdHalController) ... ok
+test_successful_stop_command_without_transition_fails_confirmation (test_iio_lifecycle.TestSystemdHalController) ... ok
+test_timed_out_stop_recovers_after_manager_transition (test_iio_lifecycle.TestSystemdHalController) ... ok
+test_unexpected_buffer_enable_blocks_settings_restore_and_hal_restart (test_iio_lifecycle.TestSystemdHalController) ... ok
+test_v1_systemd_cgroup (test_iio_lifecycle.TestSystemdHalController) ... ok
+test_abort_and_size_limit_clean_partial_files (test_iio_streaming_recording.TestStreamingIioRecording) ... ok
+test_concurrent_output_collision_never_replaces_winner (test_iio_streaming_recording.TestStreamingIioRecording) ... /tmp/uv-python/cpython-3.10.15-linux-x86_64-gnu/lib/python3.10/unittest/case.py:549: ResourceWarning: unclosed file <_io.TextIOWrapper name=5 mode='w' encoding='utf-8'>
+  method()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_existing_data_or_sidecar_refuses_overwrite (test_iio_streaming_recording.TestStreamingIioRecording) ... ok
+test_samples_and_gaps_stream_to_csv_and_sidecar_hash_matches (test_iio_streaming_recording.TestStreamingIioRecording) ... ok
+test_sidecar_publish_failure_removes_only_own_data_file (test_iio_streaming_recording.TestStreamingIioRecording) ... ok
+test_byte_limit_and_close_reject_new_batches (test_reliable_stream.BoundedBatchQueueTests) ... ok
+test_overflow_drops_newest_complete_batch_and_counts_samples (test_reliable_stream.BoundedBatchQueueTests) ... ok
+test_exhausted_retries_report_failure_and_do_not_claim_delivery (test_reliable_stream.ReliableSenderTests) ... 2026-12-18 03:00:43,159 INFO connecting to Analyzer
+2026-12-18 03:00:43,160 WARNING Analyzer connection lost: OSError
+2026-12-18 03:00:43,160 INFO connecting to Analyzer
+2026-12-18 03:00:43,160 WARNING Analyzer connection lost: OSError
+ok
+test_retries_connection_with_bounded_attempts_then_sends (test_reliable_stream.ReliableSenderTests) ... 2026-12-18 03:00:43,160 INFO connecting to Analyzer
+2026-12-18 03:00:43,160 WARNING Analyzer connection lost: OSError
+2026-12-18 03:00:43,160 INFO connecting to Analyzer
+2026-12-18 03:00:43,160 INFO connected to Analyzer after reconnect
+ok
+test_sustained_load_keeps_queue_memory_bounded_and_reports_overflow (test_reliable_stream.ReliableSenderTests) ... 2026-12-18 03:00:43,161 WARNING Collector send queue overflowed 1 times
+2026-12-18 03:00:43,161 WARNING Collector send queue overflowed 2 times
+2026-12-18 03:00:43,161 WARNING Collector send queue overflowed 4 times
+2026-12-18 03:00:43,161 WARNING Collector send queue overflowed 8 times
+2026-12-18 03:00:43,162 WARNING Collector send queue overflowed 16 times
+2026-12-18 03:00:43,162 WARNING Collector send queue overflowed 32 times
+2026-12-18 03:00:43,162 WARNING Collector send queue overflowed 64 times
+2026-12-18 03:00:43,163 WARNING Collector send queue overflowed 128 times
+2026-12-18 03:00:43,165 WARNING Collector send queue overflowed 256 times
+2026-12-18 03:00:43,169 WARNING Collector send queue overflowed 512 times
+2026-12-18 03:00:43,175 INFO connecting to Analyzer
+2026-12-18 03:00:43,175 INFO connected to Analyzer
+2026-12-18 03:00:43,178 WARNING Collector send queue overflowed 1024 times
+ok
+test_unlimited_reconnect_waits_with_capped_backoff_until_server_returns (test_reliable_stream.ReliableSenderTests) ... 2026-12-18 03:00:43,199 INFO connecting to Analyzer
+2026-12-18 03:00:43,199 WARNING Analyzer connection lost: OSError
+2026-12-18 03:00:43,199 INFO connecting to Analyzer
+2026-12-18 03:00:43,199 WARNING Analyzer connection lost: OSError
+2026-12-18 03:00:43,199 INFO connecting to Analyzer
+2026-12-18 03:00:43,199 WARNING Analyzer connection lost: OSError
+2026-12-18 03:00:43,199 INFO connecting to Analyzer
+2026-12-18 03:00:43,199 INFO connected to Analyzer after reconnect
+ok
+test_binary_samples_keep_separate_stream_clocks_raw_and_validity (test_wire_protocol.WireProtocolTests) ... ok
+test_binary_samples_support_gap_only_batch_and_unsigned_raw (test_wire_protocol.WireProtocolTests) ... ok
+test_clean_eof_differs_from_partial_frame_eof (test_wire_protocol.WireProtocolTests) ... ok
+test_control_json_rejects_duplicates_nonfinite_and_oversize (test_wire_protocol.WireProtocolTests) ... ok
+test_frame_rejects_incompatible_version_crc_and_trailing_bytes (test_wire_protocol.WireProtocolTests) ... ok
+test_frame_round_trip_and_socket_fragmentation (test_wire_protocol.WireProtocolTests) ... ok
+test_incremental_frame_reader_preserves_partial_bytes_after_timeout (test_wire_protocol.WireProtocolTests) ... ok
+test_sample_payload_rejects_bad_sequences_masks_and_raw_ranges (test_wire_protocol.WireProtocolTests) ... ok
+test_stream_spec_rejects_invalid_temperature_unit (test_wire_protocol.WireProtocolTests) ... ok
+
+======================================================================
+ERROR: test_collector_tcp (unittest.loader._FailedTest)
+----------------------------------------------------------------------
+ImportError: Failed to import test module: test_collector_tcp
+Traceback (most recent call last):
+  File "/tmp/uv-python/cpython-3.10.15-linux-x86_64-gnu/lib/python3.10/unittest/loader.py", line 436, in _find_test_path
+    module = self._get_module_from_name(name)
+  File "/tmp/uv-python/cpython-3.10.15-linux-x86_64-gnu/lib/python3.10/unittest/loader.py", line 377, in _get_module_from_name
+    __import__(name)
+  File "/workspace/imu-analyzer/tests/collector/test_collector_tcp.py", line 27, in <module>
+    from imu_analyzer.providers import (
+  File "/workspace/imu-analyzer/src/imu_analyzer/__init__.py", line 3, in <module>
+    from .models import ImuRecording, SensorAxis
+  File "/workspace/imu-analyzer/src/imu_analyzer/models.py", line 7, in <module>
+    import numpy as np
+ModuleNotFoundError: No module named 'numpy'
+
+
+----------------------------------------------------------------------
+Ran 124 tests in 1.461s
+
+FAILED (errors=1)
+C5 simulated performance (not hardware): [{"cpu_seconds": 0.003260470999999987, "decoded_samples": 104, "samples_per_wall_second": 31859.250733675417, "synthetic_timestamp_rate_hz": 104, "timestamp_interval_mean_ns": 9615385.0, "tracemalloc_peak_bytes": 63214, "wall_seconds": 0.00326435799979663}, {"cpu_seconds": 0.0069099980000000005, "decoded_samples": 208, "samples_per_wall_second": 30090.8599314791, "synthetic_timestamp_rate_hz": 208, "timestamp_interval_mean_ns": 4807692.0, "tracemalloc_peak_bytes": 96606, "wall_seconds": 0.006912397999712994}, {"cpu_seconds": 0.015151952999999996, "decoded_samples": 416, "samples_per_wall_second": 27447.533149281528, "synthetic_timestamp_rate_hz": 416, "timestamp_interval_mean_ns": 2403846.0, "tracemalloc_peak_bytes": 105838, "wall_seconds": 0.015156189000208542}]
+exit_code=1

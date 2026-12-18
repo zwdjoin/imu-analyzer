@@ -9,12 +9,13 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
 from collector.imu_collector import cli
 from collector.imu_collector.discovery import inspect_device
-from collector.imu_collector.errors import CollectorError
+from collector.imu_collector.errors import CollectorError, ConfigurationError
 from collector.imu_collector.iio_buffer import IioBatch, IioSample, IioScanLayout
 from collector.imu_collector.iio_capture import (
     _operation_plan,
@@ -215,6 +216,83 @@ class TestIioCaptureRuntime(TestCase):
         ops.sysfs_root = str(sysfs)
         lifecycle = make_lifecycle(config, ops=ops, hal=hal)
         return config, lifecycle, ops, hal, (acc, gyro)
+
+    def test_safe_disk_space_change_reuses_approval_digest_and_rechecks_space(self):
+        config, lifecycle, _, _, _ = self.capture_fixture()
+        with patch(
+            "collector.imu_collector.iio_capture.shutil.disk_usage",
+            return_value=SimpleNamespace(free=2_000_000),
+        ):
+            displayed_plan = _operation_plan(config, lifecycle)
+
+        with (
+            patch(
+                "collector.imu_collector.iio_capture.shutil.disk_usage",
+                side_effect=[
+                    SimpleNamespace(free=1_500_000),
+                    SimpleNamespace(free=1_250_000),
+                ],
+            ),
+            patch.object(lifecycle, "apply") as apply,
+        ):
+            result = execute_capture(
+                config,
+                displayed_plan["plan_sha256"],
+                lifecycle=lifecycle,
+                stop_requested=lambda: True,
+            )
+
+        self.assertEqual(result["result"], "interrupted")
+        apply.assert_not_called()
+        self.assertFalse(config.output.exists())
+
+    def test_capture_rejects_space_below_limit_after_plan_confirmation(self):
+        config, lifecycle, _, _, _ = self.capture_fixture()
+        with patch(
+            "collector.imu_collector.iio_capture.shutil.disk_usage",
+            return_value=SimpleNamespace(free=2_000_000),
+        ):
+            displayed_plan = _operation_plan(config, lifecycle)
+
+        with (
+            patch(
+                "collector.imu_collector.iio_capture.shutil.disk_usage",
+                return_value=SimpleNamespace(free=500_000),
+            ),
+            patch.object(lifecycle, "apply") as apply,
+            self.assertRaisesRegex(ConfigurationError, "output preflight failed"),
+        ):
+            execute_capture(config, displayed_plan["plan_sha256"], lifecycle=lifecycle)
+
+        apply.assert_not_called()
+
+    def test_capture_rejects_output_created_after_plan_confirmation(self):
+        for sidecar, dangling_symlink in (
+            (False, False),
+            (True, False),
+            (False, True),
+            (True, True),
+        ):
+            with self.subTest(sidecar=sidecar, dangling_symlink=dangling_symlink):
+                config, lifecycle, _, _, _ = self.capture_fixture()
+                displayed_plan = _operation_plan(config, lifecycle)
+                destination = (
+                    config.output.with_suffix(config.output.suffix + ".metadata.json")
+                    if sidecar
+                    else config.output
+                )
+                if dangling_symlink:
+                    destination.symlink_to(destination.with_name(destination.name + ".missing"))
+                else:
+                    destination.write_text("operator data\n", encoding="utf-8")
+
+                with (
+                    patch.object(lifecycle, "apply") as apply,
+                    self.assertRaisesRegex(ConfigurationError, "output preflight failed"),
+                ):
+                    execute_capture(config, displayed_plan["plan_sha256"], lifecycle=lifecycle)
+
+                apply.assert_not_called()
 
     def run_with_sigterm(self, when):
         config, lifecycle, ops, hal, devices = self.capture_fixture()

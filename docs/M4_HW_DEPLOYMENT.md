@@ -145,7 +145,7 @@ C5 新增了独立 IIO Buffer 计划与连续采集入口，沿用 C2 scan decod
 python3.10 ./imu-collector.pyz plan-iio-buffer --config ./imu-collector.iio-buffer.json
 ```
 
-它输出当前 HAL 状态、发现设备身份/driver/parent、当前 buffer 与 scan 配置、ODR 读回和可用范围、`/proc` FD owner 快照、拟写 sysfs 路径的 before/after、回滚顺序、输出目录空间，以及绑定上述信息与采集设置的 SHA-256。它不停止 HAL、不打开 IIO devnode、不写任何 sysfs。unknown/冲突/镜像/已启用 buffer/空间不足均应停止并保留完整输出。
+它输出当前 HAL 状态、发现设备身份/driver/parent、当前 buffer 与 scan 配置、ODR 读回和可用范围、`/proc` FD owner 快照、拟写 sysfs 路径的 before/after、回滚顺序、输出目录空间，以及绑定稳定操作参数和硬件状态的 SHA-256。目录可写性、剩余空间、输出/sidecar 是否存在等实时输出前置检查仍显示在计划中，但不进入确认摘要；执行时会重新检查，unknown/冲突/镜像/已启用 buffer/空间不足/输出冲突仍会在任何采集副作用前拒绝。它不停止 HAL、不打开 IIO devnode、不写任何 sysfs。
 
 物理执行命令格式为：
 
