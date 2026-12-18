@@ -20,7 +20,7 @@
 
 - 每个样本的 `analysis_window` 由导入者明确或默认为完整加速度时间范围。检测只用现有加速度轴 `robust_noise_gate_v1` 与其默认 `EventDetectionConfig`。分析窗口起始段 `quiet_baseline_seconds` 必须被人工 `reviewed/no_event` 覆盖；该基线段不作为检测分数区间。检测配置和算法版本写入报告。
 - 评分区间是当前版本中 `status=reviewed` 且标签为已知类别的活动标注区间并集；unknown/disputed/unlabeled/unjudgeable 不进入有效时长。检测到的事件裁剪到评分区间并集后参与匹配；无与评分区间正时长重叠的检测不计 TP/FP，并在范围外计数中报告。
-- 规则 `event_window_match_v1`：将裁剪后每个标签与检测区间向两侧各扩 0.05 s，再裁回评分区间并集；候选边要求 IoU ≥ 0.25。用确定性最大权二分匹配：优先最大匹配基数，其次最大化 IoU 总和；完全并列按 sample_id、annotation_id、event_id 的字典序稳定处理。每个标签/检测最多匹配一次。零时长事件同样按 0.05 s 容差扩展后计算；无法形成正时长并集时不建立候选边。
+- 规则 `event_window_match_v1`：将裁剪后每个标签与检测区间向两侧各扩 0.05 s，再裁回评分区间并集；候选边要求 IoU ≥ 0.25。用确定性最大权二分匹配：优先最大匹配基数，其次最大化 IoU 总和；完全并列按 sample_id、annotation_id、event_id 的字典序稳定处理。每个标签/检测最多匹配一次；单个样本最多评估 256 个事件标签和 256 个检测事件，超过即明确拒绝并提示拆分录制样本，以限制离线匹配开销。零时长事件同样按 0.05 s 容差扩展后计算；无法形成正时长并集时不建立候选边。
 - 匹配标签只含四类目标事件；`no_event` 是人工确认的覆盖区间，不是事件节点。已匹配标签之外、仍有候选边的多余检测为 duplicate-trigger FP；其余未匹配检测也是 FP。未匹配人工事件为 FN；duplicate-trigger 计数是 FP 子集，不重复增加 FP 总数。
 - 报告提供 TP/FP/FN、Precision/Recall/F1、重复触发数、有效审核秒数、排除秒数/原因、每小时 FP、每标签事件检出数，以及匹配事件 start/end 有符号偏差和绝对偏差的中位/P95。零分母返回 null 并附 `not_applicable` 原因；无真实 measured 标签时不输出真实性能结论。simulated/measured/unspecified 独立分层。
 - 报告绑定 manifest SHA、annotations SHA、各输入/sidecar SHA、recording fingerprint、taxonomy、source 声明状态、算法 ID/version/config、match rule/version、程序版本与运行 UTC 时间。任何来源或配置变动都须新运行，不缓存旧评估。

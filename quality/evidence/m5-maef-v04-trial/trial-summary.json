@@ -33,7 +33,7 @@
     "status": "implemented_in_isolated_feature_branch",
     "branch": "feature/req-imu-030-dataset-evaluation",
     "base": "70a3ed1c682b6a8e01e02f65efbf3d8781915a34",
-    "targeted_tests": "13 passed",
+    "targeted_tests": "15 passed",
     "full_M4_regression": "not rerun by instruction"
   },
   "usage": {

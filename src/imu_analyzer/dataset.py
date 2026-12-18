@@ -36,6 +36,8 @@ MATCH_MINIMUM_IOU = 0.25
 MAX_ARCHIVE_MEMBER_BYTES = 32 * 1024 * 1024
 MAX_ARCHIVE_TOTAL_BYTES = 40 * 1024 * 1024
 MAX_ANNOTATION_ROWS = 200_000
+MAX_MATCH_ITEMS_PER_SAMPLE = 256
+_MATCH_SCORE_SCALE = 1_000_000_000
 
 EVENT_LABELS = (
     "impact",
@@ -1007,6 +1009,10 @@ def _maximum_cardinality_quality_match(
     coverage: list[tuple[float, float]],
 ) -> tuple[list[tuple[int, int, float]], list[list[bool]]]:
     n_labels, n_detections = len(labels), len(detections)
+    if max(n_labels, n_detections) > MAX_MATCH_ITEMS_PER_SAMPLE:
+        raise DatasetError(
+            "per-sample event evaluation exceeds 256 labels or detections; split the recording into samples"
+        )
     edges: list[list[float | None]] = [[None] * n_detections for _ in labels]
     for i, label in enumerate(labels):
         for j, detection in enumerate(detections):
@@ -1014,8 +1020,9 @@ def _maximum_cardinality_quality_match(
             right = _expand_and_clip((detection["start_time_s"], detection["end_time_s"]), coverage)
             score = _set_iou(left, right)
             if score >= MATCH_MINIMUM_IOU:
-                edges[i][j] = round(score * 1_000_000_000)
-    # Successive shortest augmenting paths maximize cardinality first, then total IoU.
+                edges[i][j] = round(score * _MATCH_SCORE_SCALE)
+    # Max-flow first gives maximum cardinality; min-cost among that flow maximizes IoU.
+    # Nonnegative forward costs permit Dijkstra with reduced costs for each augmentation.
     source = 0
     label_base = 1
     detection_base = label_base + n_labels
@@ -1034,30 +1041,38 @@ def _maximum_cardinality_quality_match(
         for j in range(n_detections):
             score = edges[i][j]
             if score is not None:
-                add_edge(label_base + i, detection_base + j, 1, -int(score))
+                add_edge(
+                    label_base + i,
+                    detection_base + j,
+                    1,
+                    _MATCH_SCORE_SCALE - int(score),
+                )
     for j in range(n_detections):
         add_edge(detection_base + j, sink, 1, 0)
 
+    potentials = [0] * len(graph)
     while True:
         distances: list[int | None] = [None] * len(graph)
         previous: list[tuple[int, int] | None] = [None] * len(graph)
         distances[source] = 0
-        for _ in range(len(graph) - 1):
-            changed = False
-            for node in range(len(graph)):
-                if distances[node] is None:
-                    continue
-                for edge_index, edge in enumerate(graph[node]):
-                    dest, capacity, cost, _ = edge
-                    candidate = distances[node] + cost
-                    if capacity and (distances[dest] is None or candidate < distances[dest]):
-                        distances[dest] = candidate
-                        previous[dest] = (node, edge_index)
-                        changed = True
-            if not changed:
-                break
+        pending = [(0, source)]
+        while pending:
+            distance, node = heapq.heappop(pending)
+            if distance != distances[node]:
+                continue
+            for edge_index, edge in enumerate(graph[node]):
+                dest, capacity, cost, _ = edge
+                reduced_cost = cost + potentials[node] - potentials[dest]
+                candidate = distance + reduced_cost
+                if capacity and (distances[dest] is None or candidate < distances[dest]):
+                    distances[dest] = candidate
+                    previous[dest] = (node, edge_index)
+                    heapq.heappush(pending, (candidate, dest))
         if previous[sink] is None:
             break
+        for node, distance in enumerate(distances):
+            if distance is not None:
+                potentials[node] += distance
         node = sink
         while node != source:
             prior, edge_index = previous[node]  # type: ignore[misc]

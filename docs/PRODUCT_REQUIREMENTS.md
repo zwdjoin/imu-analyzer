@@ -470,7 +470,7 @@
 - 实施授权：同一用户决定授权持续设计、实现、测试、评审、提交产品 PR，并在既有质量门禁、正式 MAEF 0.3.16 配置不变、正式账本兼容且通过必要校验后自动合并产品 PR。默认单 Agent；不扩展至 REQ-031/032、M6、UIM、真实硬件/实车、MAEF main/发布或 IMU Analyzer 正式框架升级。完整原文保存在当前研发对话附件，不复制外部/个人信息至仓库。
 - 实现证据：M5-A/M5-B 软件能力已在隔离分支实现，包含版本化只读来源 ZIP 数据集、追加标注、审核状态/窗口、来源与哈希追溯、确定性事件评估及 JSON 报告；细节见 `docs/architecture/REQ_IMU_030_DATASET_EVALUATION.md` 和 `src/imu_analyzer/dataset.py`。尚未集成到 main。
 - 集成证据：无。
-- 测试证据：`tests/test_dataset.py` 13 项通过，覆盖版本不可变、源/sidecar 变化、路径与 schema、安全隐私、标注状态、全局匹配/重复触发/边界及 CLI 工作流；另以 seeded simulator 完成一次 `simulate → dataset init/add-sample/annotate/verify/evaluate` CLI 冒烟。仅为新功能定向测试，未重跑 M4 软件回归；模拟数据不构成真实性能验证。
+- 测试证据：`tests/test_dataset.py` 15 项通过，覆盖版本不可变、源/sidecar 变化、路径与 schema、安全隐私、标注状态、全局匹配/稳定并列/事件数量上限/重复触发/边界及 CLI 工作流；另以 seeded simulator 完成一次 `simulate → dataset init/add-sample/annotate/verify/evaluate` CLI 冒烟。仅为新功能定向测试，未重跑 M4 软件回归；模拟数据不构成真实性能验证。
 - 验收证据：无。
 - 状态依据：需求及实施范围已获明确批准；本分支的实现和定向软件验证已完成，PR/CI/独立评审/合并及正式产品验收仍待完成。不由授权或模拟结果推导正式验收通过。
 

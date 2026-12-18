@@ -1,0 +1,5 @@
+# Review follow-up
+
+An independent read-only review of initial PR head `81b28476a95103660e4ddaaddf2d1c1eca825bfa` identified an unbounded dense bipartite match graph solved with repeated Bellman–Ford passes. A crafted or simply unusually event-dense sample could consume excessive CPU and memory. The review could not run pytest in its own checkout because pytest was not installed there; the author reran the feature tests in the configured project environment.
+
+The implementation now caps each sample at 256 reviewed event labels and 256 detected events and rejects larger inputs with a split-sample message. Matching uses successive shortest augmenting paths with Dijkstra and reduced costs, retaining maximum cardinality before total IoU. A deterministic equal-quality ID ordering test and a limit rejection test were added. On the revised worktree, `tests/test_dataset.py` reports 15 passed. The reviewer must recheck the new exact PR head before this is considered closed; no final independent PASS is claimed here.

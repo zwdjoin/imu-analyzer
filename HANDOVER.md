@@ -1,5 +1,14 @@
 # 项目交接与执行授权
 
+## 当前恢复摘要：REQ-IMU-030 M5-A/M5-B 软件切片（2026-12-18）
+
+- 用户在当前研发会话授权 REQ-IMU-030 M5-A 离线标注数据集/版本管理及 M5-B 确定性事件级离线评估的持续实现、测试、评审、产品 PR；门禁满足时可自动合并。不得扩展到 REQ-031/032、M6、真实硬件/实车、MAEF main/发布或 IMU Analyzer 正式框架升级。M4 验收标准不变。
+- 产品工作基于 IMU Analyzer `main` `70a3ed1c682b6a8e01e02f65efbf3d8781915a34` 的独立分支 `feature/req-imu-030-dataset-evaluation`。产品实现提交 `81b28476a95103660e4ddaaddf2d1c1eca825bfa`；PR #55 面向 main，最新 head、CI/评审状态以 GitHub 为准。当前功能定向测试 15 passed；seeded simulator CLI 全流程通过。独立评审指出的高事件数匹配开销已通过每样本 256 标签/检测上限及多项式最短增广路修复。M4 全量回归未重跑。
+- 当前产品切片实现只读来源引用与哈希校验、追加标注/不可变 ZIP 版本、审核窗口和未知/争议隔离、确定性事件匹配、分层评估报告及离线 CLI。实现与定向软件测试不代表实测性能或正式需求验收；无人工核验的 measured 标注样本。
+- 产品设计及 MAEF V0.4 隔离试用证据见 `docs/architecture/REQ_IMU_030_DATASET_EVALUATION.md` 与 `quality/evidence/m5-maef-v04-trial/`。正式项目配置保持 MAEF `0.3.16`、45 项需求、progress revision 100；候选 `0.3.29` 只在隔离 venv/Skill home 运行。Skill 源/安装副本已文件核验并显式读取；宿主发现/原生加载 UNKNOWN。候选账本恢复 `NEEDS_REVALIDATION`，历史 4 个不可用 Git 对象保留为警告，正式 ledger 文件未变。没有发现可复现 MAEF 缺陷。
+- MAEF V0.4 G1–G7 仅获得项目兼容性、需求/账本恢复、来源/历史证据区分及真实产品切片的部分证据；验收矩阵多模型接手、错误注入、完整隔离/回滚、真实宿主加载、资源/Token 实测等项目仍有缺口。云端 Token 与资源计量 UNKNOWN，不使用推测值。没有真实硬件或实车操作。
+- 下一步：跟踪 PR #55 当前 head 的独立评审、CI 与仓库保护状态；阻断项在授权范围内修复并按新 head 复验。全部门禁满足时按现有授权启用/执行 Auto-merge；合并前不声明产品集成或正式验收完成。
+
 ## 当前恢复摘要：M4 软件收尾与真实硬件边界
 
 - 当前 main：`d9f355c35cb4bf1ab6589ca0d97f43a9c29eb4d6`。PR #37（Ubuntu Local Validation Edition）已合并：head `9b251010eb190759b2741106cde67dd80f0ccbd1`，merge `069aefe4e0e455c2b35639894cb44501959948c8`，CI run `50212328876` 的 Python 3.11/3.12 均 SUCCESS，独立 Reviewer 对最终 head 的结论 PASS；本地集成回归 364 passed/39 subtests。REQ-IMU-044 保持 IMPLEMENTED，产品验收 NOT_ASSESSED。

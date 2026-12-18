@@ -472,6 +472,34 @@ def test_global_match_maximizes_cardinality_before_iou():
     }
 
 
+def test_equal_quality_matching_uses_stable_id_order():
+    labels = [
+        {"annotation_id": "A", "start_time_s": 0.0, "end_time_s": 1.0},
+        {"annotation_id": "B", "start_time_s": 0.0, "end_time_s": 1.0},
+    ]
+    detections = [
+        {"event_id": "X", "start_time_s": 0.0, "end_time_s": 1.0},
+        {"event_id": "Y", "start_time_s": 0.0, "end_time_s": 1.0},
+    ]
+
+    matches, _ = _maximum_cardinality_quality_match(labels, detections, [(0.0, 1.0)])
+
+    assert [(labels[i]["annotation_id"], detections[j]["event_id"]) for i, j, _ in matches] == [
+        ("A", "X"),
+        ("B", "Y"),
+    ]
+
+
+def test_matching_rejects_sample_exceeding_bounded_event_count():
+    labels = [
+        {"annotation_id": f"A-{index}", "start_time_s": 0.0, "end_time_s": 1.0}
+        for index in range(257)
+    ]
+
+    with pytest.raises(DatasetError, match="split the recording into samples"):
+        _maximum_cardinality_quality_match(labels, [], [(0.0, 1.0)])
+
+
 def test_match_rule_includes_exact_iou_boundary_and_zero_duration_windows():
     label = [{"annotation_id": "A", "start_time_s": 10.0, "end_time_s": 11.0}]
     boundary = [{"event_id": "D1", "start_time_s": 10.0, "end_time_s": 14.3}]

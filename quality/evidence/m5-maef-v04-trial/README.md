@@ -6,7 +6,7 @@ The MAEF candidate was built/installed into a task-local virtual environment fro
 
 Candidate project audit passed. Requirement check passed at 45 entries. Progress check returned `VALID_WITH_HISTORICAL_WARNINGS` at revision 100, with 35 tasks and 245 tests; four historical test commit objects remain unavailable. A first check without PR refs failed due missing historical Git objects; its raw log remains in the task-local evidence directory. After read-only fetching PR head refs, the check became valid with warnings. Remote recovery returned `NEEDS_REVALIDATION` while reconciling checkpoint `d9f355c35cb4bf1ab6589ca0d97f43a9c29eb4d6` with merged PR #53 and current main; it did not alter the project manifest, requirement registry, or ledger. The before/after digests are included.
 
-The product implementation exercises offline datasets, annotations, source provenance, immutable revisions, deterministic event matching, and reports. Targeted feature tests and a seeded simulator CLI workflow passed. No M4 software regression was rerun. These results do not assert real-world model accuracy or complete M5 acceptance because no independently verified measured labels were supplied.
+The product implementation exercises offline datasets, annotations, source provenance, immutable revisions, deterministic event matching, and reports. Fifteen targeted feature tests and a seeded simulator CLI workflow passed. Matching is bounded to 256 labels and 256 detections per sample to limit offline computation. No M4 software regression was rerun. These results do not assert real-world model accuracy or complete M5 acceptance because no independently verified measured labels were supplied.
 
 ## G1–G7 evidence boundary
 
