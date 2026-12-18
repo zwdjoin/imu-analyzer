@@ -143,33 +143,36 @@ The independent embedded `imu-collector` is tracked as the M4 requirement [REQ-I
 
 ## M5-A/M5-B offline annotation datasets and event evaluation
 
-REQ-IMU-030 provides immutable offline ZIP dataset versions containing a strict JSON manifest and append-only JSONL annotation history. The dataset references source recordings beneath an explicit source root; it does not copy or modify recording files. Every import and evaluation checks source bytes, CSV sidecar bytes where present, and the existing canonical recording fingerprint. A version is published atomically with no-replace semantics; a revision creates a new ZIP and keeps its parent unchanged.
+REQ-IMU-030 provides immutable offline ZIP dataset versions containing a strict JSON manifest and append-only JSONL annotation history. The dataset references source recordings beneath an explicit source root; it does not copy or modify recording files. Every import and evaluation checks source bytes, CSV sidecar bytes where present, and the canonical recording fingerprint. A revision creates a new ZIP and keeps its parent unchanged.
 
-For a simulated CLI walkthrough, create a known still recording, import it, explicitly mark the reviewed interval as `no_event`, and evaluate the detector:
+Run the complete deterministic synthetic walkthrough with one command after installing the project dependencies:
 
 ```bash
-mkdir -p work/req030-demo/source
-.venv/bin/imu-analyzer simulate work/req030-demo/source/still.json \
-  --scenario still --duration 3 --seed 123
-.venv/bin/imu-analyzer dataset init work/req030-demo/dataset-v1.zip \
-  --dataset-id simulated-still-demo
-.venv/bin/imu-analyzer dataset add-sample \
-  work/req030-demo/dataset-v1.zip work/req030-demo/dataset-v2.zip \
-  --source-root work/req030-demo/source --recording still.json --sample-id SIM-001 \
-  --quiet-baseline-seconds 0.5 \
-  --reason "Import a seeded simulated still recording"
-.venv/bin/imu-analyzer dataset annotate \
-  work/req030-demo/dataset-v2.zip work/req030-demo/dataset-v3.zip \
-  --sample-id SIM-001 --start 0 --end 2.99 --label no_event --status reviewed \
-  --annotator-id demo-reviewer --basis "Known still fixture; reviewed for this CLI example" \
-  --reason "Add explicit reviewed coverage"
-.venv/bin/imu-analyzer dataset verify work/req030-demo/dataset-v3.zip \
-  --source-root work/req030-demo/source
-.venv/bin/imu-analyzer dataset evaluate work/req030-demo/dataset-v3.zip \
-  --source-root work/req030-demo/source --report work/req030-demo/evaluation.json
+.venv/bin/python scripts/demo_req_imu_030.py
 ```
 
-The example is simulated software evidence only. `unknown`, `disputed`, `unlabeled`, and `unjudgeable` intervals are excluded from scored coverage and never become negative examples. Only explicit reviewed `no_event` intervals provide confirmed negative coverage. Evaluation reports event detection metrics, not behavior classification; `simulated`, `measured`, and `unspecified` sources remain separate. A recorded `measured` declaration is not an independent audit. Matching uses the frozen `event_window_match_v1` rule in [the REQ-IMU-030 design contract](docs/architecture/REQ_IMU_030_DATASET_EVALUATION.md).
+It refuses to reuse an existing output directory. The default output is `work/req-imu-030-demo/`; choose another new path with `--output-dir PATH`. Pass `--verbose` to print every underlying CLI command and response. The runner invokes `simulate`, `dataset init`, `dataset add-sample`, twelve successive `dataset annotate`, `dataset verify`, and `dataset evaluate` commands. It creates 14 immutable dataset ZIP versions, a machine-readable `evaluation.json`, independently recalculated `expected-results.json`, and an integrity summary. The seeded still recording is retained as `source/seeded-still-base.json`; a second explicitly simulated file adds a fixed pulse recipe for evaluation.
+
+The fixture uses seed 3030 and the existing `robust_noise_gate_v1` defaults. Its injected pulses create a detected event at 2 s, a low-amplitude labeled event that the detector misses, an extra trigger in a reviewed `no_event` interval, two triggers for one reviewed event, and one trigger inside an `unlabeled` interval. `impact` labels here mean known injected synthetic pulses; they do not represent vehicle impacts. No detections are fabricated: expected detector windows are asserted against the actual detector run.
+
+The small-fixture oracle independently enumerates one-to-one assignments from the public detector output and annotation truth. It does not call the production private matcher. It recomputes the event counts, precision/recall/F1, FP/hour, and signed/absolute start/end offset medians and P95. The observed result is:
+
+| Metric | Expected and observed |
+| --- | ---: |
+| TP / FP / FN | 2 / 2 / 1 |
+| Duplicate-trigger FP (included in FP) | 1 |
+| Precision / Recall / F1 | 0.5 / 0.666667 / 0.571429 |
+| Effective reviewed duration | 18.69 s |
+| Excluded unlabeled duration | 0.8 s |
+| FP/hour | 385.232745 |
+| Start offset, signed and absolute median | +0.05 s / 0.05 s |
+| Start offset, signed and absolute P95 | +0.05 s / 0.05 s |
+| End offset, signed median / P95 | -0.135 s / +0.0405 s |
+| End offset, absolute median / P95 | 0.195 s / 0.3165 s |
+
+The high FP/hour value reflects the deliberately short synthetic recording and is not a product-performance estimate. The demo verifies that the registered source bytes and all parent dataset versions remain unchanged, and that the measured stratum stays empty. Generated-time fields and archive hashes vary across runs; those metadata fields are excluded from metric comparison.
+
+`unknown`, `disputed`, `unlabeled`, and `unjudgeable` intervals are excluded from scored coverage and never become negative examples. Only explicit reviewed `no_event` intervals provide negative coverage. Evaluation reports event detection, not behavior classification; `simulated`, `measured`, and `unspecified` sources remain separate. Simulated software evidence does not establish real-world accuracy or formal product acceptance. Matching uses the frozen `event_window_match_v1` rule in [the REQ-IMU-030 design contract](docs/architecture/REQ_IMU_030_DATASET_EVALUATION.md).
 
 ## R&D references
 - [Architecture](docs/ARCHITECTURE.md)
