@@ -2,12 +2,12 @@
   "status": "VALID",
   "exit_code": 0,
   "schema_version": 1,
-  "revision": 96,
+  "revision": 98,
   "issues": [],
   "counts": {
     "changes": 7,
-    "tasks": 34,
-    "tests": 238
+    "tasks": 35,
+    "tests": 245
   },
   "task_revisions": {},
   "execution": {
@@ -20,7 +20,8 @@
       "M4-EMBEDDED-COLLECTOR-C5",
       "M4-LOCAL-VALIDATION-EDITION",
       "M4-LOCAL-VALIDATION-MAINLINE-INTEGRATION",
-      "M4-C5-PLAN-DIGEST-ISSUE52"
+      "M4-C5-PLAN-DIGEST-ISSUE52",
+      "M4-C5-PLAN-DIGEST-SYMLINK-ISSUE52"
     ]
   },
   "acceptance": {
