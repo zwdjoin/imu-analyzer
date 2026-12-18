@@ -174,6 +174,19 @@ The high FP/hour value reflects the deliberately short synthetic recording and i
 
 `unknown`, `disputed`, `unlabeled`, and `unjudgeable` intervals are excluded from scored coverage and never become negative examples. Only explicit reviewed `no_event` intervals provide negative coverage. Evaluation reports event detection, not behavior classification; `simulated`, `measured`, and `unspecified` sources remain separate. Simulated software evidence does not establish real-world accuracy or formal product acceptance. Matching uses the frozen `event_window_match_v1` rule in [the REQ-IMU-030 design contract](docs/architecture/REQ_IMU_030_DATASET_EVALUATION.md).
 
+### Desktop annotation workflow
+
+The existing desktop application now includes an optional **Offline dataset / annotation** dock. Start it with `.venv/bin/imu-analyzer-gui`, then:
+
+1. Open **Offline dataset / annotation**. Create a dataset in a new empty directory, or open a directory containing one dataset lineage. Keep its ZIP versions together; the application checks the full parent-hash chain and refuses ambiguous/forked lineages.
+2. Choose the recording **source directory** separately from the dataset directory. Source files and sidecars remain outside the dataset and are never changed.
+3. Select a version and sample. **Load selected sample** verifies the source file, sidecar and fingerprint before opening it on the existing waveform. Adding a recording creates a new version and references the file under the chosen source directory.
+4. Use the ACC waveform's movable interval or edit start/end seconds precisely. Set the human label and review status, a local pseudonym if useful, an independent evidence basis and a revision reason. Select an active annotation as the `supersedes` target to revise it. **Save as immutable new version** appends a ZIP; it never overwrites the source or earlier version.
+
+The annotation view hides detector results to keep human labeling independent. Shaded annotation regions show recorded intervals; dotted gray gaps are unreviewed and do not become `no_event`. `unknown`, `disputed`, `unjudgeable`, `unlabeled`, and reviewed negative intervals keep their existing contract semantics. ACC is the time reference for labels and scoring; GYRO is context only. Review the detector's initial quiet-baseline requirement before evaluating a sample. Batch two will enable the assessment tab for integrity verification and evaluation displays.
+
+This workflow is validated with synthetic fixtures through Qt offscreen tests; platform-native file dialogs and real desktop acceptance remain outside that evidence.
+
 ## R&D references
 - [Architecture](docs/ARCHITECTURE.md)
 - [Signal analysis](docs/SIGNAL_ANALYSIS.md)

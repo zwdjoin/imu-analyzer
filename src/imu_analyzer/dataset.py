@@ -552,6 +552,29 @@ def _read_archive(
     return manifest, rows, manifest_raw, annotations_raw, archive_raw
 
 
+def read_dataset_snapshot(path: str | Path) -> dict[str, Any]:
+    """Read one validated immutable dataset archive without checking external sources.
+
+    This is the public read path for dataset browsers. Source files are intentionally
+    verified separately with :func:`verify_dataset`, because the source root is a
+    caller-selected path and is not stored in the archive.
+    """
+    manifest, rows, manifest_raw, annotations_raw, archive_raw = _read_archive(path)
+    sample_map = {sample["sample_id"]: sample for sample in manifest["samples"]}
+    active = _validate_annotation_history(rows, sample_map)
+    superseded = {row["supersedes"] for row in rows if row["supersedes"] is not None}
+    return {
+        "path": str(Path(path)),
+        "manifest": manifest,
+        "annotations": rows,
+        "active_annotations": active,
+        "superseded_annotation_ids": sorted(superseded),
+        "archive_sha256": _sha256_bytes(archive_raw),
+        "manifest_sha256": _sha256_bytes(manifest_raw),
+        "annotations_sha256": _sha256_bytes(annotations_raw),
+    }
+
+
 def _validate_manifest(
     value: Any, rows: list[dict[str, Any]]
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
@@ -717,12 +740,18 @@ def create_dataset(
 
 
 def _next_version(
-    parent_path: str | Path, output_path: str | Path, reason: str
+    parent_path: str | Path,
+    output_path: str | Path,
+    reason: str,
+    expected_parent_sha256: str | None = None,
 ) -> tuple[dict[str, Any], list[dict[str, Any]], bytes]:
     parent, rows, _, _, parent_raw = _read_archive(parent_path)
+    parent_sha256 = _sha256_bytes(parent_raw)
+    if expected_parent_sha256 is not None and parent_sha256 != expected_parent_sha256:
+        raise DatasetError("parent dataset version changed before revision; reopen the workspace")
     parent_ref = {
         "dataset_version": parent["dataset_version"],
-        "archive_sha256": _sha256_bytes(parent_raw),
+        "archive_sha256": parent_sha256,
     }
     manifest = _new_manifest(
         parent["dataset_id"],
@@ -746,8 +775,11 @@ def add_sample(
     quiet_baseline_seconds: float = 0.5,
     sensor_context: dict[str, Any] | None = None,
     reason: str,
+    expected_parent_sha256: str | None = None,
 ) -> dict[str, Any]:
-    manifest, rows, _ = _next_version(parent_path, output_path, reason)
+    manifest, rows, _parent_raw = _next_version(
+        parent_path, output_path, reason, expected_parent_sha256
+    )
     sample_id = _safe_id(sample_id, "sample_id")
     if any(sample["sample_id"] == sample_id for sample in manifest["samples"]):
         raise DatasetError("sample_id already exists; create a new ID in a new version")
@@ -813,6 +845,11 @@ def add_sample(
     }
     manifest["samples"].append(_validate_sample(sample))
     raw = _make_archive_bytes(manifest, rows)
+    if (
+        expected_parent_sha256 is not None
+        and _sha256_file(Path(parent_path)) != expected_parent_sha256
+    ):
+        raise DatasetError("parent dataset version changed before publishing the revision")
     digest = _publish_new_archive(output_path, raw)
     return {
         "path": str(output_path),
@@ -839,8 +876,11 @@ def add_annotation(
     basis: str,
     reason: str,
     supersedes: str | None = None,
+    expected_parent_sha256: str | None = None,
 ) -> dict[str, Any]:
-    manifest, rows, _ = _next_version(parent_path, output_path, reason)
+    manifest, rows, _parent_raw = _next_version(
+        parent_path, output_path, reason, expected_parent_sha256
+    )
     annotation_id = f"ANN-{hashlib.sha256(os.urandom(32)).hexdigest()[:16]}"
     row = {
         "annotation_id": annotation_id,
@@ -860,6 +900,11 @@ def add_annotation(
         {**manifest, "annotations_sha256": _sha256_bytes(b"")}, rows
     )
     raw = _make_archive_bytes(manifest, rows)
+    if (
+        expected_parent_sha256 is not None
+        and _sha256_file(Path(parent_path)) != expected_parent_sha256
+    ):
+        raise DatasetError("parent dataset version changed before publishing the revision")
     digest = _publish_new_archive(output_path, raw)
     return {
         "path": str(output_path),
@@ -1207,6 +1252,58 @@ def _sample_evaluation(
         if j not in matched_detections
         and any(candidate_edges[i][j] and i in matched_labels for i in range(len(labels)))
     }
+    match_by_detection = {j: (i, score) for i, j, score in matches}
+    detection_outcomes: dict[str, dict[str, Any]] = {}
+    for index, detection in enumerate(eligible_detections):
+        matched = match_by_detection.get(index)
+        if matched is not None:
+            label_index, score = matched
+            detection_outcomes[detection["event_id"]] = {
+                "status": "matched_tp",
+                "annotation_id": labels[label_index]["annotation_id"],
+                "candidate_annotation_ids": [
+                    labels[i]["annotation_id"]
+                    for i, edge in enumerate(candidate_edges)
+                    if edge[index]
+                ],
+                "tolerant_iou": score,
+            }
+        elif index in duplicate_indices:
+            detection_outcomes[detection["event_id"]] = {
+                "status": "duplicate_trigger_fp",
+                "annotation_id": None,
+                "candidate_annotation_ids": [
+                    labels[i]["annotation_id"]
+                    for i, edge in enumerate(candidate_edges)
+                    if edge[index]
+                ],
+                "tolerant_iou": None,
+            }
+        else:
+            detection_outcomes[detection["event_id"]] = {
+                "status": "false_positive",
+                "annotation_id": None,
+                "candidate_annotation_ids": [],
+                "tolerant_iou": None,
+            }
+    all_detections = [
+        {
+            "event_id": event.event_id,
+            "start_time_s": event.start_time_s,
+            "end_time_s": event.end_time_s,
+            "duration_s": event.end_time_s - event.start_time_s,
+            **detection_outcomes.get(
+                event.event_id,
+                {
+                    "status": "out_of_scored_scope",
+                    "annotation_id": None,
+                    "candidate_annotation_ids": [],
+                    "tolerant_iou": None,
+                },
+            ),
+        }
+        for event in sorted(detection_result.events, key=lambda item: item.event_id)
+    ]
     false_positive_count = len(eligible_detections) - len(matched_detections)
     offset_starts = [
         eligible_detections[j]["start_time_s"] - labels[i]["start_time_s"] for i, j, _ in matches
@@ -1301,6 +1398,7 @@ def _sample_evaluation(
             }
             for i, j, score in matches
         ],
+        "detected_events": all_detections,
         "claim_boundary": "event detection only; no behavior classification or real-world accuracy claim",
     }
 
@@ -1365,3 +1463,22 @@ def evaluate_dataset(path: str | Path, source_root: str | Path) -> dict[str, Any
         if samples and any(item["effective_reviewed_seconds"] > 0 for item in samples)
         else "not_assessed_no_scored_samples",
     }
+
+
+def write_evaluation_report(path: str | Path, report: dict[str, Any]) -> Path:
+    """Write JSON to a new path only; used by CLI and desktop workflow alike."""
+    import json
+
+    target = Path(path)
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with target.open("x", encoding="utf-8", newline="") as stream:
+            json.dump(report, stream, ensure_ascii=False, indent=2, allow_nan=False)
+            stream.write("\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+    except FileExistsError as exc:
+        raise DatasetError(f"report output already exists: {target}") from exc
+    except (OSError, TypeError, ValueError) as exc:
+        raise DatasetError(f"cannot write evaluation report: {exc}") from exc
+    return target
