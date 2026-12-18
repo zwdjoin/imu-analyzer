@@ -1,20 +1,21 @@
 # 项目交接与执行授权
 
-## 当前恢复摘要：REQ-IMU-030 M5-A/M5-B 软件切片（2026-12-18）
+## 当前恢复摘要：REQ-IMU-030 合成评估 Demo（2026-12-20）
 
-- 用户在当前研发会话授权 REQ-IMU-030 M5-A 离线标注数据集/版本管理及 M5-B 确定性事件级离线评估的持续实现、测试、评审、产品 PR；门禁满足时可自动合并。不得扩展到 REQ-031/032、M6、真实硬件/实车、MAEF main/发布或 IMU Analyzer 正式框架升级。M4 验收标准不变。
-- 产品工作基于 IMU Analyzer `main` `70a3ed1c682b6a8e01e02f65efbf3d8781915a34` 的独立分支 `feature/req-imu-030-dataset-evaluation`。PR #55 面向 main，最新 head、CI/评审状态以 GitHub 为准；未按 GitHub 实时结果确认门禁通过前，不声明已集成。当前功能定向测试 15 passed；seeded simulator CLI 全流程通过。独立评审发现的匹配开销及输入顺序导致的并列匹配不稳定已修复：评估限制每样本各 256 标签/检测、采用多项式最短增广路，并按稳定 ID 排序求解。M4 全量回归未重跑。
-- 当前产品切片实现只读来源引用与哈希校验、追加标注/不可变 ZIP 版本、审核窗口和未知/争议隔离、确定性事件匹配、分层评估报告及离线 CLI。实现与定向软件测试不代表实测性能或正式需求验收；无人工核验的 measured 标注样本。
-- 产品设计及 MAEF V0.4 隔离试用证据见 `docs/architecture/REQ_IMU_030_DATASET_EVALUATION.md` 与 `quality/evidence/m5-maef-v04-trial/`。正式项目配置保持 MAEF `0.3.16`、45 项需求、progress revision 100；候选 `0.3.29` 只在隔离 venv/Skill home 运行。Skill 源/安装副本已文件核验并显式读取；宿主发现/原生加载 UNKNOWN。候选账本恢复 `NEEDS_REVALIDATION`，历史 4 个不可用 Git 对象保留为警告，正式 ledger 文件未变。没有发现可复现 MAEF 缺陷。
-- MAEF V0.4 G1–G7 仅获得项目兼容性、需求/账本恢复、来源/历史证据区分及真实产品切片的部分证据；验收矩阵多模型接手、错误注入、完整隔离/回滚、真实宿主加载、资源/Token 实测等项目仍有缺口。云端 Token 与资源计量 UNKNOWN，不使用推测值。没有真实硬件或实车操作。
-- 下一步：跟踪 PR #55 当前 head 的独立评审、CI 与仓库保护状态；阻断项在授权范围内修复并按新 head 复验。全部门禁满足时按现有授权启用/执行 Auto-merge；合并前不声明产品集成或正式验收完成。
+- 本轮用户授权在 PR #55 已合入的 M5-A/M5-B 软件上实现完整固定种子 synthetic Demo，定向测试、独立评审、文档及本交接更新，并允许满足既有门禁后自动合并。未授权 REQ-031/032、M6、GUI/UIM、真实硬件/车辆或正式 MAEF 升级。
+- 当前产品基线是远端 `main` `bd1d49253a6850f4beca5acb66407ed3410abbfc`。PR #55 head `3db62e1409566196e518e40918d289f189e019d0` 已合并；Python 3.11/3.12 CI runs `50236890800` 与 `50237116193` 成功。此前交接所写的 main `70a3ed1`、PR 未集成及 M5 未启动均已过时。M5-A/M5-B 已实现、测试并集成；整个 M5 尚未正式验收，其他 M5 需求未获授权。
+- 一条命令 `.venv/bin/python scripts/demo_req_imu_030.py` 在独立新输出目录完成 seeded simulator、数据集创建、连续标注修订、验证和评估，生成机器可读报告及人类摘要。预期/观察 TP/FP/FN 为 2/2/1，重复 FP 1，Precision 0.5、Recall 2/3、F1 4/7、有效审核 18.69s、未审核排除 0.8s、FP/hour 385.232745；该短合成窗口数值不代表产品性能。REQ-IMU-030 仍为 APPROVED；软件实现、集成及模拟测试已有证据，正式产品验收与真实数据性能尚未完成。
+- PR #55 的交付是版本化只读来源数据集、追加标注、离线事件评估及 CLI，合并 SHA 为当前基线。其 GitHub formal Review 记录为空；历史评审记录属于独立技术评审，不应写成 formal approval。本次 Demo 的评审/PR/CI 以当前 PR head 的 GitHub 实时证据为准。
+- 本轮 MAEF 独立恢复固定候选为 0.3.29 / `769783e379f06f546958e797255659c69088f005`，安装和 Skill 文件副本隔离；正式 MAEF 0.3.16 配置、45 项需求及 revision 100 账本未改。初始 `progress check INVALID` 是 main-only 快照缺少历史 PR commit 对象；获取可见 PR refs 后变成 `VALID_WITH_HISTORICAL_WARNINGS`，保留 4 个不可用历史对象警告。候选 `progress recover` 为 `NEEDS_REVALIDATION` 是历史状态，未批量恢复或改写历史。原生宿主 Skill 加载、模型身份、Token/资源计量均 UNKNOWN；没有确认 MAEF 产品缺陷。
+- 本轮无用户历史资料补充、无真实硬件操作。恢复及试验数据详见 `quality/evidence/m5-maef-v04-trial/independent-session-recovery.md`。实际研发时间/机器资源计量未提供；可见的测试/演示命令时长只按命令记录，不推估总投入。
+- M4 软件切片状态见下文，真实 TBOX/IIO/HAL 部署、连续实流、采样质量、设备性能与人工标注验收仍缺。当前下一步是完成本 PR 集成后，为 REQ-IMU-030 获取获授权真实标注数据并执行正式产品验收；不因此启动其他 M5 需求。
 
 ## 当前恢复摘要：M4 软件收尾与真实硬件边界
 
 - 当前 main：`d9f355c35cb4bf1ab6589ca0d97f43a9c29eb4d6`。PR #37（Ubuntu Local Validation Edition）已合并：head `9b251010eb190759b2741106cde67dd80f0ccbd1`，merge `069aefe4e0e455c2b35639894cb44501959948c8`，CI run `50212328876` 的 Python 3.11/3.12 均 SUCCESS，独立 Reviewer 对最终 head 的结论 PASS；本地集成回归 364 passed/39 subtests。REQ-IMU-044 保持 IMPLEMENTED，产品验收 NOT_ASSESSED。
 - PR #38–#42、#45–#46、#48–#49、#51 已合并，涵盖 Collector C1–C5、部署、OverlayFS、Qualcomm IIO 识别、HAL 生命周期及恢复能力。PR #53 修复 Issue #52 的计划摘要动态磁盘空间问题及悬空 symlink 冲突检查；最终 head `1e420e4f379e58aa990201c680aa770ea0c18046`，merge/current main `d9f355c35cb4bf1ab6589ca0d97f43a9c29eb4d6`，CI run `50214821844` 的 Python 3.11/3.12 均 SUCCESS，独立复评 PASS；Issue #52 已关闭。PR #37/#53 的 GitHub formal Review 列表为空；当时 GitHub 显示可合并，branch-protection API 对当前集成返回 403，不能据此声称有 formal approval。
 - Issue #50 仍 OPEN/Deferred：待获准的真实 Buffer/timestamp 证据；不得据历史只读结果推断当前设备状态或调整 clock 语义。M4 硬件证据尚缺真实 Collector 部署采集、连续/长时间运行、真实时间戳与采样率/丢样质量、端到端实流、振动/冲击标注样本。没有真实识别准确率结论。
-- 需求状态不变：REQ-IMU-024–027 `IMPLEMENTED`；REQ-IMU-028、045 `APPROVED`；REQ-IMU-044 `IMPLEMENTED`，但正式产品验收未确认。软件/模拟测试、CI、合并与 MAEF 检查均不等于真实硬件验收或需求 `VERIFIED`。M5/M6 未启动。
+- 需求状态不变：REQ-IMU-024–027 `IMPLEMENTED`；REQ-IMU-028、045 `APPROVED`；REQ-IMU-044 `IMPLEMENTED`，但正式产品验收未确认。软件/模拟测试、CI、合并与 MAEF 检查均不等于真实硬件验收或需求 `VERIFIED`。M5-A/M5-B 已交付软件且 REQ-IMU-030 尚未验收；其他 M5 需求未授权，M6 未启动。
 - MAEF 稳定版 `0.3.16`；本轮未安装/启用候选 V0.4，未修改框架源码。revision 99 progress check 为 VALID；remote recover 发现 revision 99 checkpoint 停在 PR #53 合并前 SHA `48c70b6...`，而 PR #53 head `1e420e...` 与 merge `d9f355c...` 已核实。按官方机制登记 revision 100 后，`progress check` 仍 VALID/exit 0；再运行 remote recover 仍为 `NEEDS_REVALIDATION`/exit 1，checkpoint SHA 已与 main 一致，但 `current_task=null` 且没有 PR reference，恢复器报告 `CHECKPOINT_FRESHNESS_UNKNOWN`，不再是旧的 stale-after-merge。恢复器保留 245 个 UNKNOWN 测试、34 个 UNKNOWN 任务、101 个 unresolved tests 和 3 条历史失败；没有将其当成本轮产品测试失败或删除。验收仍 NOT_ASSESSED。REQ check 45 项 VALID/exit 0。
 - 初始未跟踪 `docs/reports/` 是既有工作，必须保留且不纳入本次提交。
 - M4 当前基线与验收缺口见 [`docs/M4_SOFTWARE_CLOSEOUT.md`](docs/M4_SOFTWARE_CLOSEOUT.md)；本轮恢复摘要见 `quality/evidence/m4-software-closeout-recovery.json`。
