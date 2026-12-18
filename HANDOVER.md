@@ -2,13 +2,13 @@
 
 ## 当前恢复摘要：M4 软件收尾与真实硬件边界
 
-- 当前 main：`069aefe4e0e455c2b35639894cb44501959948c8`（PR #37 squash merge）。Collector C1–C4、现场部署工具及 OverlayFS 发布修复已合入 PR #38–#42/#45；C5 及后续 Qualcomm IIO 身份、systemd HAL 生命周期和故障恢复修复已合入 PR #46/#48/#49/#51。
-- PR #37 的 Ubuntu 本地验证流程已合入：确定性模拟、严格版本化 JSON/CSV 导入、统一诊断 CLI/GUI 和可复制报告。最新 head `9b251010eb190759b2741106cde67dd80f0ccbd1` 的 Python 3.11/3.12 CI run `50212328876` 均 SUCCESS，独立评审 PASS；GitHub 正式 Review 记录为空，保护规则 API 返回 403，但合并时 GitHub 显示 CLEAN/MERGEABLE。合并前本地集成回归 364 passed/39 subtests，Ruff、格式检查及 MAEF 校验通过。REQ-IMU-044 保持 IMPLEMENTED，正式验收未确认；M5/M6 不在范围。
-- M4 需求边界：REQ-IMU-024–027 为 IMPLEMENTED；REQ-IMU-028 与 REQ-IMU-045 保持 APPROVED；任何软件测试或 CI 均不等于真实硬件验收。M4 软件授权见本文件下方的 2026-12-05 决定和用户 C5 授权；不得由此扩大为本地硬件写入授权。
-- Issue #50 记录 TBOX `current_timestamp_clock` 的原始换行/NUL 表现，必须等待获准真实 Buffer 样本和时间戳证据；保持 Deferred，本轮不改 clock 语义。Issue #52 有五轮 TBOX 只读复现证明动态输出预检会改变摘要。实现提交 `a3b17a867901335cb0f353af9417b2a7a4b4577b` 在 PR #53；独立评审于候选 head `4e8404a` 发现悬空输出/sidecar symlink 会漏过预检，已在 `8041e20df7abceb45c2ddfd8a5aa2ec3d45a0a0b` 使用 `lexists` 修复，并增加 fail-closed 测试。最新已核对候选 head `48c70b63a6eee34b5cab899bf897823931e36e1a` 的 CI run `50214349357` Python 3.11/3.12 均 SUCCESS；独立复评确认代码问题关闭，指出 handover/checkpoint 的 CI 状态描述需同步。此次文档/恢复记录更新后，以 PR 实时最新 head 的 CI 和独立复评为准。源代码 SHA `a3b17a8` 的 Python 3.11 Collector 回归 137/23、Python 3.10.15 C5 专项 33 通过；follow-up `8041e20` 的 Python 3.11 Collector 回归 137/25、Python 3.10.15 C5 专项 33 通过。没有真实 TBOX 验收。
-- 真实硬件尚缺：本轮没有 TBOX/IIO 访问、真实 Buffer 连续采集、长时间稳定性、真实采样率/丢样、真实振动或碰撞标注样本。未经单独授权，不得写 sysfs/ODR/scale/FIFO、启停/打开真实 Buffer、打开 `/dev/iio:*`、停止或修改 Sensor HAL、访问 mirror raw 或实车测试。
-- 使用 MAEF 稳定版 `0.3.16`（`/tmp/maef-0316-venv/bin/maef`）；不试用 V0.4、不改 MAEF 源码。PR #37 merge 前 main revision 93 的 `progress recover --summary` 为 NEEDS_REVALIDATION，原因是旧检查点仍指向 PR #46 历史 head/关系不明，历史记录保留。PR #37 合并后 revision 95 `progress check` VALID；Issue #52 实现及评审跟进已通过官方 `progress record` 追加至 revision 99，状态 `progress check` VALID/exit 0，execution INCOMPLETE、acceptance NOT_ASSESSED。更新文档后的 PR #53 最终 head 检查待完成。REQ check 45 项 VALID/exit 0。未升级 REQ-IMU-045 或 M4 正式验收状态。
-- 本地初始未跟踪 `docs/reports/` 为既有工作，必须保留，不纳入本 PR。
+- 当前 main：`d9f355c35cb4bf1ab6589ca0d97f43a9c29eb4d6`。PR #37（Ubuntu Local Validation Edition）已合并：head `9b251010eb190759b2741106cde67dd80f0ccbd1`，merge `069aefe4e0e455c2b35639894cb44501959948c8`，CI run `50212328876` 的 Python 3.11/3.12 均 SUCCESS，独立 Reviewer 对最终 head 的结论 PASS；本地集成回归 364 passed/39 subtests。REQ-IMU-044 保持 IMPLEMENTED，产品验收 NOT_ASSESSED。
+- PR #38–#42、#45–#46、#48–#49、#51 已合并，涵盖 Collector C1–C5、部署、OverlayFS、Qualcomm IIO 识别、HAL 生命周期及恢复能力。PR #53 修复 Issue #52 的计划摘要动态磁盘空间问题及悬空 symlink 冲突检查；最终 head `1e420e4f379e58aa990201c680aa770ea0c18046`，merge/current main `d9f355c35cb4bf1ab6589ca0d97f43a9c29eb4d6`，CI run `50214821844` 的 Python 3.11/3.12 均 SUCCESS，独立复评 PASS；Issue #52 已关闭。PR #37/#53 的 GitHub formal Review 列表为空；当时 GitHub 显示可合并，branch-protection API 对当前集成返回 403，不能据此声称有 formal approval。
+- Issue #50 仍 OPEN/Deferred：待获准的真实 Buffer/timestamp 证据；不得据历史只读结果推断当前设备状态或调整 clock 语义。M4 硬件证据尚缺真实 Collector 部署采集、连续/长时间运行、真实时间戳与采样率/丢样质量、端到端实流、振动/冲击标注样本。没有真实识别准确率结论。
+- 需求状态不变：REQ-IMU-024–027 `IMPLEMENTED`；REQ-IMU-028、045 `APPROVED`；REQ-IMU-044 `IMPLEMENTED`，但正式产品验收未确认。软件/模拟测试、CI、合并与 MAEF 检查均不等于真实硬件验收或需求 `VERIFIED`。M5/M6 未启动。
+- MAEF 稳定版 `0.3.16`；本轮未安装/启用候选 V0.4，未修改框架源码。revision 99 progress check 为 VALID；remote recover 发现 revision 99 checkpoint 停在 PR #53 合并前 SHA `48c70b6...`，而 PR #53 head `1e420e...` 与 merge `d9f355c...` 已核实。按官方机制登记 revision 100 后，`progress check` 仍 VALID/exit 0；再运行 remote recover 仍为 `NEEDS_REVALIDATION`/exit 1，checkpoint SHA 已与 main 一致，但 `current_task=null` 且没有 PR reference，恢复器报告 `CHECKPOINT_FRESHNESS_UNKNOWN`，不再是旧的 stale-after-merge。恢复器保留 245 个 UNKNOWN 测试、34 个 UNKNOWN 任务、101 个 unresolved tests 和 3 条历史失败；没有将其当成本轮产品测试失败或删除。验收仍 NOT_ASSESSED。REQ check 45 项 VALID/exit 0。
+- 初始未跟踪 `docs/reports/` 是既有工作，必须保留且不纳入本次提交。
+- M4 当前基线与验收缺口见 [`docs/M4_SOFTWARE_CLOSEOUT.md`](docs/M4_SOFTWARE_CLOSEOUT.md)；本轮恢复摘要见 `quality/evidence/m4-software-closeout-recovery.json`。
 
 ## 当前验收决定及实施授权（2026-12-05，M4 软件研发）
 
