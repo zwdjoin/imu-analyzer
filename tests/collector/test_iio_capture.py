@@ -4,6 +4,7 @@ import json
 import math
 import tempfile
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import patch
 
@@ -429,7 +430,46 @@ class TestIioCaptureConfigAndPlan(TestCase):
                 load_iio_capture_config(config_path, output_override=root / "other.csv"),
                 StubLifecycle(),
             )
+            changed_limits_path = _config(
+                root / "changed-limits.json",
+                root,
+                acc,
+                gyro,
+                duration_s=9,
+                max_output_bytes=1_000_000,
+            )
+            changed_limits = _operation_plan(
+                load_iio_capture_config(changed_limits_path), StubLifecycle()
+            )
             self.assertNotEqual(first["plan_sha256"], second["plan_sha256"])
+            self.assertNotEqual(first["plan_sha256"], changed_limits["plan_sha256"])
+
+    def test_operation_digest_excludes_live_output_preflight_but_keeps_it_visible(self):
+        class StubLifecycle:
+            def plan_dict(self):
+                return {"devices": [], "write_policy": {"allowed": ["buffer/enable"]}}
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            acc = _make_device(root, "iio:device8", "acceleration")
+            gyro = _make_device(root, "iio:device2", "angular_velocity")
+            config_path = _config(root / "capture.json", root, acc, gyro)
+            config = load_iio_capture_config(config_path)
+            lifecycle = StubLifecycle()
+            with patch(
+                "collector.imu_collector.iio_capture.shutil.disk_usage",
+                return_value=SimpleNamespace(free=2_000_000_000),
+            ):
+                first = _operation_plan(config, lifecycle)
+            with patch(
+                "collector.imu_collector.iio_capture.shutil.disk_usage",
+                return_value=SimpleNamespace(free=1_500_000_000),
+            ):
+                second = _operation_plan(config, lifecycle)
+
+            self.assertEqual(first["plan_sha256"], second["plan_sha256"])
+            self.assertEqual(first["capture"]["output_preflight"]["free_bytes"], 2_000_000_000)
+            self.assertEqual(second["capture"]["output_preflight"]["free_bytes"], 1_500_000_000)
 
     def test_mirror_selection_odr_mismatch_and_missing_rate_range_block_plan(self):
         with tempfile.TemporaryDirectory() as directory:
