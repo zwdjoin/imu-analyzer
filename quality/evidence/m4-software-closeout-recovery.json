@@ -1,0 +1,117 @@
+{
+  "record_type": "m4_software_closeout_evidence",
+  "date_utc": "2026-12-18",
+  "repository": "zwdjoin/imu-analyzer",
+  "main_sha": "d9f355c35cb4bf1ab6589ca0d97f43a9c29eb4d6",
+  "pull_requests": [
+    {
+      "number": 37,
+      "state": "MERGED",
+      "head": "9b251010eb190759b2741106cde67dd80f0ccbd1",
+      "merge": "069aefe4e0e455c2b35639894cb44501959948c8",
+      "ci_run": "50212328876",
+      "ci_python": [
+        "3.11:SUCCESS",
+        "3.12:SUCCESS"
+      ],
+      "independent_review": {
+        "reviewer_agent": "/root/pr37_independent_review",
+        "result": "PASS",
+        "reviewed_head": "9b251010eb190759b2741106cde67dd80f0ccbd1"
+      },
+      "github_formal_reviews": []
+    },
+    {
+      "number": 53,
+      "state": "MERGED",
+      "head": "1e420e4f379e58aa990201c680aa770ea0c18046",
+      "merge": "d9f355c35cb4bf1ab6589ca0d97f43a9c29eb4d6",
+      "ci_run": "50214821844",
+      "ci_python": [
+        "3.11:SUCCESS",
+        "3.12:SUCCESS"
+      ],
+      "independent_review": {
+        "reviewer_agent": "/root/pr37_independent_review",
+        "result": "PASS",
+        "reviewed_head": "1e420e4f379e58aa990201c680aa770ea0c18046"
+      },
+      "github_formal_reviews": []
+    }
+  ],
+  "issues": {
+    "50": "OPEN / Deferred pending authorized real IIO timestamp/buffer evidence",
+    "52": "CLOSED"
+  },
+  "maef": {
+    "version": "0.3.16",
+    "candidate_v0_4_enabled": false,
+    "requirement_check": {
+      "status": "VALID",
+      "exit_code": 0,
+      "requirement_count": 45,
+      "issues": 0
+    },
+    "progress_record_revision": 100,
+    "progress_check": {
+      "status": "VALID",
+      "exit_code": 0,
+      "task_count": 35,
+      "test_count": 245,
+      "execution": "INCOMPLETE",
+      "acceptance": "NOT_ASSESSED"
+    },
+    "remote_recover": {
+      "status": "NEEDS_REVALIDATION",
+      "exit_code": 1,
+      "revision": 100,
+      "current_head": "d9f355c35cb4bf1ab6589ca0d97f43a9c29eb4d6",
+      "checkpoint_head": "d9f355c35cb4bf1ab6589ca0d97f43a9c29eb4d6",
+      "checkpoint_consistency": [
+        {
+          "kind": "CHECKPOINT_FRESHNESS_UNKNOWN",
+          "status": "UNKNOWN",
+          "revision": 100,
+          "checkpoint_head_commit": "d9f355c35cb4bf1ab6589ca0d97f43a9c29eb4d6",
+          "current_task": null,
+          "current_mainline_sha": "d9f355c35cb4bf1ab6589ca0d97f43a9c29eb4d6",
+          "candidates": [],
+          "pr_number": null,
+          "final_pr_head": null,
+          "merge_commit": null,
+          "live_pr_state": null,
+          "git_relationship": "UNKNOWN",
+          "reason": "NO_EXPLICIT_PR_REFERENCE_FOR_CHECKPOINT"
+        }
+      ],
+      "ready_to_resume": false,
+      "revalidation_required": true,
+      "unknown_task_count": 34,
+      "unknown_test_count": 245,
+      "unresolved_test_count": 101,
+      "preserved_failed_tests": [
+        "TEST-M4-C5-ISSUE52-PY310-SUITE-ENVFAIL-A3B17",
+        "TEST-M4-LOCAL-EDITION-COLLECTOR-PATH-FAIL-BC6089",
+        "TEST-M4-LOCAL-EDITION-MODULE-INVOCATION-FAIL-BC6089"
+      ],
+      "formal_acceptance": "UNKNOWN_NOT_INFERRED"
+    }
+  },
+  "scope": {
+    "tbox_accessed": false,
+    "real_iio_opened": false,
+    "sysfs_written": false,
+    "buffer_enabled_or_disabled": false,
+    "hal_operated": false,
+    "mirror_raw_accessed": false,
+    "vehicle_tested": false,
+    "requirements_upgraded": false,
+    "m5_m6_started": false,
+    "framework_source_modified": false
+  },
+  "notes": [
+    "MAEF recover NEEDS_REVALIDATION reflects unresolved historical evidence and checkpoint freshness UNKNOWN (current_task is null with no explicit PR reference); it is not a claim that current product tests failed.",
+    "GitHub formal Review records are empty; independent Agent PASS is reported separately and is not represented as GitHub approval.",
+    "Branch protection API returned 403; PRs were observed MERGEABLE/CLEAN at integration."
+  ]
+}
