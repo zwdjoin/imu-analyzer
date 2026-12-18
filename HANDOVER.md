@@ -4,7 +4,7 @@
 
 - 用户在《IMU Analyzer 人工标注与评估可视化持续研发授权》中批准：修订 REQ-030 GUI 非目标，在现有桌面应用连续交付两个批次（数据集浏览/人工标注；完整性/事件评估展示），批次间不再申请实施授权；允许必要设计、测试、独立评审、产品 PR 与门禁满足后自动合并。明确不建设独立应用、不启动 REQ-031/032/M6、不用未经授权真实数据、不操作真实硬件、不改 UIM/正式 MAEF。
 - 批次一独立 worktree `feature/req030-annotation-ui` 基于 `4e33213833e065168bc28f00cee10dc3928aac74`，PR #57 已合并至 main `3c036542f2241ac7ce47b62a5c258f61d25d94f3`。最终 head `813a7572c9028c43d1fbec6e521f4d77df2734a0` 的 CI run `50254239260`（Python 3.11/3.12）均成功，独立技术复评 PASS；PR 无需另记 formal GitHub approval。
-- 批次二使用另一个独立 worktree `feature/req030-evaluation-ui`，从合并后的 main `3c036542f2241ac7ce47b62a5c258f61d25d94f3` 创建。已实现后台完整性复验和确定性评估、逐样本结果/来源分层显示、TP/FP/FN/重复/范围外/未评分行、ACC 事件叠加定位及无覆盖 JSON 导出。完整项目本地回归 397 passed、43 subtests；Ruff 源码/测试检查通过。批次二 PR、最终评审、CI、merge SHA 待处理；REQ-IMU-030 保持 APPROVED，正式验收 NOT_ASSESSED。
+- 批次二使用另一个独立 worktree `feature/req030-evaluation-ui`，从合并后的 main `3c036542f2241ac7ce47b62a5c258f61d25d94f3` 创建。已实现后台完整性复验和确定性评估、逐样本结果/来源分层显示、TP/FP/FN/重复/范围外/未评分行、ACC 事件叠加定位、来源目录切换时丢弃旧报告及无覆盖 JSON 导出。完整项目本地回归 398 passed、43 subtests；Ruff 源码/测试检查通过。批次二 PR、最终评审、CI、merge SHA 待处理；REQ-IMU-030 保持 APPROVED，正式验收 NOT_ASSESSED。
 - MAEF 候选仍为 0.3.29 / `769783e379f06f546958e797255659c69088f005`，正式配置与 revision 100 账本未迁移。已知 progress INVALID 来源是 main-only 仓库快照缺少历史 PR commit；可见 PR refs 后历史检查为 VALID_WITH_HISTORICAL_WARNINGS，原警告保留，不补造历史结果、不降低门禁。候选 native Skill 加载、真实模型身份及不可读遥测继续 UNKNOWN；本轮未复现新框架缺陷。
 - 真实样本验收仍需获得明确授权/脱敏数据来源、ACC/sidecar 完整样本、独立盲标与分歧裁决流程、来源分层和算法/评估配置冻结；本轮只做准备，不采集数据或设定未经批准的真实性能阈值。
 

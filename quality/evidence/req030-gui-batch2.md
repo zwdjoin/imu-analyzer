@@ -13,13 +13,13 @@
 - Displays selected sample metrics, full archive hash, algorithm version/configuration, effective and excluded duration, signed/absolute start/end timing percentiles, and independent `simulated`, `measured`, `unspecified` strata. Zero denominators render as `N/A`.
 - Lists FN labels, unscored annotations, every detection and its existing matched/duplicate/false-positive/out-of-scored-scope status. In evaluation mode, manual annotations and evaluator events overlay the loaded ACC waveform; a table row moves the existing selection to the event.
 - Exports the complete CLI-compatible report through the shared no-overwrite `write_evaluation_report` API. No evaluator, matching, detection or persistence semantics were changed.
-- Background results are bound to selected workspace/version/archive hash/sample/source root; stale tasks are discarded. Failed revalidation clears cached display results.
+- Background results are bound to selected workspace/version/archive hash/sample/source root; stale tasks are discarded. Failed revalidation clears cached display results. Changing the source root clears the displayed/exportable report and invalidates its context.
 
 ## Validation evidence
 
 - Full project command: `PYTHONPATH=.:src:collector:/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/site-packages QT_QPA_PLATFORM=offscreen /tmp/imu-analyzer-req030-venv/bin/python -m pytest -q`.
-  Result: **397 passed, 43 subtests passed**, one third-party pytest deprecation warning, 12.41 s.
-- Focused UI/workspace/dataset test set: `tests/test_dataset_ui.py tests/test_dataset_workspace.py tests/test_dataset.py`: **27 passed**.
+  Result: **398 passed, 43 subtests passed**, one third-party pytest deprecation warning, 12.91 s.
+- Focused UI/workspace/dataset test set: `tests/test_dataset_ui.py tests/test_dataset_workspace.py tests/test_dataset.py`: **28 passed**.
 - End-to-end GUI test creates a simulated dataset, evaluates asynchronously, compares TP/FP/FN, precision/recall/F1, FP/hour, matches and detection outcomes with the CLI JSON, and exports the report.
 - UI state test covers FN and unscored rows, TP/duplicate/FP/out-of-scope statuses, result overlays and locating the ACC interval from a selected row.
 - `ruff check src tests collector scripts/build_imu_collector.py`: passed. `git diff --check`: passed.
@@ -29,4 +29,4 @@
 
 ## Integration
 
-Batch 2 PR, final-head independent review, GitHub CI and merge evidence will be recorded from live GitHub state after creation/integration. This local evidence is not a claim of main integration.
+PR #58 is open; a review finding about stale reports after changing the source root was fixed and covered by a regression test. CI and a new final-head review are pending. Merge evidence will be recorded from live GitHub state after integration. This local evidence is not a claim of main integration.

@@ -102,7 +102,7 @@ class DatasetWorkflowPanel(QWidget):
         self._loaded_sample_context: tuple[str, str, str, str] | None = None
         self._pending_sample_id: str | None = None
         self._evaluation_report: dict[str, Any] | None = None
-        self._evaluation_context: tuple[str, str] | None = None
+        self._evaluation_context: tuple[str, str, str] | None = None
 
         root_layout = QVBoxLayout(self)
         self.tabs = QTabWidget()
@@ -438,7 +438,11 @@ class DatasetWorkflowPanel(QWidget):
             or self.selected_version is None
             or self.selected_sample is None
             or self._evaluation_context
-            != (self.selected_version["path"], self.selected_version["archive_sha256"])
+            != (
+                self.selected_version["path"],
+                self.selected_version["archive_sha256"],
+                str(self.source_root) if self.source_root is not None else "",
+            )
         ):
             return None
         return next(
@@ -524,10 +528,13 @@ class DatasetWorkflowPanel(QWidget):
         self.source_root = root
         self._verified_source_context = None
         self._loaded_sample_context = None
+        self._evaluation_report = None
+        self._evaluation_context = None
         self.recording_cleared.emit()
         self._context_generation += 1
         self.source_root_label.setText(str(root))
         self.integrity_label.setText("来源尚未验证")
+        self._render_evaluation()
         self._update_controls()
 
     def _select_version_from_combo(self, index: int) -> None:
@@ -1182,7 +1189,7 @@ class DatasetWorkflowPanel(QWidget):
                 self.evaluation_summary.setText("评估结果归档哈希与当前版本不一致，已丢弃结果。")
                 return
             self._evaluation_report = report
-            self._evaluation_context = (archive, archive_sha)
+            self._evaluation_context = (archive, archive_sha, source_root)
             self._render_evaluation()
             self.message_label.setText(
                 "完整性验证和确定性事件评估完成；报告绑定当前 ZIP 哈希及各样本检测配置。"

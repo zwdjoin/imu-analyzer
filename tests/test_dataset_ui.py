@@ -435,7 +435,7 @@ def test_evaluation_view_lists_scoring_states_and_locates_waveform(qtbot, tmp_pa
         "verification": {"status": "valid"},
         "samples": [sample_report],
     }
-    panel._evaluation_context = (panel.selected_version["path"], "a" * 64)
+    panel._evaluation_context = (panel.selected_version["path"], "a" * 64, "")
     overlays = []
     panel.overlay_changed.connect(overlays.append)
     panel._render_evaluation()
@@ -456,3 +456,35 @@ def test_evaluation_view_lists_scoring_states_and_locates_waveform(qtbot, tmp_pa
     panel.selection_requested.connect(lambda start, end: selected.append((start, end)))
     panel._select_evaluation_row(4, 0)
     assert selected[-1] == (2.5, 2.6)
+
+
+def test_changing_source_root_invalidates_cached_evaluation(qtbot, tmp_path):
+    from imu_analyzer.dataset_ui import DatasetWorkflowPanel
+
+    first_root = tmp_path / "sources-one"
+    second_root = tmp_path / "sources-two"
+    first_root.mkdir()
+    second_root.mkdir()
+    panel = DatasetWorkflowPanel()
+    qtbot.addWidget(panel)
+    panel.set_active(True)
+    panel.workspace = tmp_path / "workspace"
+    panel.selected_version = {
+        "path": str(tmp_path / "dataset-v0002.zip"),
+        "archive_sha256": "a" * 64,
+        "dataset_version": 2,
+    }
+    panel.selected_sample = {"sample_id": "s", "source_sha256": "b" * 64}
+    panel.set_source_root(first_root)
+    panel._evaluation_report = {"samples": [{"sample_id": "s"}]}
+    panel._evaluation_context = (
+        panel.selected_version["path"],
+        panel.selected_version["archive_sha256"],
+        str(first_root.resolve()),
+    )
+    assert panel._current_evaluation() is not None
+    panel.set_source_root(second_root)
+
+    assert panel._evaluation_report is None
+    assert panel._current_evaluation() is None
+    assert not panel.export_evaluation_button.isEnabled()
