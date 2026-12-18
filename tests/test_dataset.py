@@ -474,20 +474,31 @@ def test_global_match_maximizes_cardinality_before_iou():
 
 def test_equal_quality_matching_uses_stable_id_order():
     labels = [
+        {"annotation_id": "C", "start_time_s": 0.0, "end_time_s": 1.0},
         {"annotation_id": "A", "start_time_s": 0.0, "end_time_s": 1.0},
         {"annotation_id": "B", "start_time_s": 0.0, "end_time_s": 1.0},
     ]
     detections = [
-        {"event_id": "X", "start_time_s": 0.0, "end_time_s": 1.0},
         {"event_id": "Y", "start_time_s": 0.0, "end_time_s": 1.0},
+        {"event_id": "X", "start_time_s": 0.0, "end_time_s": 1.0},
+        {"event_id": "Z", "start_time_s": 0.0, "end_time_s": 1.0},
     ]
 
     matches, _ = _maximum_cardinality_quality_match(labels, detections, [(0.0, 1.0)])
 
-    assert [(labels[i]["annotation_id"], detections[j]["event_id"]) for i, j, _ in matches] == [
-        ("A", "X"),
-        ("B", "Y"),
-    ]
+    assert {
+        (labels[i]["annotation_id"], detections[j]["event_id"]) for i, j, _ in matches
+    } == {("A", "X"), ("B", "Y"), ("C", "Z")}
+
+    reordered_labels = [labels[0], labels[2], labels[1]]
+    reordered_detections = [detections[1], detections[2], detections[0]]
+    reordered_matches, _ = _maximum_cardinality_quality_match(
+        reordered_labels, reordered_detections, [(0.0, 1.0)]
+    )
+    assert {
+        (reordered_labels[i]["annotation_id"], reordered_detections[j]["event_id"])
+        for i, j, _ in reordered_matches
+    } == {("A", "X"), ("B", "Y"), ("C", "Z")}
 
 
 def test_matching_rejects_sample_exceeding_bounded_event_count():

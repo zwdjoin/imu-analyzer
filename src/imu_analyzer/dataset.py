@@ -1013,9 +1013,18 @@ def _maximum_cardinality_quality_match(
         raise DatasetError(
             "per-sample event evaluation exceeds 256 labels or detections; split the recording into samples"
         )
-    edges: list[list[float | None]] = [[None] * n_detections for _ in labels]
-    for i, label in enumerate(labels):
-        for j, detection in enumerate(detections):
+    label_order = sorted(
+        range(n_labels),
+        key=lambda index: (labels[index].get("sample_id", ""), labels[index]["annotation_id"]),
+    )
+    detection_order = sorted(
+        range(n_detections), key=lambda index: detections[index]["event_id"]
+    )
+    ordered_labels = [labels[index] for index in label_order]
+    ordered_detections = [detections[index] for index in detection_order]
+    edges: list[list[float | None]] = [[None] * n_detections for _ in ordered_labels]
+    for i, label in enumerate(ordered_labels):
+        for j, detection in enumerate(ordered_detections):
             left = _expand_and_clip((label["start_time_s"], label["end_time_s"]), coverage)
             right = _expand_and_clip((detection["start_time_s"], detection["end_time_s"]), coverage)
             score = _set_iou(left, right)
@@ -1088,11 +1097,21 @@ def _maximum_cardinality_quality_match(
             dest, capacity, cost, _ = edge
             if detection_base <= dest < sink and capacity == 0:
                 j = dest - detection_base
-                matches.append((i, j, float(edges[i][j]) / 1_000_000_000))
+                matches.append(
+                    (label_order[i], detection_order[j], float(edges[i][j]) / _MATCH_SCORE_SCALE)
+                )
     matches.sort(
-        key=lambda item: (labels[item[0]]["annotation_id"], detections[item[1]]["event_id"])
+        key=lambda item: (
+            labels[item[0]].get("sample_id", ""),
+            labels[item[0]]["annotation_id"],
+            detections[item[1]]["event_id"],
+        )
     )
-    return matches, [[score is not None for score in row] for row in edges]
+    original_edges = [[False] * n_detections for _ in labels]
+    for i, label_index in enumerate(label_order):
+        for j, detection_index in enumerate(detection_order):
+            original_edges[label_index][detection_index] = edges[i][j] is not None
+    return matches, original_edges
 
 
 def _percentiles(values: list[float]) -> dict[str, float | None]:
