@@ -1,5 +1,16 @@
 # 项目交接与执行授权
 
+## 当前恢复摘要：正式工业 UI 基准与五批重构（2026-12-20）
+
+- 用户确认采用工业深色界面原图，授权在现有 PySide6/pyqtgraph 主窗口连续完成五批重构；保持业务算法、数据契约及 ACC/GYRO 时间语义，不实现虚假的设备/系统设置能力，不操作真实硬件/车辆，不启动 REQ-031/032/M6，不修改 MAEF。
+- PR #59 已合入 `main`，squash commit `2e1adb35b8d40a17db8105c6b5a495ba9a19fd0e`；本地已 fetch，`origin/main` 指向该提交。独立产品工作分支 `/workspace/imu-analyzer-industrial-ui` 为 `feature/industrial-ui-refactor`，现有 UI 修改尚未提交、未推送、未创建产品 PR；原 work 分支及既有工作树未修改。
+- 原图已从该提交实际提取并查看，路径 `docs/design/ui/imu-analyzer-ui-reference.png`，文件 976,899 bytes、1672×941 PNG；SHA-256 `09ac32565f239c40da52c83bb839e1a2a5432db1e76868f02ccdf63cb7625c53`，与用户给定值一致。UI 规范和视觉验收标准位于 `docs/design/ui/ui-guideline.md`，REQ-030 已补充本次授权、页面范围和验收要求。
+- 当前本地实现已包含主窗口导航/工具栏/状态栏、五个既有工作区入口、ACC/GYRO 独立时间轴双波形、实时值、历史/分析/频谱/事件工作区、事件时间轴、已有数据集面板迁移、响应式导航/属性栏及统一深色 plot 主题。主题规范位于 `docs/design/ui/ui-guideline.md`；实际 GUI 截图脚本 `scripts/capture_industrial_ui_evidence.py`。没有新增业务算法、数据契约或虚构设备/设置页。
+- 验证：定向 Qt/数据回归 **44 passed**；最终完整仓库回归 `PYTHONPATH=.:collector QT_QPA_PLATFORM=offscreen uv run --extra test pytest -q` 为 **400 passed、43 subtests passed**；全仓 Ruff 与 `git diff --check` 通过。隔离 MAEF 0.3.29 执行 `maef requirement check --registry docs/PRODUCT_REQUIREMENTS.md`：VALID/exit 0，REQ-030 保持 APPROVED，issue 0。Xfce/X11 1364×1024 云桌面运行实际 MainWindow 并通过 Qt `QWidget.grab()` 获取实时、历史、分析、事件、数据集标注五页截图；1280×720、1920×1080 截图为真实 Qt 窗口小部件抓取的目标尺寸渲染，不是各分辨率物理显示器验证。1366×768 请求被当前窗口管理器夹为 1180×812。实际桌面输入已生成模拟样本、点击历史/分析页面、拖动 ACC 时间选区（Peak/RMS 覆盖由 1000 变为 887 样本）；鼠标滚轮缩放未确认。证据及尺寸边界见 `quality/evidence/industrial-ui/README.md`。截图现已包含深色绘图画布、GYRO 正确标签、窄屏隐藏导航标题和统计值换行。
+- 下一步：提交当前修正和最终截图，独立技术评审绑定最新 head；推送并建产品 PR，核对正式 CI、分支保护和 PR 状态，满足门禁后按授权合并。REQ-IMU-030 保持 `APPROVED`；正式产品验收仍 `NOT_ASSESSED`。MAEF 不升级、不修改。
+
+### 前期 REQ-030 桌面工作流恢复摘要（历史）
+
 ## 当前恢复摘要：REQ-IMU-030 桌面工作流批次二（2026-12-20）
 
 - 用户在《IMU Analyzer 人工标注与评估可视化持续研发授权》中批准：修订 REQ-030 GUI 非目标，在现有桌面应用连续交付两个批次（数据集浏览/人工标注；完整性/事件评估展示），批次间不再申请实施授权；允许必要设计、测试、独立评审、产品 PR 与门禁满足后自动合并。明确不建设独立应用、不启动 REQ-031/032/M6、不用未经授权真实数据、不操作真实硬件、不改 UIM/正式 MAEF。

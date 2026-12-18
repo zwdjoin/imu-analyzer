@@ -12,12 +12,15 @@ import pyqtgraph as pg
 from PySide6.QtCore import QRectF, Qt, QThread, QTimer, Signal
 from PySide6.QtWidgets import (
     QApplication,
+    QButtonGroup,
     QCheckBox,
     QComboBox,
     QDockWidget,
     QDoubleSpinBox,
     QFileDialog,
     QFormLayout,
+    QFrame,
+    QGroupBox,
     QHBoxLayout,
     QInputDialog,
     QLabel,
@@ -26,12 +29,16 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QPlainTextEdit,
     QPushButton,
+    QScrollArea,
     QSlider,
     QSpinBox,
     QSplitter,
+    QStackedWidget,
     QTableWidget,
     QTableWidgetItem,
     QTabWidget,
+    QToolBar,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -62,6 +69,7 @@ from .serialization import (
 from .simulator import Scenario, simulate_recording
 from .spectral import AxisSTFT, calculate_spectral_analysis, parse_frequency_bands
 from .temperature import TemperatureSeries, load_temperature_csv
+from .ui_theme import AXIS_COLORS, apply_industrial_theme, style_plot
 
 
 class _LiveCaptureThread(QThread):
@@ -177,15 +185,15 @@ class MainWindow(QMainWindow):
     def __init__(self, recording: ImuRecording | None = None) -> None:
         super().__init__()
         self.setWindowTitle("IMU Analyzer")
-        self.resize(1100, 720)
+        self.resize(1540, 920)
+        self.setMinimumSize(960, 640)
         self.recording: ImuRecording | None = None
         self.recording_path: Path | None = None
         self._playhead_start_s = 0.0
         self._playhead_end_s = 0.0
 
         central = QWidget(self)
-        layout = QVBoxLayout(central)
-        controls = QHBoxLayout()
+        central.setObjectName("applicationRoot")
         self.sensor_selector = QComboBox()
         self.sensor_selector.addItem("Acceleration", "acceleration")
         self.sensor_selector.addItem("Angular velocity", "angular_velocity")
@@ -356,20 +364,11 @@ class MainWindow(QMainWindow):
         self.playhead = QSlider(Qt.Orientation.Horizontal)
         self.playhead.setRange(0, 0)
         self.playhead.setEnabled(False)
-        for widget in (self.sensor_selector, self.scenario_selector, self.seed_label, self.seed_selector,
-                       self.duration_input,
-                       self.load_button, self.dataset_workflow_button, self.simulate_button, self.live_capture_button,
-                       self.collector_capture_button,
-                       self.stop_capture_button, self.save_button,
-                       self.play_button, self.pause_button):
-            controls.addWidget(widget)
-        layout.addLayout(controls)
         simulation_controls = QHBoxLayout()
         for widget in (QLabel("Simulation parameters"), self.acc_rate_input, self.gyro_rate_input,
                        self.acc_noise_input, self.gyro_noise_input, self.event_amplitude_input,
                        self.event_count_input, self.frequency_input):
             simulation_controls.addWidget(widget)
-        layout.addLayout(simulation_controls)
         live_event_controls = QHBoxLayout()
         live_event_controls.addWidget(self.live_event_checkbox)
         live_event_controls.addWidget(QLabel("Sensor"))
@@ -378,7 +377,6 @@ class MainWindow(QMainWindow):
         live_event_controls.addWidget(QLabel(
             "Threshold uses source units; buffer bounded to 4096 batches / 1M samples / 64 MiB."
         ))
-        layout.addLayout(live_event_controls)
         analysis_controls = QHBoxLayout()
         analysis_controls.addWidget(QLabel("Filter"))
         analysis_controls.addWidget(self.filter_selector)
@@ -399,7 +397,6 @@ class MainWindow(QMainWindow):
         analysis_controls.addWidget(self.analyze_button)
         analysis_controls.addWidget(self.export_report_button)
         analysis_controls.addWidget(self.export_diagnostic_button)
-        layout.addLayout(analysis_controls)
         event_controls = QHBoxLayout()
         for widget in (
             self.detect_events_checkbox,
@@ -414,9 +411,11 @@ class MainWindow(QMainWindow):
             self.event_intensity_bins_input,
         ):
             event_controls.addWidget(widget)
-        layout.addLayout(event_controls)
-        layout.addLayout(band_controls)
-        layout.addWidget(self.playhead)
+        self._simulation_controls_layout = simulation_controls
+        self._live_event_controls_layout = live_event_controls
+        self._analysis_controls_layout = analysis_controls
+        self._event_controls_layout = event_controls
+        self._band_controls_layout = band_controls
 
         splitter = QSplitter(Qt.Orientation.Vertical)
         self.plots: list[pg.PlotWidget] = []
@@ -427,14 +426,15 @@ class MainWindow(QMainWindow):
         self.playhead_lines = []
         for axis in "xyz":
             plot = pg.PlotWidget()
+            style_plot(plot)
             plot.setLabel("left", axis.upper())
             plot.showGrid(x=True, y=True, alpha=0.25)
             plot.setMouseEnabled(x=True, y=True)
             plot.setDownsampling(auto=True, mode="peak")
             plot.setClipToView(True)
-            curve = plot.plot(pen=pg.mkPen("#147d92", width=1.2))
+            curve = plot.plot(pen=pg.mkPen(AXIS_COLORS[axis], width=1.5))
             filtered_curve = plot.plot(
-                pen=pg.mkPen("#dc6b35", width=1.2, style=Qt.PenStyle.DashLine)
+                pen=pg.mkPen(AXIS_COLORS[axis], width=1.2, style=Qt.PenStyle.DashLine)
             )
             region = pg.LinearRegionItem(values=(0, 1), movable=True, brush=pg.mkBrush(55, 161, 174, 40))
             region.setZValue(10)
@@ -449,10 +449,76 @@ class MainWindow(QMainWindow):
             self.range_regions.append(region)
             self.playhead_lines.append(playhead_line)
             splitter.addWidget(plot)
-        layout.addWidget(splitter, stretch=1)
+        self.waveform_splitter = splitter
+
+        # The legacy three-pane plots remain available to analysis workflows and
+        # compatibility tests. The operator workspace uses a true ACC/GYRO view,
+        # each with its own source timestamps (the clocks are not assumed synced).
+        self.display_waveforms = QWidget()
+        display_layout = QVBoxLayout(self.display_waveforms)
+        display_layout.setContentsMargins(0, 0, 0, 0)
+        display_layout.setSpacing(4)
+        self.sensor_display_plots: dict[str, pg.PlotWidget] = {}
+        self.sensor_display_curves: dict[str, list] = {}
+        self.sensor_value_labels: dict[str, list[QLabel]] = {}
+        self.sensor_display_regions: dict[str, pg.LinearRegionItem] = {}
+        self.sensor_display_playheads: dict[str, pg.InfiniteLine] = {}
+        self._layout_compact: bool | None = None
+        for sensor_key, sensor_title in (("acceleration", "加速度 ACC"), ("angular_velocity", "角速度 GYRO")):
+            section = QFrame()
+            section.setObjectName("waveformSection")
+            section_layout = QVBoxLayout(section)
+            section_layout.setContentsMargins(8, 4, 8, 4)
+            heading = QHBoxLayout()
+            heading.addWidget(QLabel(sensor_title))
+            heading.addStretch(1)
+            value_labels = []
+            for axis in "xyz":
+                label = QLabel(f"{axis.upper()}: —")
+                label.setObjectName(f"axisValue_{axis}")
+                label.setMinimumWidth(90)
+                heading.addWidget(label)
+                value_labels.append(label)
+            section_layout.addLayout(heading)
+            plot = pg.PlotWidget()
+            style_plot(plot)
+            plot.setLabel(
+                "left",
+                "Acceleration" if sensor_key == "acceleration" else "Angular velocity",
+                units="",
+            )
+            plot.setLabel("bottom", "Sensor time", units="s")
+            plot.showGrid(x=True, y=True, alpha=0.22)
+            plot.setDownsampling(auto=True, mode="peak")
+            plot.setClipToView(True)
+            plot.addLegend(offset=(8, 8))
+            curves = [
+                plot.plot(pen=pg.mkPen(AXIS_COLORS[axis], width=1.6), name=axis.upper())
+                for axis in "xyz"
+            ]
+            region = pg.LinearRegionItem(values=(0, 1), movable=sensor_key == "acceleration",
+                                         brush=pg.mkBrush(55, 161, 174, 32))
+            region.setZValue(10)
+            if sensor_key == "acceleration":
+                region.sigRegionChanged.connect(partial(self._selection_region_changed, region))
+            else:
+                region.setVisible(False)
+            plot.addItem(region)
+            line = pg.InfiniteLine(angle=90, movable=False, pen=pg.mkPen("#3d9cff", width=1.3))
+            line.setVisible(False)
+            plot.addItem(line)
+            section_layout.addWidget(plot, 1)
+            display_layout.addWidget(section, 1)
+            self.sensor_display_plots[sensor_key] = plot
+            self.sensor_display_curves[sensor_key] = curves
+            self.sensor_value_labels[sensor_key] = value_labels
+            self.sensor_display_regions[sensor_key] = region
+            self.sensor_display_playheads[sensor_key] = line
+        self.display_waveforms.setObjectName("waveformPanel")
 
         self.spectral_tabs = QTabWidget()
         self.spectrum_plot = pg.PlotWidget()
+        style_plot(self.spectrum_plot)
         self.spectrum_plot.setLabel("bottom", "Frequency", units="Hz")
         self.spectrum_plot.setLabel("left", "PSD", units="sensor unit²/Hz")
         self.spectrum_plot.addLegend()
@@ -469,12 +535,14 @@ class MainWindow(QMainWindow):
         ]
         self.spectral_tabs.addTab(self.spectrum_plot, "Welch PSD")
         self.spectrogram_plot = pg.PlotWidget()
+        style_plot(self.spectrogram_plot)
         self.spectrogram_plot.setLabel("bottom", "Time", units="s")
         self.spectrogram_plot.setLabel("left", "Frequency", units="Hz")
         self.spectrogram_item = pg.ImageItem(axisOrder="row-major")
         self.spectrogram_plot.addItem(self.spectrogram_item)
         self.spectral_tabs.addTab(self.spectrogram_plot, "X-axis STFT")
         self.filtered_spectrogram_plot = pg.PlotWidget()
+        style_plot(self.filtered_spectrogram_plot)
         self.filtered_spectrogram_plot.setLabel("bottom", "Time", units="s")
         self.filtered_spectrogram_plot.setLabel("left", "Frequency", units="Hz")
         self.filtered_spectrogram_item = pg.ImageItem(axisOrder="row-major")
@@ -483,35 +551,53 @@ class MainWindow(QMainWindow):
             self.filtered_spectrogram_plot, "Filtered X-axis STFT"
         )
         self.spectral_tabs.setTabVisible(self._filtered_stft_tab_index, False)
-        self.spectral_tabs.setMinimumHeight(190)
-        layout.addWidget(self.spectral_tabs)
+        self.spectral_tabs.setMinimumHeight(180)
 
         self.source_label = QLabel("Load a CSV file or generate a simulated recording.")
         self.status_label = QLabel("")
-        layout.addWidget(self.source_label)
         statistics = QFormLayout()
         self.x_statistic = QLabel("—")
         self.y_statistic = QLabel("—")
         self.z_statistic = QLabel("—")
+        for value_label in (self.x_statistic, self.y_statistic, self.z_statistic):
+            value_label.setWordWrap(True)
+            value_label.setMinimumWidth(0)
+        statistics.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
+        statistics.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
         statistics.addRow("X · Peak / RMS", self.x_statistic)
         statistics.addRow("Y · Peak / RMS", self.y_statistic)
         statistics.addRow("Z · Peak / RMS", self.z_statistic)
-        layout.addLayout(statistics)
-        layout.addWidget(self.status_label)
+        self._statistics_layout = statistics
         self.events_table = QTableWidget(0, 9)
         self.events_table.setHorizontalHeaderLabels(
             ["Event", "Start (s)", "End (s)", "Duration (s)", "Peak / unit", "RMS / unit", "Crest", "Main frequency (Hz)", "Peak axis / rule type"]
         )
-        self.events_table.setMaximumHeight(150)
+        self.events_table.setMinimumHeight(130)
         self.events_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self.events_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
-        layout.addWidget(self.events_table)
+        self.event_timeline = pg.PlotWidget()
+        style_plot(self.event_timeline)
+        self.event_timeline.setLabel("bottom", "ACC time", units="s")
+        self.event_timeline.hideAxis("left")
+        self.event_timeline.setMouseEnabled(x=True, y=False)
+        self.event_timeline.setMinimumHeight(100)
+        self.event_timeline.showGrid(x=True, y=False, alpha=0.2)
+        self.event_timeline_scatter = pg.ScatterPlotItem(size=12, symbol="t", pxMode=True)
+        self.event_timeline.addItem(self.event_timeline_scatter)
+        self.event_timeline_scatter.sigClicked.connect(self._select_timeline_event)
+        self.event_timeline_playhead = pg.InfiniteLine(
+            angle=90, movable=False, pen=pg.mkPen("#3d9cff", width=1.2)
+        )
+        self.event_timeline_playhead.setVisible(False)
+        self.event_timeline.addItem(self.event_timeline_playhead)
+        self.event_timeline_points: list[tuple[float, int]] = []
         self._event_marker_lines: list[tuple[pg.PlotWidget, pg.InfiniteLine]] = []
+        self._visible_event_marker_lines: list[tuple[pg.PlotWidget, pg.InfiniteLine]] = []
         self.analysis_results = QPlainTextEdit()
         self.analysis_results.setReadOnly(True)
         self.analysis_results.setMaximumHeight(130)
         self.analysis_results.setPlaceholderText("Selected-window features and spectrum will appear here.")
-        layout.addWidget(self.analysis_results)
+        self.analysis_results.setMaximumHeight(180)
         self._last_analysis_report: dict[str, object] | None = None
         self._dataset_annotation_mode = False
         self._dataset_workflow_active = False
@@ -522,8 +608,6 @@ class MainWindow(QMainWindow):
             "acceleration": [([], []), ([], []), ([], [])],
             "angular_velocity": [([], []), ([], []), ([], [])],
         }
-        self.setCentralWidget(central)
-
         self.dataset_panel = DatasetWorkflowPanel(self)
         self.dataset_dock = QDockWidget("离线数据集与人工标注", self)
         self.dataset_dock.setObjectName("datasetWorkflowDock")
@@ -581,8 +665,283 @@ class MainWindow(QMainWindow):
         ):
             parameter.valueChanged.connect(self._invalidate_analysis)
         self.event_intensity_bins_input.editingFinished.connect(self._invalidate_analysis)
+        self._build_industrial_shell(central)
         if recording is not None:
             self.set_recording(recording)
+
+    def _build_industrial_shell(self, central: QWidget) -> None:
+        app = QApplication.instance()
+        if app is not None:
+            apply_industrial_theme(app)
+
+        root = QHBoxLayout(central)
+        root.setContentsMargins(0, 0, 0, 0)
+        self.main_splitter = QSplitter(Qt.Orientation.Horizontal, central)
+
+        self.navigation_panel = QFrame()
+        self.navigation_panel.setObjectName("navigationPanel")
+        self.navigation_panel.setMinimumWidth(154)
+        navigation = QVBoxLayout(self.navigation_panel)
+        navigation.setContentsMargins(8, 12, 8, 10)
+        navigation.setSpacing(6)
+        self.navigation_heading = QLabel("WORKSPACE")
+        self.navigation_heading.setObjectName("mutedLabel")
+        navigation.addWidget(self.navigation_heading)
+        self._navigation_buttons: dict[str, tuple[QPushButton, str, str]] = {}
+        self._navigation_group = QButtonGroup(self)
+        self._navigation_group.setExclusive(True)
+        nav_items = (
+            ("realtime", "◉", "实时采集"),
+            ("history", "▤", "历史记录"),
+            ("analysis", "⌁", "信号分析"),
+            ("dataset", "▦", "数据集与标注"),
+            ("events", "◇", "事件分析"),
+        )
+        for key, icon, label in nav_items:
+            button = QPushButton(f"{icon}   {label}")
+            button.setObjectName(f"navigation_{key}")
+            button.setCheckable(True)
+            button.setMinimumHeight(42)
+            button.setToolTip(label)
+            self._navigation_group.addButton(button)
+            button.toggled.connect(
+                lambda checked, workspace=key: self._select_workspace(workspace)
+                if checked else None
+            )
+            navigation.addWidget(button)
+            self._navigation_buttons[key] = (button, icon, label)
+        navigation.addStretch(1)
+        self.main_splitter.addWidget(self.navigation_panel)
+
+        center = QWidget()
+        center_layout = QVBoxLayout(center)
+        center_layout.setContentsMargins(8, 6, 8, 6)
+        center_layout.setSpacing(6)
+        title_row = QHBoxLayout()
+        title = QLabel("IMU Analyzer")
+        title.setObjectName("applicationTitle")
+        title_row.addWidget(title)
+        subtitle = QLabel("惯性传感器分析工具")
+        subtitle.setObjectName("mutedLabel")
+        title_row.addWidget(subtitle)
+        title_row.addStretch(1)
+        center_layout.addLayout(title_row)
+
+        self.workspace_stack = QStackedWidget()
+        self.workspace_stack.setObjectName("workspaceStack")
+        self._workspace_indices: dict[str, int] = {}
+        self._add_workspace_page("realtime", "实时采集", self._realtime_page())
+        self._add_workspace_page("history", "历史记录", self._history_page())
+        self._add_workspace_page("analysis", "信号分析", self._analysis_page())
+        self._add_workspace_page("dataset", "数据集与标注", self._dataset_page())
+        self._add_workspace_page("events", "事件分析", self._events_page())
+
+        center_splitter = QSplitter(Qt.Orientation.Vertical)
+        center_splitter.addWidget(self.display_waveforms)
+        center_splitter.addWidget(self.workspace_stack)
+        center_splitter.setStretchFactor(0, 5)
+        center_splitter.setStretchFactor(1, 2)
+        center_splitter.setSizes([620, 250])
+        center_layout.addWidget(center_splitter, 1)
+        self.playback_bar = QFrame()
+        self.playback_bar.setObjectName("playbackBar")
+        playback_layout = QHBoxLayout(self.playback_bar)
+        playback_layout.setContentsMargins(6, 3, 6, 3)
+        playback_layout.addWidget(self.play_button)
+        playback_layout.addWidget(self.pause_button)
+        self.playback_time_label = QLabel("— / —")
+        playback_layout.addWidget(self.playback_time_label)
+        playback_layout.addWidget(self.playhead, 1)
+        self.playback_bar.setVisible(False)
+        center_layout.addWidget(self.playback_bar)
+        self.main_splitter.addWidget(center)
+
+        self.inspector_panel = QFrame()
+        self.inspector_panel.setObjectName("inspectorPanel")
+        self.inspector_panel.setMinimumWidth(210)
+        inspector = QVBoxLayout(self.inspector_panel)
+        inspector.setContentsMargins(12, 12, 12, 12)
+        inspector.setSpacing(8)
+        inspector_title = QLabel("采集状态与指标")
+        inspector_title.setObjectName("sectionTitle")
+        inspector.addWidget(inspector_title)
+        source_title = QLabel("数据来源")
+        source_title.setObjectName("mutedLabel")
+        inspector.addWidget(source_title)
+        self.source_label.setWordWrap(True)
+        inspector.addWidget(self.source_label)
+        status_title = QLabel("当前状态")
+        status_title.setObjectName("mutedLabel")
+        inspector.addWidget(status_title)
+        self.status_label.setWordWrap(True)
+        self.status_label.setMinimumHeight(36)
+        inspector.addWidget(self.status_label)
+        metric_group = QGroupBox("当前选择 · Peak / RMS")
+        metric_group.setLayout(self._statistics_layout)
+        inspector.addWidget(metric_group)
+        inspector.addStretch(1)
+        self.main_splitter.addWidget(self.inspector_panel)
+        self.main_splitter.setStretchFactor(0, 0)
+        self.main_splitter.setStretchFactor(1, 1)
+        self.main_splitter.setStretchFactor(2, 0)
+        self.main_splitter.setSizes([204, 1080, 256])
+        self.main_splitter.setStretchFactor(0, 0)
+        self.main_splitter.setStretchFactor(1, 1)
+        self.main_splitter.setStretchFactor(2, 0)
+        root.addWidget(self.main_splitter)
+        self.setCentralWidget(central)
+
+        toolbar = QToolBar("全局操作", self)
+        toolbar.setObjectName("globalToolbar")
+        toolbar.setMovable(False)
+        toolbar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
+        for widget in (
+            self.load_button,
+            self.simulate_button,
+            self.live_capture_button,
+            self.collector_capture_button,
+            self.stop_capture_button,
+            self.save_button,
+            self.dataset_workflow_button,
+        ):
+            toolbar.addWidget(widget)
+        self.addToolBar(Qt.ToolBarArea.TopToolBarArea, toolbar)
+
+        self.statusBar().showMessage("Ready · data source not loaded")
+        self._select_workspace("realtime")
+
+    def _add_workspace_page(self, key: str, title: str, page: QWidget) -> None:
+        page.setObjectName(f"workspacePage_{key}")
+        page.setProperty("workspaceTitle", title)
+        self._workspace_indices[key] = self.workspace_stack.addWidget(page)
+
+    def _scroll_page(self, content: QWidget) -> QScrollArea:
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setWidget(content)
+        return scroll
+
+    def _collapsible_section(self, title: str, content_layout, *, expanded: bool = False) -> QWidget:
+        section = QWidget()
+        layout = QVBoxLayout(section)
+        layout.setContentsMargins(0, 0, 0, 0)
+        toggle = QToolButton()
+        toggle.setText(title)
+        toggle.setCheckable(True)
+        toggle.setChecked(expanded)
+        toggle.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        toggle.setArrowType(Qt.ArrowType.DownArrow if expanded else Qt.ArrowType.RightArrow)
+        toggle.setStyleSheet("text-align: left; font-weight: 600;")
+        body = QWidget()
+        body.setLayout(content_layout)
+        body.setVisible(expanded)
+        toggle.toggled.connect(body.setVisible)
+        toggle.toggled.connect(
+            lambda checked: toggle.setArrowType(
+                Qt.ArrowType.DownArrow if checked else Qt.ArrowType.RightArrow
+            )
+        )
+        layout.addWidget(toggle)
+        layout.addWidget(body)
+        return section
+
+    def _realtime_page(self) -> QWidget:
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.addWidget(self._collapsible_section("模拟数据参数", self._simulation_controls_layout))
+        layout.addWidget(self._collapsible_section("事件窗口采集选项", self._live_event_controls_layout))
+        layout.addStretch(1)
+        return self._scroll_page(page)
+
+    def _history_page(self) -> QWidget:
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        source_row = QHBoxLayout()
+        source_row.addWidget(QLabel("波形查看传感器"))
+        source_row.addWidget(self.sensor_selector)
+        source_row.addStretch(1)
+        source_row.addWidget(QLabel("历史录制通过顶部工具栏加载"))
+        layout.addLayout(source_row)
+        note = QLabel("底部时间控制可定位或回放当前录制；ACC 与 GYRO 保持各自时间轴。")
+        note.setObjectName("mutedLabel")
+        layout.addWidget(note)
+        layout.addStretch(1)
+        return self._scroll_page(page)
+
+    def _analysis_page(self) -> QWidget:
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        parameters = QWidget()
+        parameters.setLayout(self._analysis_controls_layout)
+        bands = QWidget()
+        bands.setLayout(self._band_controls_layout)
+        layout.addWidget(parameters)
+        layout.addWidget(bands)
+        layout.addWidget(self.spectral_tabs, 1)
+        layout.addWidget(self.analysis_results)
+        return self._scroll_page(page)
+
+    def _dataset_page(self) -> QWidget:
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        title = QLabel("离线数据集、人工标注与评估")
+        title.setObjectName("sectionTitle")
+        note = QLabel("使用右侧数据集面板打开工作目录、检查版本、创建人工标注或运行确定性评估。")
+        note.setWordWrap(True)
+        open_button = QPushButton("打开数据集面板")
+        open_button.clicked.connect(lambda: self.dataset_dock.show())
+        layout.addWidget(title)
+        layout.addWidget(note)
+        layout.addWidget(open_button, 0, Qt.AlignmentFlag.AlignLeft)
+        layout.addStretch(1)
+        return self._scroll_page(page)
+
+    def _events_page(self) -> QWidget:
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.addWidget(self._collapsible_section("事件检测参数", self._event_controls_layout))
+        timeline_title = QLabel("检测事件时间轴 · ACC 时间基准")
+        timeline_title.setObjectName("sectionTitle")
+        layout.addWidget(timeline_title)
+        layout.addWidget(self.event_timeline)
+        layout.addWidget(self.events_table, 1)
+        return self._scroll_page(page)
+
+    def _select_workspace(self, key: str, *_args: object) -> None:
+        index = self._workspace_indices.get(key)
+        if index is None:
+            return
+        self.workspace_stack.setCurrentIndex(index)
+        for name, (button, _icon, _label) in self._navigation_buttons.items():
+            button.setChecked(name == key)
+        if key == "dataset":
+            self.dataset_dock.show()
+            self.dataset_dock.raise_()
+        else:
+            self.dataset_dock.hide()
+        self.statusBar().showMessage(
+            f"{self.workspace_stack.currentWidget().property('workspaceTitle')} · "
+            f"{self.source_label.text()}"
+        )
+
+    def _apply_responsive_layout(self) -> None:
+        if not hasattr(self, "main_splitter"):
+            return
+        width = self.width()
+        compact = width < 1280
+        self.navigation_heading.setVisible(not compact)
+        self.inspector_panel.setVisible(not compact)
+        self.navigation_panel.setMinimumWidth(58 if compact else 154)
+        self.navigation_panel.setMaximumWidth(70 if compact else 210)
+        for button, icon, label in self._navigation_buttons.values():
+            button.setText(icon if compact else f"{icon}   {label}")
+        if compact != self._layout_compact:
+            if compact:
+                self.main_splitter.setSizes([64, max(360, width - 64), 0])
+            else:
+                self.main_splitter.setSizes([204, max(480, width - 204 - 256), 256])
+            self._layout_compact = compact
 
     def _sensor(self) -> SensorAxis:
         if self.recording is None:
@@ -611,10 +970,18 @@ class MainWindow(QMainWindow):
         for line in self.playhead_lines:
             line.setVisible(True)
         self.source_label.setText(f"Source: {recording.source}")
+        self.statusBar().showMessage(f"Recording loaded · {recording.source}")
+        self.playback_bar.setVisible(True)
+        acc_times = recording.acceleration.timestamps_s
+        self.event_timeline.setXRange(float(acc_times[0]), float(acc_times[-1]), padding=0.01)
+        self.event_timeline_playhead.setVisible(True)
         self._refresh_view()
 
     def _toggle_dataset_workflow(self) -> None:
-        self.dataset_dock.setVisible(not self.dataset_dock.isVisible())
+        if self.dataset_dock.isVisible():
+            self._select_workspace("history")
+        else:
+            self._select_workspace("dataset")
 
     def _set_dataset_mode(self, mode: str) -> None:
         self._dataset_annotation_mode = mode == "annotation"
@@ -634,6 +1001,7 @@ class MainWindow(QMainWindow):
         try:
             for region in self.range_regions:
                 region.setRegion((start_s, end_s))
+            self.sensor_display_regions["acceleration"].setRegion((start_s, end_s))
         finally:
             self._syncing_selection_regions = False
         self.dataset_panel.set_time_selection(start_s, end_s)
@@ -648,8 +1016,18 @@ class MainWindow(QMainWindow):
         self.pause_button.setEnabled(False)
         self.playhead.setRange(0, 0)
         self.playhead.setEnabled(False)
+        self.playback_bar.setVisible(False)
+        self.event_timeline_scatter.setData([])
+        self.event_timeline_points.clear()
+        self.event_timeline_playhead.setVisible(False)
         for curve in (*self.curves, *self.filtered_curves):
             curve.setData([], [])
+        for curves in self.sensor_display_curves.values():
+            for curve in curves:
+                curve.setData([], [])
+        for labels in self.sensor_value_labels.values():
+            for label in labels:
+                label.setText("—")
         self._syncing_selection_regions = True
         try:
             for region in self.range_regions:
@@ -660,6 +1038,7 @@ class MainWindow(QMainWindow):
         for label in (self.x_statistic, self.y_statistic, self.z_statistic):
             label.setText("—")
         self.source_label.setText("Select and load a verified dataset sample.")
+        self.statusBar().showMessage("No recording loaded")
         self._invalidate_analysis()
         self._draw_dataset_overlay(None)
 
@@ -670,6 +1049,7 @@ class MainWindow(QMainWindow):
         try:
             for region in self.range_regions:
                 region.setRegion((start_s, end_s))
+            self.sensor_display_regions["acceleration"].setRegion((start_s, end_s))
         finally:
             self._syncing_selection_regions = False
         self._update_statistics()
@@ -716,7 +1096,9 @@ class MainWindow(QMainWindow):
             )
 
     def _add_dataset_regions(self, start: float, end: float, *, brush, dotted: bool = False) -> None:
-        for plot in self.plots:
+        # Annotation and evaluation timestamps follow the ACC contract. Do not
+        # project these regions onto the independent GYRO clock.
+        for plot in (*self.plots, self.sensor_display_plots["acceleration"]):
             region = pg.LinearRegionItem(
                 values=(start, end), movable=False, brush=brush,
                 pen=pg.mkPen("#777777", style=Qt.PenStyle.DotLine) if dotted else None,
@@ -750,6 +1132,12 @@ class MainWindow(QMainWindow):
         self.playhead.blockSignals(False)
         for line in self.playhead_lines:
             line.setValue(time_s)
+        self._update_sensor_playheads(time_s)
+        self.event_timeline_playhead.setValue(time_s)
+        if self.recording is not None:
+            self.playback_time_label.setText(
+                f"{time_s:.3f} / {self._playhead_end_s:.3f} s"
+            )
 
     def _playhead_value_for_time(self, time_s: float) -> int:
         duration = self._playhead_end_s - self._playhead_start_s
@@ -774,6 +1162,22 @@ class MainWindow(QMainWindow):
             self._playback_started_at = time.monotonic()
         for line in self.playhead_lines:
             line.setValue(time_s)
+        self._update_sensor_playheads(time_s)
+        self.event_timeline_playhead.setValue(time_s)
+        if self.recording is not None:
+            self.playback_time_label.setText(
+                f"{time_s:.3f} / {self._playhead_end_s:.3f} s"
+            )
+
+    def _update_sensor_playheads(self, time_s: float) -> None:
+        for sensor_key, line in self.sensor_display_playheads.items():
+            line.setValue(time_s)
+            if self.recording is None:
+                line.setVisible(False)
+                continue
+            sensor = (self.recording.acceleration if sensor_key == "acceleration"
+                      else self.recording.angular_velocity)
+            line.setVisible(float(sensor.timestamps_s[0]) <= time_s <= float(sensor.timestamps_s[-1]))
 
     def _start_playback(self) -> None:
         if self.recording is None:
@@ -856,6 +1260,29 @@ class MainWindow(QMainWindow):
                 self._syncing_selection_regions = False
             for curve in self.filtered_curves:
                 curve.setData([], [])
+            for sensor_key, display_sensor in (
+                ("acceleration", self.recording.acceleration),
+                ("angular_velocity", self.recording.angular_velocity),
+            ):
+                display_plot = self.sensor_display_plots[sensor_key]
+                for curve, channel in zip(
+                    self.sensor_display_curves[sensor_key],
+                    (display_sensor.x, display_sensor.y, display_sensor.z), strict=True,
+                ):
+                    curve.setData(display_sensor.timestamps_s, channel, connect="finite")
+                display_plot.setLabel("left", "Acceleration" if sensor_key == "acceleration"
+                                      else "Angular velocity", units=display_sensor.unit)
+                display_plot.setLabel("bottom", "Sensor time", units="s")
+                display_plot.setXRange(float(display_sensor.timestamps_s[0]),
+                                       float(display_sensor.timestamps_s[-1]), padding=0.01)
+                region = self.sensor_display_regions[sensor_key]
+                region.setBounds((float(display_sensor.timestamps_s[0]),
+                                  float(display_sensor.timestamps_s[-1])))
+                region.setRegion((float(display_sensor.timestamps_s[0]),
+                                  float(display_sensor.timestamps_s[-1])))
+                for axis, label, values in zip("xyz", self.sensor_value_labels[sensor_key],
+                                               (display_sensor.x, display_sensor.y, display_sensor.z), strict=True):
+                    label.setText(f"{axis.upper()}: {values[-1]:.4g} {display_sensor.unit}")
             self.status_label.setText(
                 self._sampling_status(sensor)
             )
@@ -909,9 +1336,14 @@ class MainWindow(QMainWindow):
         self.filtered_spectrogram_item.clear()
         self.spectral_tabs.setTabVisible(self._filtered_stft_tab_index, False)
         self.events_table.setRowCount(0)
+        self.event_timeline_scatter.setData([])
+        self.event_timeline_points.clear()
         for plot, marker in self._event_marker_lines:
             plot.removeItem(marker)
         self._event_marker_lines.clear()
+        for plot, marker in self._visible_event_marker_lines:
+            plot.removeItem(marker)
+        self._visible_event_marker_lines.clear()
 
     def _select_event_row(self, row: int, _column: int) -> None:
         start_item = self.events_table.item(row, 1)
@@ -927,15 +1359,30 @@ class MainWindow(QMainWindow):
         try:
             for region in self.range_regions:
                 region.setRegion((start, end))
+            self.sensor_display_regions["acceleration"].setRegion((start, end))
         finally:
             self._syncing_selection_regions = False
         self._set_playhead_time(start)
         self._update_statistics()
 
+    def _select_timeline_event(self, _scatter, points) -> None:
+        if not points:
+            return
+        row = points[0].data()
+        if isinstance(row, int) and 0 <= row < self.events_table.rowCount():
+            self._select_event_row(row, 0)
+
     def _populate_events(self, events: list[dict[str, object]]) -> None:
         self.events_table.setRowCount(len(events))
+        self.event_timeline_points = []
+        timeline_spots = []
         for index, event in enumerate(events):
             start, end = float(event["start_time_s"]), float(event["end_time_s"])
+            self.event_timeline_points.append((start, index))
+            timeline_spots.append({
+                "pos": (start, 0), "data": index, "brush": pg.mkBrush("#f06a63"),
+                "pen": pg.mkPen("#ffaca5", width=1),
+            })
             waveform = event["waveform_type"]
             values = (
                 str(event["event_id"]), f"{start:.6g}", f"{end:.6g}",
@@ -964,6 +1411,13 @@ class MainWindow(QMainWindow):
                     marker.setZValue(20)
                     plot.addItem(marker)
                     self._event_marker_lines.append((plot, marker))
+                display_plot = self.sensor_display_plots["acceleration"]
+                marker = pg.InfiniteLine(angle=90, movable=False, pen=pg.mkPen(color, width=1.5))
+                marker.setPos(marker_time)
+                marker.setZValue(20)
+                display_plot.addItem(marker)
+                self._visible_event_marker_lines.append((display_plot, marker))
+        self.event_timeline_scatter.setData(timeline_spots)
 
     @staticmethod
     def _set_spectrogram(
@@ -1697,6 +2151,16 @@ class MainWindow(QMainWindow):
             self.plots[axis_index].setLabel("bottom", "Sensor time", units="s")
             if times:
                 self.plots[axis_index].setXRange(max(times[0], last_time - 10.0), last_time, padding=0.02)
+            display_plot = self.sensor_display_plots[sensor_name]
+            self.sensor_display_curves[sensor_name][axis_index].setData(times, amplitudes)
+            display_plot.setLabel("left", "Acceleration" if sensor_name == "acceleration"
+                                  else "Angular velocity", units=sensor.unit)
+            display_plot.setLabel("bottom", "Sensor time", units="s")
+            if times:
+                display_plot.setXRange(max(times[0], last_time - 10.0), last_time, padding=0.02)
+            self.sensor_value_labels[sensor_name][axis_index].setText(
+                f"{float(values[-1]):.4g} {sensor.unit}"
+            )
         self.source_label.setText(f"Live {sensor_name} · {sensor.unit} · source classification unspecified")
 
     def _live_capture_finished(self, path: str, event_paths: tuple[str, ...] | None) -> None:
@@ -1742,9 +2206,14 @@ class MainWindow(QMainWindow):
             return
         super().closeEvent(event)
 
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self._apply_responsive_layout()
+
 
 def main() -> int:
     app = QApplication.instance() or QApplication(sys.argv)
+    apply_industrial_theme(app)
     window = MainWindow()
     window.show()
     return app.exec()
