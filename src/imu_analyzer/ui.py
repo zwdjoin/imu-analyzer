@@ -485,7 +485,7 @@ class MainWindow(QMainWindow):
             plot.setLabel(
                 "left",
                 "Acceleration" if sensor_key == "acceleration" else "Angular velocity",
-                units="g" if sensor_key == "acceleration" else "°/s",
+                units="",
             )
             plot.setLabel("bottom", "Sensor time", units="s")
             plot.showGrid(x=True, y=True, alpha=0.22)
@@ -969,8 +969,6 @@ class MainWindow(QMainWindow):
         self._set_playhead_time(start)
         for line in self.playhead_lines:
             line.setVisible(True)
-        for line in self.sensor_display_playheads.values():
-            line.setVisible(True)
         self.source_label.setText(f"Source: {recording.source}")
         self.statusBar().showMessage(f"Recording loaded · {recording.source}")
         self.playback_bar.setVisible(True)
@@ -1134,14 +1132,7 @@ class MainWindow(QMainWindow):
         self.playhead.blockSignals(False)
         for line in self.playhead_lines:
             line.setValue(time_s)
-        for sensor_key, line in self.sensor_display_playheads.items():
-            line.setValue(time_s)
-            if self.recording is None:
-                line.setVisible(False)
-                continue
-            sensor = (self.recording.acceleration if sensor_key == "acceleration"
-                      else self.recording.angular_velocity)
-            line.setVisible(float(sensor.timestamps_s[0]) <= time_s <= float(sensor.timestamps_s[-1]))
+        self._update_sensor_playheads(time_s)
         self.event_timeline_playhead.setValue(time_s)
         if self.recording is not None:
             self.playback_time_label.setText(
@@ -1171,13 +1162,22 @@ class MainWindow(QMainWindow):
             self._playback_started_at = time.monotonic()
         for line in self.playhead_lines:
             line.setValue(time_s)
-        for line in self.sensor_display_playheads.values():
-            line.setValue(time_s)
+        self._update_sensor_playheads(time_s)
         self.event_timeline_playhead.setValue(time_s)
         if self.recording is not None:
             self.playback_time_label.setText(
                 f"{time_s:.3f} / {self._playhead_end_s:.3f} s"
             )
+
+    def _update_sensor_playheads(self, time_s: float) -> None:
+        for sensor_key, line in self.sensor_display_playheads.items():
+            line.setValue(time_s)
+            if self.recording is None:
+                line.setVisible(False)
+                continue
+            sensor = (self.recording.acceleration if sensor_key == "acceleration"
+                      else self.recording.angular_velocity)
+            line.setVisible(float(sensor.timestamps_s[0]) <= time_s <= float(sensor.timestamps_s[-1]))
 
     def _start_playback(self) -> None:
         if self.recording is None:

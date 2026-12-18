@@ -7,6 +7,8 @@ def test_industrial_shell_navigates_existing_workflows_and_adapts(qtbot):
     window = MainWindow()
     qtbot.addWidget(window)
     window.show()
+    assert window.sensor_display_plots["acceleration"].getAxis("left").labelUnits == ""
+    assert window.sensor_display_plots["angular_velocity"].getAxis("left").labelUnits == ""
 
     assert set(window._workspace_indices) == {
         "realtime",
@@ -74,4 +76,12 @@ def test_dual_sensor_workspace_preserves_independent_timestamps(qtbot):
     assert not window.sensor_display_regions["angular_velocity"].isVisible()
     assert window.sensor_display_plots["acceleration"].getAxis("left").labelText == "Acceleration"
     assert window.sensor_display_plots["angular_velocity"].getAxis("left").labelText == "Angular velocity"
+    assert window.sensor_display_plots["acceleration"].getAxis("left").labelUnits == "g"
+    assert window.sensor_display_plots["angular_velocity"].getAxis("left").labelUnits == "deg/s"
+    assert window.sensor_display_playheads["acceleration"].isVisible()
+    assert not window.sensor_display_playheads["angular_velocity"].isVisible()
+    window._seek_playhead(window.playhead.maximum() // 2)
+    assert window.sensor_display_playheads["angular_velocity"].isVisible()
+    window._seek_playhead(window.playhead.maximum())
+    assert not window.sensor_display_playheads["angular_velocity"].isVisible()
 
