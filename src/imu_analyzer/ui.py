@@ -1037,6 +1037,7 @@ class MainWindow(QMainWindow):
             self._syncing_selection_regions = False
         for label in (self.x_statistic, self.y_statistic, self.z_statistic):
             label.setText("—")
+        self.status_label.setText("No recording loaded.")
         self.source_label.setText("Select and load a verified dataset sample.")
         self.statusBar().showMessage("No recording loaded")
         self._invalidate_analysis()
