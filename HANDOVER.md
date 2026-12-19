@@ -1,5 +1,20 @@
 # 项目交接与执行授权
 
+## 当前恢复摘要：软件使用闭环收尾（PR #61）
+
+- 基线为最新核对的 `main` `49c41ae43a5da199496917cdee77e78e37d88d93`（PR #60）。软件使用闭环修复及证据位于 PR #61，最终候选 head `3b4bf5a2915ad3a5bb4e4a701ffd34ca2cd38077`；该 head 的 Python 3.11/3.12 CI 均通过。此次用户另行授权在质量门禁满足后合并 PR #61；最终集成 SHA 应以 GitHub merge 记录为准。
+- 实际缺陷：数据集样本切换/清空后，分析检查面板残留旧样本的 `Analysis complete` 状态。`_clear_dataset_recording()` 现在在清理波形、统计、播放、报告和事件视图时将状态重置为 `No recording loaded.`；回归测试验证旧波形、保存状态和状态文字均被清理。
+- 轻量独立评审绑定 PR #61 head `3b4bf5a`，无阻断。复核确认异步 dataset 读取、完整性检查和评估回调使用上下文代数，并核对工作区、ZIP 路径/哈希、样本及来源目录；样本或版本切换后的过期结果会被丢弃。主窗口信号分析为同步执行，本次未发现异步分析回调会覆盖清空后状态的路径。
+- 软件闭环使用 seed 模拟数据，实际启动 PySide6/Xfce/X11 应用；覆盖实时采集、历史、信号分析、事件分析、数据集/标注页面，数据集导入、人工标注修订、不可变版本保存、重新验证、确定性评估、事件定位及 GUI 报告导出。GUI 核心指标与独立现有评估 API 一致。所有结果仅为软件工作流/确定性规则验证，不代表真实碰撞识别准确率。证据、限制及真实数据准备清单见 [`quality/evidence/software-usage-closure/README.md`](quality/evidence/software-usage-closure/README.md)；机器可读性能数据见 [`baseline.json`](quality/evidence/software-usage-closure/baseline.json)。
+- 性能诊断仅在云端 Linux/Python 3.12 对 1k/10k/约100k 模拟样本各测一次：最大样本 JSON 加载 0.139s、分析 0.251s、offscreen Qt 绘图更新 0.391s、累计进程峰值 RSS 约 298 MiB；实时 GUI 进程观察约 229 MiB。非 SLO，非物理桌面/传感器延迟保证。截图及尺寸限制也记录在上述证据 README。
+- 剩余真实环境工作：尚无经授权的真实 IMU 样本、真实设备/安装姿态和时钟/采样质量数据、独立标注及真实评估结果。现有能力包括 IMU Collector 的发现/检查/采集与传输软件、Analyzer 录制导入、sidecar/fingerprint/版本链验证、人工标注与评估工具；实际 TBOX/IIO/HAL 兼容、所有权/独占采集条件、目标设备持续采样质量及真实场景结果仍未现场验证。本轮未操作硬件、HAL 或车辆，未改变需求验收状态。
+- 下一阶段准备（仅计划，须由用户明确决定并授权真实采集）：先选非车辆台架和传感器安装方案；提供设备/地点/操作者授权、目标传感器与设备信息、采样/时钟/量程可读信息、允许的场景及数据留存授权。建议采集静止基线、正常搬动/放置等负例、经批准的安全台架轻微碰触/结构振动样本及已知干扰场景；不使用实车或真实碰撞，除非另有专项授权。采前冻结采集配置和来源标识；采后核查时间戳单调性/jitter、缺失/重复/削顶、ACC/GYRO 各自时钟、单位/朝向、安装松动、静止噪声及 sidecar/fingerprint/hash。原始录制只读留存，以 reviewed `no_event` 基线开始标注；不确定事件标 `unknown`/`disputed`/`unjudgeable`，由两名标注者独立标注并裁定分歧。用户需决定样本场景、设备/场地许可、参与者与数据留存政策、标注人员、事件匹配容差/覆盖率及是否申请真实采集授权；本条不是启动采集或 M5/M6 的授权。
+
+### 本次软件使用闭环的交付质量门禁
+
+- 定向测试 `tests/test_dataset_ui.py tests/test_ui_shell.py tests/test_analysis_workflow.py`：19 passed；Ruff 与 `git diff --check` 通过。未重复此前 398 项全量回归或完整 GUI 流程。
+- PR #61 最新 head、状态、CI、独立评审及 merge 结果以 GitHub 实时记录为准。仅在 required CI、review 和分支保护满足后合并；不得把该提交或模拟数据结果表述为 REQ-IMU-030 VERIFIED/正式产品验收。
+
 ## 当前恢复摘要：正式工业 UI 基准与五批重构（2026-12-20）
 
 - 用户确认采用工业深色界面原图，授权在现有 PySide6/pyqtgraph 主窗口连续完成五批重构；保持业务算法、数据契约及 ACC/GYRO 时间语义，不实现虚假的设备/系统设置能力，不操作真实硬件/车辆，不启动 REQ-031/032/M6，不修改 MAEF。

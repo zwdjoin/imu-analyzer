@@ -3,7 +3,7 @@
 ## Baseline and scope
 
 - Product baseline: `main` at `49c41ae43a5da199496917cdee77e78e37d88d93` (PR #60).
-- Validation branch: `test/software-usage-closure`.
+- Validation branch: `fix/software-usage-closure`.
 - All generated recordings are explicitly simulated. No hardware, HAL, vehicle, or measured samples were used.
 - The MAEF installation was not upgraded or modified.
 - REQ-IMU-030 remains `APPROVED`; this verification does not change formal product acceptance.
