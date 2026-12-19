@@ -200,11 +200,13 @@ def test_switching_dataset_sample_clears_old_waveform_and_disables_save(qtbot):
         "b" * 64,
     )
     panel._verified_source_context = panel._loaded_sample_context
+    window.status_label.setText("Analysis complete: sample a")
     window.recording = ImuRecording(axis, axis, "simulated:sample-a")
     window.curves[0].setData(times, np.ones_like(times))
     panel._select_sample_by_id("b")
 
     assert window.recording is None
+    assert window.status_label.text() == "No recording loaded."
     assert panel._loaded_sample_context is None
     assert not panel.save_annotation_button.isEnabled()
     assert window.curves[0].getData()[0] is None

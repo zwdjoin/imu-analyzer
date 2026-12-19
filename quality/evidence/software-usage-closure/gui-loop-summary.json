@@ -1,0 +1,59 @@
+{
+  "workflow": [
+    "opened copied dataset workspace and checked parent hash chain",
+    "loaded and verified the first simulated sample",
+    "revised a reviewed no_event annotation with supersedes in a new immutable version",
+    "imported a distinct seeded STILL recording through DatasetWorkflowPanel.add_recording",
+    "reviewed full sample interval as simulated no_event and saved another immutable version",
+    "reloaded, verified and evaluated the two-sample dataset",
+    "exported the current evaluation JSON through the GUI export action",
+    "located an evaluated event row on the first sample waveform"
+  ],
+  "dataset_id": "req-imu-030-synthetic-demo",
+  "dataset_version": 17,
+  "version_before_evaluation": 17,
+  "sample_ids": [
+    "SIM-DEMO-001",
+    "SIM-DEMO-002"
+  ],
+  "samples": [
+    {
+      "sample_id": "SIM-DEMO-001",
+      "source_kind": "simulated",
+      "tp": 2,
+      "fp": 2,
+      "fn": 1,
+      "precision": 0.5,
+      "recall": 0.6666666666666666,
+      "f1": 0.5714285714285715
+    },
+    {
+      "sample_id": "SIM-DEMO-002",
+      "source_kind": "simulated",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "precision": null,
+      "recall": null,
+      "f1": null
+    }
+  ],
+  "gui_export": "quality/evidence/software-usage-closure/gui-evaluation-v17.json",
+  "gui_screenshot": "quality/evidence/software-usage-closure/gui-evaluation-report-location-1366x768.png",
+  "screenshot_size": [
+    1366,
+    768
+  ],
+  "event_location_selection_before_after": [
+    [
+      0.0,
+      19.99
+    ],
+    [
+      2.0,
+      2.16
+    ]
+  ],
+  "source_data_is_simulated": true,
+  "formal_accuracy_claim": false
+}
