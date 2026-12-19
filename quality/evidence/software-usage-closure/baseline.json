@@ -1,0 +1,54 @@
+{
+  "environment": "cloud Linux; PySide6 offscreen Qt for timed plot update; real XFCE/X11 screenshots captured separately",
+  "python": "3.12.14 (main, Aug 25 2026, 14:00:49) [Clang 22.1.3 ]",
+  "samples_are_simulated": true,
+  "seed": 20261220,
+  "cpu_seconds_process_total": 4.138729538,
+  "measurements": [
+    {
+      "target_total_samples": 1000,
+      "actual_total_samples": 1000,
+      "acc_samples": 556,
+      "gyro_samples": 444,
+      "file_bytes": 95963,
+      "generate_seconds": 0.0007834080024622381,
+      "json_save_seconds": 0.005685679003363475,
+      "json_load_seconds": 0.0021533880062634125,
+      "qt_plot_update_seconds": 0.06326686500688083,
+      "analysis_seconds": 0.01954092898813542,
+      "peak_rss_kib": 239696
+    },
+    {
+      "target_total_samples": 10000,
+      "actual_total_samples": 10000,
+      "acc_samples": 5556,
+      "gyro_samples": 4444,
+      "file_bytes": 959890,
+      "generate_seconds": 0.0026487229915801436,
+      "json_save_seconds": 0.10402646000147797,
+      "json_load_seconds": 0.024951548999524675,
+      "qt_plot_update_seconds": 0.1369427000026917,
+      "analysis_seconds": 0.032190345009439625,
+      "peak_rss_kib": 245712
+    },
+    {
+      "target_total_samples": 100000,
+      "actual_total_samples": 99999,
+      "acc_samples": 55555,
+      "gyro_samples": 44444,
+      "file_bytes": 9690445,
+      "generate_seconds": 0.028082938006264158,
+      "json_save_seconds": 0.4478963260044111,
+      "json_load_seconds": 0.13920120599505026,
+      "qt_plot_update_seconds": 0.39105631499842275,
+      "analysis_seconds": 0.25127830100245774,
+      "peak_rss_kib": 305180
+    }
+  ],
+  "limits": [
+    "One run per size; diagnostic baseline, not a service-level guarantee.",
+    "Peak RSS includes Python, Qt, and all sizes processed earlier in this process.",
+    "Qt plot update timing is offscreen and excludes compositor/input latency.",
+    "No physical sensor, HAL, or vehicle data was used."
+  ]
+}
