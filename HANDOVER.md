@@ -2,7 +2,7 @@
 
 ## 当前恢复摘要：软件使用闭环收尾（PR #61）
 
-- 基线为最新核对的 `main` `49c41ae43a5da199496917cdee77e78e37d88d93`（PR #60）。软件使用闭环修复及证据位于 PR #61，最终候选 head `3b4bf5a2915ad3a5bb4e4a701ffd34ca2cd38077`；该 head 的 Python 3.11/3.12 CI 均通过。此次用户另行授权在质量门禁满足后合并 PR #61；最终集成 SHA 应以 GitHub merge 记录为准。
+- 基线为最新核对的 `main` `49c41ae43a5da199496917cdee77e78e37d88d93`（PR #60）。软件修复及截图证据在代码/证据提交 `b088fa987ce244fea123184121098899b496a6d7`；性能基线随后在 `3b4bf5a2915ad3a5bb4e4a701ffd34ca2cd38077` 保存，交接和文档修订为后续增量。PR #61 当前最终 head、CI 和合并状态以 GitHub 实时记录为准。此次用户另行授权在质量门禁满足后合并 PR #61；最终集成 SHA 应以 GitHub merge 记录为准。
 - 实际缺陷：数据集样本切换/清空后，分析检查面板残留旧样本的 `Analysis complete` 状态。`_clear_dataset_recording()` 现在在清理波形、统计、播放、报告和事件视图时将状态重置为 `No recording loaded.`；回归测试验证旧波形、保存状态和状态文字均被清理。
 - 轻量独立评审绑定 PR #61 head `3b4bf5a`，无阻断。复核确认异步 dataset 读取、完整性检查和评估回调使用上下文代数，并核对工作区、ZIP 路径/哈希、样本及来源目录；样本或版本切换后的过期结果会被丢弃。主窗口信号分析为同步执行，本次未发现异步分析回调会覆盖清空后状态的路径。
 - 软件闭环使用 seed 模拟数据，实际启动 PySide6/Xfce/X11 应用；覆盖实时采集、历史、信号分析、事件分析、数据集/标注页面，数据集导入、人工标注修订、不可变版本保存、重新验证、确定性评估、事件定位及 GUI 报告导出。GUI 核心指标与独立现有评估 API 一致。所有结果仅为软件工作流/确定性规则验证，不代表真实碰撞识别准确率。证据、限制及真实数据准备清单见 [`quality/evidence/software-usage-closure/README.md`](quality/evidence/software-usage-closure/README.md)；机器可读性能数据见 [`baseline.json`](quality/evidence/software-usage-closure/baseline.json)。
